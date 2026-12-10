@@ -1,0 +1,131 @@
+import "server-only";
+import { db, kvGet, kvSet } from "../db";
+import { DAY_NAMES, localDate, weekdayIndex, weekStart } from "../dates";
+import { syncPlanToIntervals } from "../intervals";
+import type { PlannedWorkout } from "../types";
+import { getCustomSports } from "../kvdata";
+import { isKnownSport } from "../sports";
+
+// Aplica los cambios del plan que decide el entrenador (o que elige el atleta en una propuesta).
+// Reglas: mover = la sesión entera cambia de día; quitar = desaparece; un día sin sesiones ya es descanso;
+// nada de notas en las sesiones: solo un registro breve de cambios por semana.
+
+export interface PlanChange {
+  accion: "mover" | "modificar" | "marcar" | "crear" | "eliminar";
+  ref?: string;
+  id?: string;
+  date?: string;
+  slot?: string;
+  sport?: string;
+  title?: string;
+  details?: string | null;
+  why?: string | null;
+  estado?: string;
+  target?: Record<string, unknown> | null;
+}
+
+const SLOTS = ["unico", "manana", "tarde"];
+const dia = (d: string) => `${DAY_NAMES[weekdayIndex(d)]} ${Number(d.slice(8, 10))}`;
+const isDate = (d?: string) => !!d && /^\d{4}-\d{2}-\d{2}$/.test(d);
+
+/** Cambia las referencias [p1], [p2]… por el id real de cada sesión. */
+export function resolveRefs(changes: PlanChange[] | null | undefined, refs: Map<string, string>): PlanChange[] {
+  return (Array.isArray(changes) ? changes : []).map((c) => {
+    const id = c.id ?? (c.ref ? refs.get(String(c.ref).replace(/[[\]]/g, "")) : undefined);
+    return { ...c, id };
+  });
+}
+
+/** Registro breve de cambios por semana (lo que se ve plegado al final del Plan). */
+export type PlanLog = { at: string; text: string }[];
+export const planLogKey = (date: string) => `plan_log:${weekStart(date)}`;
+export const getPlanLog = async (date: string) => (await kvGet<PlanLog>(planLogKey(date))) ?? [];
+async function log(date: string, text: string) {
+  const list = await getPlanLog(date);
+  list.push({ at: new Date().toISOString(), text });
+  await kvSet(planLogKey(date), list.slice(-40));
+}
+
+/** Quita las sesiones "descanso" de un día al que llega un entreno (un día con entreno no es de descanso). */
+async function clearRestOn(date: string, exceptId?: string) {
+  const { data } = await db().from("planned_workouts").select("id,sport").eq("date", date);
+  for (const r of (data || []) as { id: string; sport: string }[]) {
+    if (r.sport === "descanso" && r.id !== exceptId) await db().from("planned_workouts").delete().eq("id", r.id);
+  }
+}
+
+function cleanTarget(sport: string | undefined, target: Record<string, unknown> | null | undefined) {
+  if (sport === "descanso") return null;
+  return target ?? undefined;
+}
+
+/** Aplica la lista de cambios. Devuelve cuántos se aplicaron. */
+export async function applyPlanChanges(changes: PlanChange[]): Promise<number> {
+  const now = new Date().toISOString();
+  const custom = await getCustomSports();
+  const valid = (sp?: string) => !!sp && isKnownSport(sp, custom);
+  const today = localDate();
+  let n = 0;
+  for (const c of changes) {
+    try {
+      const row = c.id ? ((await db().from("planned_workouts").select("*").eq("id", c.id).maybeSingle()).data as PlannedWorkout | null) : null;
+
+      if (c.accion === "mover" && row && isDate(c.date)) {
+        const to = c.date!;
+        await db().from("planned_workouts").update({
+          date: to, slot: c.slot && SLOTS.includes(c.slot) ? c.slot : row.slot,
+          status: "planned", activity_id: null, change_note: null, updated_at: now,
+        }).eq("id", row.id);
+        if (row.sport !== "descanso") await clearRestOn(to, row.id);
+        await log(to, `${row.title}: ${dia(row.date)} → ${dia(to)}`);
+        n++;
+      } else if (c.accion === "modificar" && row) {
+        const sport = valid(c.sport) ? c.sport! : row.sport;
+        const patch: Record<string, unknown> = { status: "planned", change_note: null, updated_at: now, sport };
+        if (c.title) patch.title = c.title;
+        if (sport === "descanso") { patch.target = null; patch.details = null; patch.why = null; }
+        else {
+          if (c.details !== undefined) patch.details = c.details;
+          if (c.why !== undefined) patch.why = c.why;
+          const t = cleanTarget(sport, c.target);
+          if (t !== undefined) patch.target = t;
+          else if (sport !== row.sport) patch.target = null; // los datos del tipo anterior ya no valen
+        }
+        const to = isDate(c.date) ? c.date! : row.date;
+        if (to !== row.date) patch.date = to;
+        if (c.slot && SLOTS.includes(c.slot)) patch.slot = c.slot;
+        await db().from("planned_workouts").update(patch).eq("id", row.id);
+        if (sport !== "descanso") await clearRestOn(to, row.id);
+        const newTitle = (patch.title as string | undefined) ?? row.title;
+        await log(to, newTitle !== row.title ? `${dia(row.date)}: ${row.title} → ${newTitle}` : `${dia(to)}: ${row.title} ajustado`);
+        n++;
+      } else if (c.accion === "marcar" && row && (c.estado === "skipped" || c.estado === "done")) {
+        if (c.estado === "skipped" && row.date > today) {
+          // Cancelar algo que aún no ha pasado = quitarlo
+          await db().from("planned_workouts").delete().eq("id", row.id);
+          await log(row.date, `${row.title} (${dia(row.date)}) quitado`);
+        } else {
+          await db().from("planned_workouts").update({ status: c.estado, change_note: null, updated_at: now }).eq("id", row.id);
+        }
+        n++;
+      } else if (c.accion === "eliminar" && row) {
+        await db().from("planned_workouts").delete().eq("id", row.id);
+        await log(row.date, `${row.title} (${dia(row.date)}) quitado`);
+        n++;
+      } else if (c.accion === "crear" && isDate(c.date) && c.title && valid(c.sport)) {
+        if (c.sport === "descanso") continue; // un día sin sesiones ya es descanso
+        await clearRestOn(c.date!);
+        await db().from("planned_workouts").insert({
+          date: c.date, slot: c.slot && SLOTS.includes(c.slot) ? c.slot : "unico", sport: c.sport, title: c.title,
+          details: c.details ?? null, why: c.why ?? null, target: c.target ?? null, change_note: null,
+        });
+        await log(c.date!, `${c.title} añadido el ${dia(c.date!)}`);
+        n++;
+      }
+    } catch {
+      // un cambio fallido no debe romper el resto
+    }
+  }
+  if (n) await syncPlanToIntervals().catch(() => null); // los cambios llegan también al reloj
+  return n;
+}

@@ -1,0 +1,73 @@
+import TabBar from "@/components/TabBar";
+import Composer from "@/components/Composer";
+import PendingBubble from "@/components/PendingBubble";
+import ScrollToBottom from "@/components/ScrollToBottom";
+import { db } from "@/lib/db";
+import { localDate, localTime, shortDate } from "@/lib/dates";
+import type { Message } from "@/lib/types";
+import Link from "next/link";
+import ProposalButtons from "@/components/ProposalButtons";
+import type { Proposal } from "@/lib/coach/chat";
+
+export const dynamic = "force-dynamic";
+
+/** Negritas (**así**) en los mensajes del entrenador. */
+function rich(text: string) {
+  return text.split(/(\*\*[^*\n]+\*\*)/g).map((part, i) =>
+    /^\*\*[^*\n]+\*\*$/.test(part) ? <strong key={i}>{part.slice(2, -2)}</strong> : part,
+  );
+}
+
+export default async function Entrenador() {
+  const { data } = await db().from("messages").select("*").order("created_at", { ascending: false }).limit(80);
+  const msgs = ((data || []) as Message[]).reverse();
+  let lastDay = "";
+
+  return (
+    <>
+      <header className="row" style={{ background: "var(--surface)", borderBottom: "1px solid var(--border)", padding: "calc(env(safe-area-inset-top) + 16px) 20px 14px", position: "sticky", top: 0, zIndex: 10 }}>
+        <span className="avatar display" style={{ width: 44, height: 44, fontSize: 19 }}>E</span>
+        <div className="stack" style={{ gap: 2 }}>
+          <h1 className="h3 display">Tu entrenador</h1>
+          <span className="xs muted">Conoce tu plan, tu historial y tus marcas</span>
+        </div>
+      </header>
+      <main className="screen" style={{ paddingTop: 18, gap: 12, paddingBottom: "calc(env(safe-area-inset-bottom) + 170px)" }}>
+        {msgs.length === 0 && (
+          <div className="bubble coach-b">¡Hola! Soy tu entrenador. Cuéntame cómo estás, o pídeme que prepare tu semana. Si me cuentas algo que deba recordar (una molestia, un cambio de horario…), me lo apunto.</div>
+        )}
+        {msgs.map((m) => {
+          const day = localDate(m.created_at);
+          const showDay = day !== lastDay;
+          lastDay = day;
+          const changes = Number((m.meta as { plan_changes?: number } | null)?.plan_changes || 0);
+          const proposal = (m.meta as { proposal?: Proposal } | null)?.proposal;
+          const att = (m.meta as { attachment?: { name: string; mimeType: string; thumb: string | null } } | null)?.attachment;
+          return (
+            <div key={m.id} className="stack-md" style={{ gap: 12 }}>
+              {showDay && <span className="stamp">{shortDate(day)}</span>}
+              <div className={`bubble ${m.role === "user" ? "user-b" : "coach-b"}`}>
+                {att && (att.thumb
+                  ? <img src={att.thumb} alt="Foto adjunta" style={{ display: "block", maxWidth: 220, width: "100%", borderRadius: 12, marginBottom: 8 }} />
+                  : <span style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 6, fontWeight: 600 }}>📄 {att.name}</span>)}
+                {m.role === "coach" ? rich(m.content) : m.content}
+                <div className="xs" style={{ opacity: 0.7, marginTop: 4, textAlign: "right" }}>{localTime(m.created_at)}</div>
+              </div>
+              {proposal && <ProposalButtons id={m.id} status={proposal.status} hasAsked={proposal.asked.length > 0} />}
+              {!proposal && changes > 0 && (
+                <div className="inset" style={{ background: "var(--accent-soft)", alignSelf: "flex-start", maxWidth: "85%" }}>
+                  <span className="label" style={{ color: "var(--accent-ink)" }}>Plan actualizado</span>
+                  <Link href="/plan" className="small" style={{ fontWeight: 600 }}>Ver los cambios en el plan →</Link>
+                </div>
+              )}
+            </div>
+          );
+        })}
+        <PendingBubble />
+        <ScrollToBottom last={msgs.length ? msgs[msgs.length - 1].id : 0} />
+      </main>
+      <Composer placeholder="Escribe a tu entrenador…" />
+      <TabBar />
+    </>
+  );
+}

@@ -1,0 +1,122 @@
+import "server-only";
+import { db, kvGet, kvSet } from "./db";
+import type { Checkin } from "./readiness";
+import { mergeCatalog, type Exercise } from "./exercises";
+import { DEFAULT_WEEK, type CustomSport, type WeekTemplate } from "./sports";
+
+// ---------- Check-in "¿cómo vienes?" ----------
+export const getCheckin = (date: string) => kvGet<Checkin>(`checkin:${date}`);
+export const saveCheckin = (date: string, c: Checkin) => kvSet(`checkin:${date}`, c);
+
+// ---------- Pizarra del hybrid ----------
+export interface BoardBlock { nombre: string; detalle: string; peso?: string | null }
+export interface Board {
+  partes?: import("./board").BoardPart[]; // estructura completa (partes → apartados → ejercicios)
+  formato: string;          // "4 rondas", "EMOM 20'", "For time"...
+  bloques: BoardBlock[];    // formato antiguo (se sigue leyendo)
+  carrera_total_m: number | null;
+  notas: string | null;
+  tiempo_total: string | null;
+  thumb: string | null;     // miniatura en data URL
+  at: string;
+}
+export const getBoard = (activityId: number) => kvGet<Board>(`board:${activityId}`);
+export const saveBoard = (activityId: number, b: Board) => kvSet(`board:${activityId}`, b);
+
+export async function getBoards(ids: number[]): Promise<Map<number, Board>> {
+  if (!ids.length) return new Map();
+  const { data } = await db().from("kv").select("key,value").in("key", ids.map((id) => `board:${id}`));
+  return new Map((data || []).map((r) => [Number(String(r.key).split(":")[1]), r.value as Board]));
+}
+
+// ---------- Zapatillas ----------
+export interface Shoe { id: string; name: string; uso: string; start_km: number; since: string; retired?: boolean }
+export interface ShoeData { shoes: Shoe[]; defaults: Record<string, string>; assign: Record<string, string>; version?: number }
+
+const EMPTY_SHOES: ShoeData = { shoes: [], defaults: {}, assign: {}, version: 2 };
+
+export async function getShoes(): Promise<ShoeData> {
+  return (await kvGet<ShoeData>("shoes")) ?? EMPTY_SHOES;
+}
+export const saveShoes = (d: ShoeData) => kvSet("shoes", d);
+
+export function shoeFor(d: ShoeData, activity: { id: number; sport: string; local_date: string }): Shoe | null {
+  const id = d.assign[String(activity.id)] ?? d.defaults[activity.sport];
+  const shoe = d.shoes.find((s) => s.id === id);
+  if (!shoe || activity.local_date < shoe.since) return d.assign[String(activity.id)] ? shoe ?? null : null;
+  return shoe;
+}
+
+export async function shoeKms(d: ShoeData): Promise<Map<string, number>> {
+  const since = d.shoes.reduce((m, s) => (s.since < m ? s.since : m), "9999");
+  const { data } = await db().from("activities").select("id,sport,local_date,distance_m").gte("local_date", since).in("sport", ["running", "hybrid", "crossfit"]);
+  const km = new Map(d.shoes.map((s) => [s.id, s.start_km]));
+  for (const a of (data || []) as { id: number; sport: string; local_date: string; distance_m: number | null }[]) {
+    const s = shoeFor(d, a);
+    if (s) km.set(s.id, (km.get(s.id) || 0) + Number(a.distance_m || 0) / 1000);
+  }
+  return km;
+}
+
+// ---------- Datos del atleta ----------
+export interface Athlete {
+  birth_date: string | null; sex: string | null; weight_kg: number | null; height_cm: number | null; max_hr: number | null;
+  // De Garmin (se actualizan solos en cada sincronización)
+  rest_hr?: number | null; lthr?: number | null; zones_method?: string | null; garmin_at?: string | null;
+  // Dónde entrena (para el tiempo)
+  home?: { name: string; lat: number; lon: number } | null;
+}
+export async function getAthlete(): Promise<Athlete> {
+  return (await kvGet<Athlete>("athlete")) ?? { birth_date: null, sex: null, weight_kg: null, height_cm: null, max_hr: null, home: null };
+}
+export const saveAthlete = (a: Athlete) => kvSet("athlete", a);
+
+export function ageOn(birth: string | null, today: string): number | null {
+  if (!birth) return null;
+  const [y, m, d] = birth.split("-").map(Number);
+  const [ty, tm, td] = today.split("-").map(Number);
+  return ty - y - (tm < m || (tm === m && td < d) ? 1 : 0);
+}
+
+// ---------- Próximos eventos ----------
+export interface RaceEvent { id: string; name: string; date: string; distance: string; goal: string | null; priority: "A" | "B" | "C"; place?: string | null; start?: string | null }
+
+/** Lugar del evento: el que puso él o, si no, el que sale en el nombre ("10K de Huelva" → Huelva). */
+export function eventPlace(e: RaceEvent): string | null {
+  if (e.place?.trim()) return e.place.trim();
+  const m = e.name.match(/\b(?:de|en)\s+([A-ZÁÉÍÓÚÑ][\wáéíóúñ-]+(?:\s+(?:(?:de|del)\s+(?:la\s+|los\s+|las\s+)?)?[A-ZÁÉÍÓÚÑ][\wáéíóúñ-]+)*)\s*$/);
+  return m ? m[1] : null;
+}
+
+
+
+export async function getEvents(): Promise<RaceEvent[]> {
+  const stored = await kvGet<RaceEvent[]>("events");
+  return [...(stored ?? [])].sort((a, b) => a.date.localeCompare(b.date));
+}
+
+export async function saveEvents(events: RaceEvent[], today: string) {
+  await kvSet("events", events);
+  // El evento principal también va al perfil (lo usan el plan y el entrenador)
+  const next = pickNextEvent(events, today);
+  await db().from("profile").update({ race_name: next?.name ?? null, race_date: next?.date ?? null }).eq("id", 1);
+}
+
+export function pickNextEvent(events: RaceEvent[], today: string): RaceEvent | null {
+  const up = events.filter((e) => e.date >= today).sort((a, b) => a.date.localeCompare(b.date));
+  return up.find((e) => e.priority === "A") ?? up[0] ?? null;
+}
+
+// Ejercicios propios añadidos desde la app (se suman al catálogo base)
+export const getCustomExercises = async () => (await kvGet<Exercise[]>("exercises_custom")) ?? [];
+export const saveCustomExercises = (list: Exercise[]) => kvSet("exercises_custom", list);
+export const getCatalog = async () => mergeCatalog(await getCustomExercises());
+
+// ---- Deportes propios, semana tipo y lo aprendido de "Cambiar tipo" ----
+export const getCustomSports = async () => (await kvGet<CustomSport[]>("sports_custom")) ?? [];
+export const saveCustomSports = (list: CustomSport[]) => kvSet("sports_custom", list);
+export const getWeekTemplate = async () => (await kvGet<WeekTemplate>("week_template")) ?? DEFAULT_WEEK;
+export const saveWeekTemplate = (t: WeekTemplate) => kvSet("week_template", t);
+/** Tipo de Garmin → deporte que eligió él con "Cambiar tipo" (para reconocerlo solo la próxima vez). */
+export const getSportOverrides = async () => (await kvGet<Record<string, string>>("sport_overrides")) ?? {};
+export const saveSportOverrides = (o: Record<string, string>) => kvSet("sport_overrides", o);

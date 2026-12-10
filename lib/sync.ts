@@ -1,0 +1,180 @@
+import "server-only";
+import { db, kvGet, kvSet } from "./db";
+import { garmin, asArray, recordsByDate, pickNum, pickStr, bodyBatteryMax } from "./garmin";
+import { normalizeActivity, PlanHint } from "./activity-map";
+import { getCustomSports, getSportOverrides, getWeekTemplate } from "./kvdata";
+import { addDays, localDate } from "./dates";
+import { analyzeActivity } from "./coach/analyze";
+import { ensureStreams } from "./streams";
+import { sendPush } from "./push";
+
+export interface SyncResult {
+  nuevas: number;
+  actualizadas: number;
+  analizadas: number;
+  dias_salud: number;
+  errores: string[];
+}
+
+const FIRST_IMPORT_DAYS = 60;
+
+export async function syncGarmin(opts: { analyze?: boolean } = {}): Promise<SyncResult> {
+  const result: SyncResult = { nuevas: 0, actualizadas: 0, analizadas: 0, dias_salud: 0, errores: [] };
+  const today = localDate();
+  const last = await kvGet<{ at: string }>("last_sync");
+  const firstRun = !last;
+  const from = firstRun ? addDays(today, -FIRST_IMPORT_DAYS) : addDays(localDate(last.at), -2);
+
+  // ---- Actividades ----
+  const newIds: number[] = [];
+  try {
+    const { data: plans } = await db().from("planned_workouts").select("date,sport,slot").gte("date", from);
+    const hints = (plans || []) as PlanHint[];
+    const [custom, overrides, template] = await Promise.all([getCustomSports(), getSportOverrides(), getWeekTemplate()]);
+    const sportCtx = { custom, overrides, template };
+    const list = asArray(await garmin.searchActivities(from, today, firstRun ? 200 : 50));
+
+    const ids = list.map((a) => Number(a.activityId)).filter(Boolean);
+    const { data: existingRows } = ids.length
+      ? await db().from("activities").select("id,sport,rpe,feel").in("id", ids)
+      : { data: [] as { id: number; sport: string; rpe: number | null; feel: string | null }[] };
+    const existing = new Map((existingRows || []).map((r) => [Number(r.id), r]));
+
+    for (const item of list) {
+      const id = Number(item.activityId);
+      if (!id) continue;
+      const known = existing.get(id);
+      let details: Record<string, unknown> | null = null;
+      // En la primera importación solo pedimos el detalle de lo reciente (si no, no da tiempo)
+      const recent = String(item.startTimeLocal || "").slice(0, 10) >= addDays(today, -14);
+      if (!known && (!firstRun || recent)) {
+        try {
+          details = (await garmin.activity(id)) as Record<string, unknown>;
+        } catch (e) {
+          result.errores.push(`detalle ${id}: ${(e as Error).message}`);
+        }
+      }
+      const row = normalizeActivity(item, details, hints, sportCtx);
+      if (!row) continue;
+
+      if (known) {
+        // No pisamos lo que hayas corregido tú en la app
+        const { sport: _s, rpe, feel, raw: _r, ...metrics } = row;
+        const patch: Record<string, unknown> = { ...metrics };
+        if (known.rpe == null && rpe != null) patch.rpe = rpe;
+        if (known.feel == null && feel != null) patch.feel = feel;
+        const { error } = await db().from("activities").update(patch).eq("id", id);
+        if (error) result.errores.push(`update ${id}: ${error.message}`);
+        else result.actualizadas++;
+      } else {
+        const { error } = await db().from("activities").insert(row);
+        if (error) {
+          result.errores.push(`insert ${id}: ${error.message}`);
+          continue;
+        }
+        result.nuevas++;
+        await linkToPlan(row.id, row.local_date, row.sport);
+        // En la primera importación solo analizamos lo de los últimos 2 días
+        if (!firstRun || row.local_date >= addDays(today, -2)) newIds.push(row.id);
+      }
+    }
+  } catch (e) {
+    result.errores.push(`actividades: ${(e as Error).message}`);
+  }
+
+  // ---- Salud diaria ----
+  try {
+    // Una vez: rehacer los últimos 30 días con la lectura mejorada (FC en reposo y Body Battery)
+    const backfill = !(await kvGet<boolean>("wellness_v2"));
+    result.dias_salud = await syncWellness(firstRun || backfill ? addDays(today, -30) : addDays(today, -3), today);
+    if (backfill) await kvSet("wellness_v2", true);
+  } catch (e) {
+    result.errores.push(`salud: ${(e as Error).message}`);
+  }
+
+  await kvSet("last_sync", { at: new Date().toISOString(), result });
+
+  // ---- Análisis del entrenador (máximo 3 por sincronización) ----
+  if (opts.analyze !== false) {
+    for (const id of newIds.slice(-3)) {
+      try {
+        await ensureStreams(id); // parciales por km para el análisis
+        const a = await analyzeActivity(id);
+        result.analizadas++;
+        if (a.mensaje) await sendPush("RUNiA · Análisis de tu entreno", a.mensaje, `/actividades/${id}`).catch(() => 0);
+      } catch (e) {
+        result.errores.push(`análisis ${id}: ${(e as Error).message}`);
+      }
+    }
+  }
+  return result;
+}
+
+/** Marca como hecho el entreno planificado de ese día y deporte. */
+async function linkToPlan(activityId: number, date: string, sport: string) {
+  const { data } = await db()
+    .from("planned_workouts")
+    .select("id,sport,status")
+    .eq("date", date)
+    .is("activity_id", null)
+    .in("status", ["planned", "changed"]);
+  const match = (data || []).find((p) => p.sport === sport) ?? null;
+  if (match) {
+    await db()
+      .from("planned_workouts")
+      .update({ status: "done", activity_id: activityId, updated_at: new Date().toISOString() })
+      .eq("id", match.id);
+  }
+}
+
+export async function syncWellness(from: string, to: string): Promise<number> {
+  const [daily, hrv, sleep, bb] = await Promise.allSettled([
+    garmin.dailySummaries(from, to),
+    garmin.hrvDaily(from, to),
+    garmin.sleepSummaries(from, to),
+    garmin.bodyBatteryDaily(from, to),
+  ]);
+  const dailyBy = daily.status === "fulfilled" ? recordsByDate(daily.value) : new Map();
+  const hrvBy = hrv.status === "fulfilled" ? recordsByDate(hrv.value) : new Map();
+  const sleepBy = sleep.status === "fulfilled" ? recordsByDate(sleep.value) : new Map();
+  const bbBy = bb.status === "fulfilled" ? recordsByDate(bb.value) : new Map();
+  const dates = new Set<string>([...dailyBy.keys(), ...hrvBy.keys(), ...sleepBy.keys(), ...bbBy.keys()]);
+
+  const rows = [...dates].map((date) => {
+    const d = dailyBy.get(date);
+    const h = hrvBy.get(date);
+    const s = sleepBy.get(date);
+    const b = bbBy.get(date);
+    return {
+      date,
+      resting_hr: int(pickNum(d, "restingHeartRate", "restingHeartRateValue", "restingHR", "currentDayRestingHeartRate") ?? pickNum(s, "restingHeartRate")),
+      stress_avg: int(pickNum(d, "averageStressLevel", "avgStressLevel", "overallStressLevel")),
+      body_battery_high: int(pickNum(d, "bodyBatteryHighestValue", "highestBodyBattery", "bodyBatteryHighValue", "maxBodyBattery") ?? bodyBatteryMax(b) ?? bodyBatteryMax(d)),
+      body_battery_low: int(pickNum(d, "bodyBatteryLowestValue", "lowestBodyBattery", "bodyBatteryLowValue", "minBodyBattery")),
+      hrv_last_night: int(pickNum(h, "lastNightAvg", "lastNight")),
+      hrv_weekly_avg: int(pickNum(h, "weeklyAvg")),
+      hrv_status: pickStr(h, "status", "hrvStatus"),
+      sleep_seconds: int(pickNum(s, "sleepTimeSeconds", "totalSleepSeconds")),
+      sleep_score: int(pickNum(s, "overall", "sleepScore", "overallScore")),
+      raw: { daily: d ?? null, hrv: h ?? null, sleep: s ?? null },
+      updated_at: new Date().toISOString(),
+    };
+  });
+
+  // Plan B para la FC en reposo de los últimos días: el informe de pulso de cada día
+  for (const r of rows.filter((x) => x.resting_hr == null && x.date >= addDays(to, -6))) {
+    try {
+      r.resting_hr = int(pickNum(await garmin.dailyHeartRate(r.date), "restingHeartRate", "restingHeartRateValue"));
+    } catch { /* sin dato ese día */ }
+  }
+
+  if (rows.length) {
+    const { error } = await db().from("wellness_daily").upsert(rows);
+    if (error) throw new Error(error.message);
+  }
+  return rows.length;
+}
+
+function int(v: number | null): number | null {
+  return v == null ? null : Math.round(v);
+}

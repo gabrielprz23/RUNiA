@@ -1,0 +1,39 @@
+# Mantiene tu copia de RUNiA al día con la original: cada noche trae lo nuevo y Vercel lo publica solo.
+# También puedes lanzarlo a mano: pestaña Actions → "Actualizar RUNiA" → Run workflow.
+name: Actualizar RUNiA
+
+on:
+  schedule:
+    - cron: "37 3 * * *" # cada noche (hora UTC)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  actualizar:
+    # En el repositorio original no hace nada: solo en las copias (forks)
+    if: github.event.repository.fork == true
+    runs-on: ubuntu-latest
+    steps:
+      - name: Traer la última versión
+        id: sync
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set +e
+          out=$(gh api -X POST "repos/${{ github.repository }}/merge-upstream" -f branch=main 2>&1)
+          code=$?
+          echo "$out"
+          if [ $code -ne 0 ]; then
+            echo "::warning::No se ha podido actualizar solo. Entra en tu repositorio en GitHub y pulsa 'Sync fork' → 'Update branch'."
+            exit 0
+          fi
+          type=$(echo "$out" | jq -r '.merge_type // "none"')
+          echo "type=$type" >> "$GITHUB_OUTPUT"
+      - name: Avisar a Vercel (si has puesto el Deploy Hook)
+        if: steps.sync.outputs.type != 'none' && steps.sync.outputs.type != ''
+        env:
+          HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK }}
+        run: |
+          if [ -n "$HOOK" ]; then curl -fsS -X POST "$HOOK" > /dev/null && echo "Vercel avisado"; else echo "Sin Deploy Hook: Vercel publica al ver el cambio"; fi

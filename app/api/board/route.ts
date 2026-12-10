@@ -1,0 +1,22 @@
+import { NextResponse } from "next/server";
+import { readBoard } from "@/lib/coach/board";
+import { analyzeActivity } from "@/lib/coach/analyze";
+
+export const maxDuration = 60;
+
+export async function POST(request: Request) {
+  const body = await request.json().catch(() => null);
+  const id = Number(body?.id);
+  const data = String(body?.image || "");
+  const m = data.match(/^data:(image\/(?:jpeg|png|webp));base64,(.+)$/);
+  if (!id || !m) return NextResponse.json({ error: "Falta la foto" }, { status: 400 });
+  if (m[2].length > 4_000_000) return NextResponse.json({ error: "La foto es demasiado grande" }, { status: 413 });
+  try {
+    const board = await readBoard(id, { mimeType: m[1], base64: m[2] }, typeof body?.thumb === "string" ? body.thumb.slice(0, 200_000) : null);
+    // Con la pizarra, el análisis del entrenador es mucho más completo
+    await analyzeActivity(id).catch(() => null);
+    return NextResponse.json(board);
+  } catch (e) {
+    return NextResponse.json({ error: (e as Error).message }, { status: 500 });
+  }
+}

@@ -1,0 +1,34 @@
+import { NextResponse } from "next/server";
+import { safeEqual } from "@/lib/auth";
+import { env } from "@/lib/env";
+import { syncGarmin } from "@/lib/sync";
+import { runScheduledJobs } from "@/lib/jobs";
+import { kvSet } from "@/lib/db";
+import { isOnboarded } from "@/lib/onboarding";
+import { runMigrations } from "@/lib/migrations";
+
+export const maxDuration = 60;
+
+async function handle(request: Request) {
+  const auth = request.headers.get("authorization") || "";
+  if (!safeEqual(auth, `Bearer ${env.cronSecret}`)) {
+    return NextResponse.json({ error: "No autorizado" }, { status: 401 });
+  }
+  await kvSet("cron_seen", new Date().toISOString()).catch(() => null);
+  const mig = await runMigrations().catch((e) => ({ applied: 0, pending: 0, error: (e as Error).message, canRun: false }));
+  // Hasta que no pase por la bienvenida, solo se traen datos (sin análisis ni avisos)
+  const ready = await isOnboarded().catch(() => true);
+  const result = await syncGarmin({ analyze: ready });
+  let jobs: string[] = [];
+  if (mig.applied) jobs.push(`base de datos actualizada (${mig.applied} cambios)`);
+  if (!ready) return NextResponse.json({ ...result, jobs: [...jobs, "esperando bienvenida"] });
+  try {
+    jobs = [...jobs, ...(await runScheduledJobs())];
+  } catch (e) {
+    jobs = [`error: ${(e as Error).message}`];
+  }
+  return NextResponse.json({ ...result, jobs });
+}
+
+export const GET = handle;
+export const POST = handle;
