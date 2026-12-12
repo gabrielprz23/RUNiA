@@ -20,7 +20,8 @@ export async function POST(request: Request) {
     };
   }
   try {
-    return NextResponse.json(await chatWithCoach(text, attachment));
+    const editId = Number(body?.editId) || undefined;
+    return NextResponse.json(await chatWithCoach(text, editId ? null : attachment, editId));
   } catch (e) {
     return NextResponse.json({ error: (e as Error).message }, { status: 500 });
   }

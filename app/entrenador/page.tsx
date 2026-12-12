@@ -8,6 +8,7 @@ import type { Message } from "@/lib/types";
 import Link from "next/link";
 import ProposalButtons from "@/components/ProposalButtons";
 import type { Proposal } from "@/lib/coach/chat";
+import { CopyButton, EditableUserBubble, HideAfterEdit } from "@/components/ChatBubbles";
 
 export const dynamic = "force-dynamic";
 
@@ -22,6 +23,7 @@ export default async function Entrenador() {
   const { data } = await db().from("messages").select("*").order("created_at", { ascending: false }).limit(80);
   const msgs = ((data || []) as Message[]).reverse();
   let lastDay = "";
+  const lastUserId = [...msgs].reverse().find((m) => m.role === "user")?.id ?? null;
 
   return (
     <>
@@ -43,16 +45,26 @@ export default async function Entrenador() {
           const changes = Number((m.meta as { plan_changes?: number } | null)?.plan_changes || 0);
           const proposal = (m.meta as { proposal?: Proposal } | null)?.proposal;
           const att = (m.meta as { attachment?: { name: string; mimeType: string; thumb: string | null } } | null)?.attachment;
+          const attNode = att && (att.thumb
+            ? <img src={att.thumb} alt="Foto adjunta" style={{ display: "block", maxWidth: 220, width: "100%", borderRadius: 12, marginBottom: 8 }} />
+            : <span style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 6, fontWeight: 600 }}>📄 {att.name}</span>);
+          const edited = !!(m.meta as { edited?: boolean } | null)?.edited;
           return (
-            <div key={m.id} className="stack-md" style={{ gap: 12 }}>
+            <HideAfterEdit key={m.id} id={m.id}>
+            <div className="stack-md" style={{ gap: 12 }}>
               {showDay && <span className="stamp">{shortDate(day)}</span>}
-              <div className={`bubble ${m.role === "user" ? "user-b" : "coach-b"}`}>
-                {att && (att.thumb
-                  ? <img src={att.thumb} alt="Foto adjunta" style={{ display: "block", maxWidth: 220, width: "100%", borderRadius: 12, marginBottom: 8 }} />
-                  : <span style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 6, fontWeight: 600 }}>📄 {att.name}</span>)}
-                {m.role === "coach" ? rich(m.content) : m.content}
-                <div className="xs" style={{ opacity: 0.7, marginTop: 4, textAlign: "right" }}>{localTime(m.created_at)}</div>
-              </div>
+              {m.role === "user" && m.id === lastUserId ? (
+                <EditableUserBubble id={m.id} content={m.content} time={localTime(m.created_at)} edited={edited}>{attNode}</EditableUserBubble>
+              ) : (
+                <div className={`bubble ${m.role === "user" ? "user-b" : "coach-b"}`}>
+                  {attNode}
+                  {m.role === "coach" ? rich(m.content) : m.content}
+                  <div className="bubble-foot">
+                    {m.role === "coach" && <CopyButton text={m.content} />}
+                    <span>{edited ? "editado · " : ""}{localTime(m.created_at)}</span>
+                  </div>
+                </div>
+              )}
               {proposal && <ProposalButtons id={m.id} status={proposal.status} hasAsked={proposal.asked.length > 0} />}
               {!proposal && changes > 0 && (
                 <div className="inset" style={{ background: "var(--accent-soft)", alignSelf: "flex-start", maxWidth: "85%" }}>
@@ -61,6 +73,7 @@ export default async function Entrenador() {
                 </div>
               )}
             </div>
+            </HideAfterEdit>
           );
         })}
         <PendingBubble />

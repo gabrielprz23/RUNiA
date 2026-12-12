@@ -226,3 +226,9 @@ input[type="date"].input::-webkit-date-and-time-value { text-align: left; }
 .maplibregl-ctrl-attrib-inner { font-size: 10px; }
 .pulse { animation: pulse 1s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: .35; } }
+
+/* Iconos pequeños dentro de los mensajes del chat (copiar, editar) */
+.bubble-foot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 4px; font-size: 12px; opacity: .7; }
+.bubble-act { background: transparent; border: 0; color: inherit; padding: 4px; margin: -4px; margin-right: auto; display: inline-grid; place-items: center; cursor: pointer; min-width: 28px; min-height: 28px; }
+.bubble-btn { font: inherit; font-size: 13px; font-weight: 600; color: #fff; background: transparent; border: 1px solid rgba(255,255,255,.5); border-radius: 999px; padding: 6px 14px; cursor: pointer; }
+.bubble-btn.solid { background: #fff; color: var(--accent); border-color: #fff; }

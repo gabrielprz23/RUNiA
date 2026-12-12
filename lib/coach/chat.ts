@@ -19,9 +19,32 @@ export interface ChatAttachment { name: string; mimeType: string; base64: string
 /** Propuesta pendiente: el entrenador no aplica lo pedido y ofrece una alternativa. Él elige con un botón. */
 export interface Proposal { status: "pending" | "alt" | "asked"; alt: PlanChange[]; asked: PlanChange[] }
 
-export async function chatWithCoach(userText: string, attachment: ChatAttachment | null = null): Promise<{ reply: string; changes: number }> {
+/** Corrige tu último mensaje: borra lo que respondió el entrenador después y lo deja listo para responder de nuevo. */
+async function prepareEdit(editId: number, newText: string): Promise<{ id: number; before: string; hadChanges: boolean }> {
+  const { data: last } = await db().from("messages").select("id,role,content,created_at,meta").eq("role", "user").order("created_at", { ascending: false }).limit(1).single();
+  if (!last || Number(last.id) !== editId) throw new Error("Solo se puede editar tu último mensaje");
+  const { data: after } = await db().from("messages").select("id,meta").gt("created_at", last.created_at);
+  const hadChanges = (after || []).some((m) => {
+    const meta = m.meta as { plan_changes?: number; proposal?: { status?: string } } | null;
+    return Number(meta?.plan_changes || 0) > 0 || meta?.proposal?.status === "alt" || meta?.proposal?.status === "asked";
+  });
+  if (after?.length) await db().from("messages").delete().in("id", after.map((m) => m.id));
+  await db().from("messages").update({ content: newText, meta: { ...(last.meta as object | null), edited: true } }).eq("id", editId);
+  return { id: editId, before: String(last.content), hadChanges };
+}
+
+export async function chatWithCoach(userText: string, attachment: ChatAttachment | null = null, editId?: number): Promise<{ reply: string; changes: number }> {
   const att = attachment ? { name: attachment.name, mimeType: attachment.mimeType, thumb: attachment.thumb } : null;
-  const { data: userMsg } = await db().from("messages").insert({ role: "user", kind: "chat", content: userText, meta: att ? { attachment: att } : null }).select("id").single();
+  let editNote = "";
+  let userMsg: { id: number } | null = null;
+  if (editId) {
+    const ed = await prepareEdit(editId, userText);
+    userMsg = { id: ed.id };
+    editNote = `\n\nCORRECCIÓN: ha editado su último mensaje porque se equivocó. Antes decía: "${ed.before.slice(0, 600)}". Responde SOLO a lo que dice ahora, como si lo anterior no lo hubiera escrito.${ed.hadChanges ? " Tu respuesta anterior (ya borrada) cambió el plan siguiendo lo que decía antes: mira ESTA SEMANA y, si esos cambios ya no tienen sentido con lo que dice ahora, deshazlos o ajústalos en cambios_plan." : ""}`;
+  } else {
+    const { data } = await db().from("messages").insert({ role: "user", kind: "chat", content: userText, meta: att ? { attachment: att } : null }).select("id").single();
+    userMsg = data as { id: number } | null;
+  }
   const ctx = await buildContext({ messages: 30 });
 
   const attNote = attachment
@@ -29,7 +52,7 @@ export async function chatWithCoach(userText: string, attachment: ChatAttachment
     : "";
   const res = await generateJson<ChatResponse>({
     system: COACH_SYSTEM,
-    messages: [{ role: "user", content: `CONTEXTO:\n${ctx.text}\n\n${CHAT_INSTRUCTIONS}${attNote}` }],
+    messages: [{ role: "user", content: `CONTEXTO:\n${ctx.text}\n\n${CHAT_INSTRUCTIONS}${attNote}${editNote}` }],
     maxTokens: 3500,
     images: attachment ? [{ mimeType: attachment.mimeType, base64: attachment.base64 }] : undefined,
   });
