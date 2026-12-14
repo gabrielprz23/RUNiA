@@ -2,7 +2,7 @@ import "server-only";
 import { db, kvGet, kvSet } from "./db";
 import { garmin, asArray, recordsByDate, pickNum, pickStr, bodyBatteryMax } from "./garmin";
 import { normalizeActivity, PlanHint } from "./activity-map";
-import { getCustomSports, getSportOverrides, getWeekTemplate } from "./kvdata";
+import { getCustomSports, getShoes, getSportOverrides, getWeekTemplate, saveShoes } from "./kvdata";
 import { addDays, localDate } from "./dates";
 import { analyzeActivity } from "./coach/analyze";
 import { ensureStreams } from "./streams";
@@ -114,7 +114,7 @@ export async function syncGarmin(opts: { analyze?: boolean } = {}): Promise<Sync
 async function linkToPlan(activityId: number, date: string, sport: string) {
   const { data } = await db()
     .from("planned_workouts")
-    .select("id,sport,status")
+    .select("id,sport,status,target")
     .eq("date", date)
     .is("activity_id", null)
     .in("status", ["planned", "changed"]);
@@ -124,6 +124,13 @@ async function linkToPlan(activityId: number, date: string, sport: string) {
       .from("planned_workouts")
       .update({ status: "done", activity_id: activityId, updated_at: new Date().toISOString() })
       .eq("id", match.id);
+    // Sus kilómetros van a la zapatilla que recomendó el entrenador (si no la ha cambiado él a mano)
+    const pick = (match.target as { zapatilla?: string } | null)?.zapatilla;
+    if (pick) {
+      const shoes = await getShoes();
+      const shoe = shoes.shoes.find((s) => s.name === pick && !s.retired);
+      if (shoe && !shoes.assign[String(activityId)]) await saveShoes({ ...shoes, assign: { ...shoes.assign, [String(activityId)]: shoe.id } });
+    }
   }
 }
 

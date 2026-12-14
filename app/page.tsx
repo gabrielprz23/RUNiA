@@ -150,7 +150,7 @@ export default async function Hoy() {
 }
 
 function TodayCard({ plan, activities, heat, watch }: { plan: PlannedWorkout; activities: Activity[]; heat?: HeatAdvice; watch?: { id: string; sentAt: string | null; failed?: boolean } | null }) {
-  const t = (plan.target || {}) as { distancia_km?: number; duracion_min?: number; ritmo?: string; zona?: string; pasos?: never[] };
+  const t = (plan.target || {}) as { distancia_km?: number; duracion_min?: number; ritmo?: string; zona?: string; pasos?: never[]; zapatilla?: string };
   const done = plan.status === "done" || activities.some((a) => a.id === plan.activity_id);
   const chipClass = plan.sport === "running" ? "chip" : `chip ${plan.sport}`;
   return (
@@ -168,6 +168,7 @@ function TodayCard({ plan, activities, heat, watch }: { plan: PlannedWorkout; ac
         </div>
       )}
       {plan.details && <p className="body">{plan.details}</p>}
+      {t.zapatilla && <ShoeLine name={t.zapatilla} />}
       {!done && <WorkoutSteps steps={t.pasos} watch={watch} />}
       {!done && heat?.text && <div className="note">{heat.text}</div>}
       {plan.why && (
@@ -181,5 +182,17 @@ function TodayCard({ plan, activities, heat, watch }: { plan: PlannedWorkout; ac
         <Link href="/entrenador" className="btn secondary">Cambiar entreno</Link>
       </div>
     </section>
+  );
+}
+
+/** La zapatilla que recomienda el entrenador para esta sesión. */
+function ShoeLine({ name }: { name: string }) {
+  return (
+    <div className="row small" style={{ gap: 8, color: "var(--muted)" }}>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M3 17h18v-2.5c0-1.2-.9-2.2-2.1-2.4l-4.4-.7-3.2-4.2A1.5 1.5 0 0 0 10.1 6.6L9 9 6.5 7.5 3 10z" /><path d="M3 17v2h18v-2" />
+      </svg>
+      <span>Zapatillas: <b style={{ color: "var(--ink)" }}>{name}</b></span>
+    </div>
   );
 }

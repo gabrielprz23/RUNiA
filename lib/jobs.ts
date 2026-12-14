@@ -98,7 +98,8 @@ export async function runScheduledJobs(now = new Date()): Promise<string[]> {
     if (plans.length && (await onceADay("evening", today))) {
       const heat = await heatForPlans(plans);
       const hot = [...heat.values()].find((h) => h.text);
-      await sendPush("RUNiA · Mañana", `Mañana toca: ${plans.map((p) => p.title).join(" + ")}.${hot ? ` ${hot.text}` : " Deja la ropa preparada esta noche."}`, "/plan");
+      const shoe = plans.map((p) => (p.target as { zapatilla?: string } | null)?.zapatilla).find(Boolean);
+      await sendPush("RUNiA · Mañana", `Mañana toca: ${plans.map((p) => p.title).join(" + ")}${shoe ? `, con las ${shoe}` : ""}.${hot ? ` ${hot.text}` : " Deja la ropa preparada esta noche."}`, "/plan");
       done.push("evening");
     }
   }

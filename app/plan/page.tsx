@@ -175,6 +175,7 @@ function PlanItem({ plan, activity, heat, watch }: { plan: PlannedWorkout; activ
           </summary>
           <div className="stack-md" style={{ marginTop: 8 }}>
             {plan.details && <p className="body small">{plan.details}</p>}
+            {!activity && (plan.target as { zapatilla?: string } | null)?.zapatilla && <p className="small muted" style={{ margin: 0 }}>Zapatillas: <b style={{ color: "var(--ink)" }}>{(plan.target as { zapatilla?: string }).zapatilla}</b></p>}
             {!activity && <WorkoutSteps steps={(plan.target as { pasos?: never[] } | null)?.pasos} watch={watch} />}
             {!activity && heat?.text && <div className="note">{heat.text}</div>}
             {plan.why && <p className="body small"><b>Por qué:</b> {plan.why}</p>}

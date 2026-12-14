@@ -3,7 +3,8 @@ import { db, kvGet, kvSet } from "../db";
 import { DAY_NAMES, localDate, weekdayIndex, weekStart } from "../dates";
 import { syncPlanToIntervals } from "../intervals";
 import type { PlannedWorkout } from "../types";
-import { getCustomSports } from "../kvdata";
+import { getCustomSports, getShoes } from "../kvdata";
+import { cleanShoePick } from "../shoe-pick";
 import { isKnownSport } from "../sports";
 
 // Aplica los cambios del plan que decide el entrenador (o que elige el atleta en una propuesta).
@@ -62,7 +63,7 @@ function cleanTarget(sport: string | undefined, target: Record<string, unknown> 
 /** Aplica la lista de cambios. Devuelve cuántos se aplicaron. */
 export async function applyPlanChanges(changes: PlanChange[]): Promise<number> {
   const now = new Date().toISOString();
-  const custom = await getCustomSports();
+  const [custom, shoes] = await Promise.all([getCustomSports(), getShoes()]);
   const valid = (sp?: string) => !!sp && isKnownSport(sp, custom);
   const today = localDate();
   let n = 0;
@@ -87,7 +88,13 @@ export async function applyPlanChanges(changes: PlanChange[]): Promise<number> {
         else {
           if (c.details !== undefined) patch.details = c.details;
           if (c.why !== undefined) patch.why = c.why;
-          const t = cleanTarget(sport, c.target);
+          let t = cleanTarget(sport, c.target);
+          if (t) {
+            t = cleanShoePick(t, shoes, sport) ?? t;
+            // Si no dice zapatilla, se queda la que ya tenía
+            const prevShoe = (row.target as { zapatilla?: string } | null)?.zapatilla;
+            if (!(t as { zapatilla?: string }).zapatilla && prevShoe && sport === "running") t = { ...t, zapatilla: prevShoe };
+          }
           if (t !== undefined) patch.target = t;
           else if (sport !== row.sport) patch.target = null; // los datos del tipo anterior ya no valen
         }
@@ -117,7 +124,7 @@ export async function applyPlanChanges(changes: PlanChange[]): Promise<number> {
         await clearRestOn(c.date!);
         await db().from("planned_workouts").insert({
           date: c.date, slot: c.slot && SLOTS.includes(c.slot) ? c.slot : "unico", sport: c.sport, title: c.title,
-          details: c.details ?? null, why: c.why ?? null, target: c.target ?? null, change_note: null,
+          details: c.details ?? null, why: c.why ?? null, target: cleanShoePick(c.target, shoes, c.sport) ?? null, change_note: null,
         });
         await log(c.date!, `${c.title} añadido el ${dia(c.date!)}`);
         n++;

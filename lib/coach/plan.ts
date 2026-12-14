@@ -1,5 +1,6 @@
 import "server-only";
-import { getCustomSports } from "../kvdata";
+import { getCustomSports, getShoes } from "../kvdata";
+import { cleanShoePick } from "../shoe-pick";
 import { isKnownSport } from "../sports";
 import { syncPlanToIntervals } from "../intervals";
 import { db } from "../db";
@@ -26,7 +27,7 @@ const SLOTS = new Set(["unico", "manana", "tarde"]);
 /** Genera (o regenera) la semana que empieza en weekStart (lunes). Respeta lo ya hecho. */
 export async function generateWeek(weekStartDate: string, fromDate?: string): Promise<string> {
   const weekEnd = addDays(weekStartDate, 6);
-  const [ctx, custom] = await Promise.all([buildContext({ focusWeek: weekStartDate }), getCustomSports()]);
+  const [ctx, custom, shoes] = await Promise.all([buildContext({ focusWeek: weekStartDate }), getCustomSports(), getShoes()]);
 
   const plan = await generateJson<PlanResponse>({
     system: COACH_SYSTEM,
@@ -58,7 +59,7 @@ export async function generateWeek(weekStartDate: string, fromDate?: string): Pr
       title: s.title,
       details: s.details ?? null,
       why: s.why ?? null,
-      target: s.target ?? null,
+      target: cleanShoePick(s.target, shoes, s.sport) ?? null,
       status: "planned",
     }))
     .filter((r) => !taken.has(`${r.date}|${r.slot}`));

@@ -175,7 +175,7 @@ export async function buildContext(opts: { focusWeek?: string; messages?: number
     }).join("\n") || "(sin datos)",
     "",
     "## ZAPATILLAS",
-    shoes.shoes.filter((x) => !x.retired).map((x) => `${x.name}: ${Math.round(kms.get(x.id) || 0)} km`).join("\n"),
+    shoes.shoes.filter((x) => !x.retired).map((x) => `${x.name}: ${Math.round(kms.get(x.id) || 0)} km`).join("\n") || "(no tiene zapatillas apuntadas en la app: no recomiendes ninguna; si sale el tema, dile que las añada en Perfil → Zapatillas)",
     prediction ? `\n## TU ÚLTIMA ESTIMACIÓN\n${prediction.carrera}: ${prediction.tiempo} (${prediction.rango}), ${localDate(prediction.at)}` : "",
     "",
     "## ESTA SEMANA — lo que hay AHORA MISMO en el plan (esto es la verdad; si en la conversación se habló de otra cosa que no aparece aquí, NO se aplicó)",
