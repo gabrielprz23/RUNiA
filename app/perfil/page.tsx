@@ -269,7 +269,7 @@ export default async function Perfil() {
                     <div className="progress" style={{ marginTop: 6 }}><div style={{ width: `${pct}%`, background: k >= 700 ? "var(--danger)" : k >= 550 ? "#D99A06" : "var(--accent)" }} /></div>
                     {k >= 550 && <span className="xs muted">{k >= 700 ? "Toca cambiarlas" : "Ve pensando en unas nuevas"}</span>}
                   </summary>
-                  <form action={setShoeType} className="row" style={{ gap: 8, marginTop: 10 }}>
+                  <form key={`${x.id}-${x.tipo ?? ""}`} action={setShoeType} className="row" style={{ gap: 8, marginTop: 10 }}>
                     <input type="hidden" name="id" value={x.id} />
                     <ShoeTypeSelect id={`tipo_${x.id}`} value={x.tipo} />
                     <button className="btn secondary small" style={{ flex: "none" }}>Guardar</button>
@@ -368,7 +368,7 @@ export default async function Perfil() {
 
 function ShoeTypeSelect({ id, value }: { id: string; value?: string }) {
   return (
-    <select id={id} name="tipo" className="select" defaultValue={value ?? ""} style={{ fontSize: 16 }} aria-label="Tipo de zapatilla">
+    <select key={value ?? ""} id={id} name="tipo" className="select" defaultValue={value ?? ""} style={{ fontSize: 16 }} aria-label="Tipo de zapatilla">
       <option value="">Sin indicar</option>
       {(["Running", "Otros deportes"] as const).map((g) => (
         <optgroup key={g} label={g}>
