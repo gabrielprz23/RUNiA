@@ -171,6 +171,7 @@ export async function toggleShoeRetired(formData: FormData) {
   const s = d.shoes.find((x) => x.id === id);
   if (!s) return;
   s.retired = !s.retired;
+  s.retired_at = s.retired ? localDate() : undefined;
   if (s.retired) for (const k of Object.keys(d.defaults)) if (d.defaults[k] === id) delete d.defaults[k];
   await saveShoes(d);
   revalidatePath("/perfil");

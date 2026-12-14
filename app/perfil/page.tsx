@@ -2,7 +2,7 @@ import Link from "next/link";
 import TabBar from "@/components/TabBar";
 import ThemeToggle from "@/components/ThemeToggle";
 import { IconBack, IconNext } from "@/components/icons";
-import { saveAthleteData, addEvent, deleteEvent, updateEventDetails, addShoe, toggleShoeRetired, setShoeType, setShoeDefaults, addExercise, deleteExercise } from "@/app/actions";
+import { saveAthleteData, addEvent, deleteEvent, updateEventDetails, addShoe, toggleShoeRetired, setShoeType, addExercise, deleteExercise } from "@/app/actions";
 import NotificationsToggle from "@/components/NotificationsToggle";
 import { claudeMonthlyLimit, claudeSpendThisMonth } from "@/lib/ai";
 import { getShoes, shoeKms, getAthlete, getEvents, ageOn, pickNextEvent, getCatalog, getWeekTemplate, getCustomSports } from "@/lib/kvdata";
@@ -282,26 +282,6 @@ export default async function Perfil() {
               );
             })}
           </div>
-          {shoes.shoes.some((x) => !x.retired) && (
-            <details style={{ borderTop: "1px solid var(--border)", paddingTop: 10 }}>
-              <summary className="small" style={{ cursor: "pointer" }}>
-                <b>Por defecto:</b>{" "}
-                <span className="muted">{(["running", "hybrid", "crossfit"] as const).map((sp) => `${SPORT_LABEL[sp]} · ${shoes.shoes.find((x) => x.id === shoes.defaults[sp])?.name.split(" ").slice(-2).join(" ") ?? "—"}`).join(", ")}</span>
-              </summary>
-              <form action={setShoeDefaults} className="stack" style={{ gap: 8, marginTop: 10 }}>
-                {(["running", "hybrid", "crossfit"] as const).map((sp) => (
-                  <div key={sp} className="between">
-                    <label htmlFor={`default_${sp}`} className="small">{SPORT_LABEL[sp]}</label>
-                    <select id={`default_${sp}`} name={`default_${sp}`} className="select" defaultValue={shoes.defaults[sp] ?? ""} style={{ maxWidth: 220, padding: "8px 10px", fontSize: 16 }}>
-                      <option value="">Ninguna</option>
-                      {shoes.shoes.filter((x) => !x.retired).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-                    </select>
-                  </div>
-                ))}
-                <button className="btn secondary small" style={{ alignSelf: "flex-start" }}>Guardar</button>
-              </form>
-            </details>
-          )}
           {shoes.shoes.some((x) => x.retired) && (
             <details>
               <summary className="small muted" style={{ cursor: "pointer" }}>Retiradas ({shoes.shoes.filter((x) => x.retired).length})</summary>

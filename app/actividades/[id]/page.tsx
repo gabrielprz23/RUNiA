@@ -217,8 +217,8 @@ export default async function ActividadDetalle({ params }: { params: Promise<{ i
           <form action={assignShoe} className="card tight" style={{ flexDirection: "row", alignItems: "center" }}>
             <input type="hidden" name="id" value={a.id} />
             <label htmlFor="shoe" className="small" style={{ fontWeight: 600, flex: "none" }}>Zapatillas</label>
-            <select id="shoe" name="shoe" className="select" defaultValue={shoes.assign[String(a.id)] ?? ""} style={{ padding: "8px 10px", fontSize: 14 }}>
-              <option value="">{shoeFor(shoes, a)?.name ? `Por defecto (${shoeFor(shoes, a)!.name})` : "Ninguna"}</option>
+            <select key={shoes.assign[String(a.id)] ?? ""} id="shoe" name="shoe" className="select" defaultValue={shoes.assign[String(a.id)] ?? ""} style={{ padding: "8px 10px", fontSize: 16 }}>
+              <option value="">{shoeFor({ ...shoes, assign: {} }, a)?.name ? `Automática (${shoeFor({ ...shoes, assign: {} }, a)!.name})` : "Ninguna"}</option>
               {shoes.shoes.filter((x) => !x.retired).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
             </select>
             <button className="btn small secondary">OK</button>
