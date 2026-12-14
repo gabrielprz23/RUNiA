@@ -30,7 +30,7 @@ export async function getBoards(ids: number[]): Promise<Map<number, Board>> {
 }
 
 // ---------- Zapatillas ----------
-export interface Shoe { id: string; name: string; uso: string; start_km: number; since: string; retired?: boolean }
+export interface Shoe { id: string; name: string; uso: string; start_km: number; since: string; retired?: boolean; tipo?: string }
 export interface ShoeData { shoes: Shoe[]; defaults: Record<string, string>; assign: Record<string, string>; version?: number }
 
 const EMPTY_SHOES: ShoeData = { shoes: [], defaults: {}, assign: {}, version: 2 };

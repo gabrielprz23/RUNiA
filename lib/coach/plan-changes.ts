@@ -93,7 +93,7 @@ export async function applyPlanChanges(changes: PlanChange[]): Promise<number> {
             t = cleanShoePick(t, shoes, sport) ?? t;
             // Si no dice zapatilla, se queda la que ya tenía
             const prevShoe = (row.target as { zapatilla?: string } | null)?.zapatilla;
-            if (!(t as { zapatilla?: string }).zapatilla && prevShoe && sport === "running") t = { ...t, zapatilla: prevShoe };
+            if (!(t as { zapatilla?: string }).zapatilla && prevShoe && sport === row.sport) t = { ...t, zapatilla: prevShoe };
           }
           if (t !== undefined) patch.target = t;
           else if (sport !== row.sport) patch.target = null; // los datos del tipo anterior ya no valen

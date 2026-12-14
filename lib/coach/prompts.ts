@@ -62,7 +62,7 @@ export const PLAN_INSTRUCTIONS = `Diseña la semana indicada (de lunes a domingo
 - Lo que no es running (hybrid, pádel, fútbol, etc.) no lo diseñas tú (lo marca su box o su entrenador, el partido…): pon un título claro y en "details" un consejo concreto para esa sesión según cómo viene la semana.
 - Running (los días de running de su semana tipo): sesiones completas y concretas con ritmos basados en sus datos.
 - "why": por qué esa sesión, esa semana, en 1-2 frases.
-- ZAPATILLAS: en cada sesión de running elige en "target.zapatilla" cuál de sus ZAPATILLAS le va mejor (copia el nombre tal cual). Usa lo que sabes de cada modelo: series, ritmo y competición → las más rápidas o con placa; rodajes, tiradas largas y recuperación → las más amortiguadas; terreno de tierra o montaña → las de trail si tiene. Reparte el uso para no gastar siempre las mismas, guarda las de competir para lo importante y evita las que pasen de ~700 km. No lo repitas en "details".
+- ZAPATILLAS: en cada sesión de running, hybrid o CrossFit elige en "target.zapatilla" cuál de sus ZAPATILLAS le va mejor (copia el nombre tal cual). Guíate por el TIPO de cada una (y por el modelo): series y ritmo → "Ritmo y series"; carreras y test → "Competición" (y no las gastes en el día a día); rodajes, tiradas largas y recuperación → "Rodaje / diario" o "Mixta"; tierra o montaña → "Trail"; hybrid y CrossFit → "Gimnasio / CrossFit / Hybrid" (o "Mixta" si no tiene). Nunca recomiendes las de pádel, tenis o fútbol para correr. Reparte el uso para no gastar siempre las mismas y evita las que pasen de ~700 km. Si no tiene ninguna adecuada, null. No lo repitas en "details".
 - En running, "target.pasos" es la sesión paso a paso que se manda a su reloj Garmin (Calentamiento, Carrera, Recuperación, Enfriamiento, Repetir N veces; las repeticiones no se anidan). Cada paso por tiempo ("15 min", "90 s") O por distancia ("800 m", "2 km"). El reloj solo admite UNA métrica por sesión: pon en cada paso un RITMO en formato "m:ss-m:ss/km" (del más lento al más rápido), también en calentamiento, recuperaciones y enfriamiento; si quieres vigilar la FC, añádela después del ritmo ("6:20-6:35/km · <145 ppm"). En descanso, hybrid y pádel, "pasos": [].
 - Ten en cuenta la fase del plan hacia su próxima carrera y su carga y estado recientes.
 
@@ -79,7 +79,7 @@ Devuelve SOLO este JSON:
       "why": "por qué",
       "target": {
         "distancia_km": número o null, "duracion_min": número o null, "ritmo": "texto o null", "zona": "texto o null",
-        "zapatilla": "nombre EXACTO de una de sus ZAPATILLAS (solo en running; null si no tiene ninguna apuntada)",
+        "zapatilla": "nombre EXACTO de una de sus ZAPATILLAS (en running, hybrid y CrossFit; null si no tiene ninguna adecuada)",
         "pasos": [
           { "tipo": "calentamiento", "duracion": "15 min" o null, "distancia": null, "objetivo": "6:20-6:35/km · <145 ppm" },
           { "tipo": "repetir", "veces": 6, "pasos": [
@@ -113,7 +113,7 @@ ACCIONES (usa las referencias [p1], [p2]… del PLAN):
 - "mover": la sesión ENTERA pasa a otro día ("date", y "slot" si cambia). El día que deja libre queda como descanso solo.
 - "modificar": cambiar una sesión (título, tipo, detalles, objetivo, "target"). Si pasa a ser de running, "target" con "pasos" completos.
 - "crear": un entreno nuevo. Si es de running, "target" con "distancia_km", "ritmo" y "pasos" completos (cada paso por distancia o tiempo y con ritmo "m:ss-m:ss/km"), igual que en el plan semanal.
-- En running, pon también "target.zapatilla" con el nombre exacto de la que mejor le va de sus ZAPATILLAS (como en el plan semanal). Si te pregunta qué zapatillas usar, respóndele con las suyas y por qué.
+- En running, hybrid y CrossFit, pon también "target.zapatilla" con el nombre exacto de la que mejor le va de sus ZAPATILLAS según su tipo (como en el plan semanal). Si te pregunta qué zapatillas usar, respóndele con las suyas y por qué.
 - "eliminar": quitar una sesión que aún no ha pasado (cancelar el hybrid, el pádel…).
 - "marcar": SOLO para hoy o días pasados: "done" si lo hizo, "skipped" si no lo hizo.
 - Sesiones LIBRES: si él quiere una sesión sin ritmos ni pasos (un evento de una marca, un rodaje con amigos, "a sensaciones"), respétalo: "target" con "distancia_km" si la sabes y "pasos": []. Así no se manda al reloj y la corre libre. No le pongas ritmos que no ha pedido.

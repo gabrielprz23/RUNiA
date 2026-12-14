@@ -2,12 +2,13 @@ import Link from "next/link";
 import TabBar from "@/components/TabBar";
 import ThemeToggle from "@/components/ThemeToggle";
 import { IconBack, IconNext } from "@/components/icons";
-import { saveAthleteData, addEvent, deleteEvent, updateEventDetails, addShoe, toggleShoeRetired, setShoeDefaults, addExercise, deleteExercise } from "@/app/actions";
+import { saveAthleteData, addEvent, deleteEvent, updateEventDetails, addShoe, toggleShoeRetired, setShoeType, setShoeDefaults, addExercise, deleteExercise } from "@/app/actions";
 import NotificationsToggle from "@/components/NotificationsToggle";
 import { claudeMonthlyLimit, claudeSpendThisMonth } from "@/lib/ai";
 import { getShoes, shoeKms, getAthlete, getEvents, ageOn, pickNextEvent, getCatalog, getWeekTemplate, getCustomSports } from "@/lib/kvdata";
 import { GROUP_LABEL } from "@/lib/exercises";
 import { sportCatalog, sportColor } from "@/lib/sports";
+import { SHOE_TYPES, shoeTypeLabel } from "@/lib/shoe-types";
 import { SPORT_LABEL } from "@/lib/types";
 import WeekTemplateEditor from "@/components/WeekTemplateEditor";
 import SportsEditor from "@/components/SportsEditor";
@@ -262,12 +263,17 @@ export default async function Perfil() {
                 <details key={x.id} style={{ borderTop: "1px solid var(--border)", padding: "10px 0" }}>
                   <summary style={{ listStyle: "none", cursor: "pointer" }}>
                     <div className="between">
-                      <span className="small" style={{ fontWeight: 600 }}>{x.name}</span>
+                      <span className="stack" style={{ gap: 1 }}><span className="small" style={{ fontWeight: 600 }}>{x.name}</span>{shoeTypeLabel(x.tipo) && <span className="xs muted">{shoeTypeLabel(x.tipo)}</span>}</span>
                       <span className="small" style={{ fontVariantNumeric: "tabular-nums" }}><b>{k}</b> km</span>
                     </div>
                     <div className="progress" style={{ marginTop: 6 }}><div style={{ width: `${pct}%`, background: k >= 700 ? "var(--danger)" : k >= 550 ? "#D99A06" : "var(--accent)" }} /></div>
                     {k >= 550 && <span className="xs muted">{k >= 700 ? "Toca cambiarlas" : "Ve pensando en unas nuevas"}</span>}
                   </summary>
+                  <form action={setShoeType} className="row" style={{ gap: 8, marginTop: 10 }}>
+                    <input type="hidden" name="id" value={x.id} />
+                    <ShoeTypeSelect id={`tipo_${x.id}`} value={x.tipo} />
+                    <button className="btn secondary small" style={{ flex: "none" }}>Guardar</button>
+                  </form>
                   <form action={toggleShoeRetired} style={{ marginTop: 8 }}>
                     <input type="hidden" name="id" value={x.id} />
                     <button className="link-btn" style={{ fontSize: 13, color: "var(--muted)" }}>Retirar estas zapatillas</button>
@@ -312,6 +318,7 @@ export default async function Perfil() {
             <summary className="link-btn" style={{ listStyle: "none" }}>+ Añadir zapatillas</summary>
             <form action={addShoe} className="stack-md" style={{ marginTop: 10 }}>
               <div className="field"><label htmlFor="shoe_name">Nombre</label><input id="shoe_name" name="name" className="input" required /></div>
+              <div className="field"><label htmlFor="shoe_tipo">Tipo</label><ShoeTypeSelect id="shoe_tipo" /></div>
               <div className="grid2">
                 <div className="field"><label htmlFor="shoe_km">Km que ya tienen</label><input id="shoe_km" name="start_km" type="number" min="0" className="input" defaultValue="0" /></div>
                 <div className="field"><label htmlFor="shoe_since">Desde</label><input id="shoe_since" name="since" type="date" className="input" /></div>
@@ -356,5 +363,18 @@ export default async function Perfil() {
       </main>
       <TabBar />
     </>
+  );
+}
+
+function ShoeTypeSelect({ id, value }: { id: string; value?: string }) {
+  return (
+    <select id={id} name="tipo" className="select" defaultValue={value ?? ""} style={{ fontSize: 16 }} aria-label="Tipo de zapatilla">
+      <option value="">Sin indicar</option>
+      {(["Running", "Otros deportes"] as const).map((g) => (
+        <optgroup key={g} label={g}>
+          {SHOE_TYPES.filter((t) => t.group === g).map((t) => <option key={t.key} value={t.key}>{t.label}</option>)}
+        </optgroup>
+      ))}
+    </select>
   );
 }
