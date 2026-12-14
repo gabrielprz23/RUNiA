@@ -4,8 +4,11 @@ import { db } from "../db";
 import { generateJson } from "../ai";
 import { CHAT_INSTRUCTIONS, COACH_SYSTEM } from "./prompts";
 import { buildContext } from "./context";
+import { getEvents, saveEvents } from "../kvdata";
+import { localDate } from "../dates";
 
 interface ChatResponse {
+  evento_nuevo?: { nombre?: string; fecha?: string; distancia?: string; prioridad?: string; objetivo?: string | null } | null;
   respuesta: string;
   cambios_plan?: PlanChange[];
   propuesta?: { cambios_plan?: PlanChange[]; lo_que_pides?: PlanChange[] } | null;
@@ -65,6 +68,21 @@ export async function chatWithCoach(userText: string, attachment: ChatAttachment
   const asked = resolveRefs(res.propuesta?.lo_que_pides, ctx.refs);
   const proposal: Proposal | null = alt.length ? { status: "pending", alt, asked } : null;
   const changes = proposal ? 0 : await applyPlanChanges(resolveRefs(res.cambios_plan, ctx.refs));
+
+  // Carrera nueva contada en el chat → se apunta en sus eventos (la valoración ya va en la respuesta)
+  const en = res.evento_nuevo;
+  if (en?.nombre && /^\d{4}-\d{2}-\d{2}$/.test(en.fecha || "") && (en.fecha as string) >= localDate()) {
+    const events = await getEvents();
+    const dup = events.some((e) => e.date === en.fecha && e.name.toLowerCase() === String(en.nombre).toLowerCase());
+    if (!dup) {
+      const pr = String(en.prioridad || "C").toUpperCase();
+      await saveEvents([...events, {
+        id: `e${Date.now().toString(36)}`, name: String(en.nombre).slice(0, 80), date: en.fecha as string,
+        distance: String(en.distancia || "Otra").slice(0, 40), goal: en.objetivo ? String(en.objetivo).slice(0, 80) : null,
+        priority: (["A", "B", "C"].includes(pr) ? pr : "C") as "A" | "B" | "C",
+      }], localDate());
+    }
+  }
 
   if (res.recordar && res.recordar.trim()) {
     const { data: p } = await db().from("profile").select("coach_notes").eq("id", 1).single();

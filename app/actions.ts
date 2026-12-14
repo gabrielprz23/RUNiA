@@ -9,6 +9,8 @@ import { rawTypeKey } from "@/lib/activity-map";
 import { syncPlanToIntervals } from "@/lib/intervals";
 import { geocode } from "@/lib/weather";
 import { SHOE_TYPES } from "@/lib/shoe-types";
+import { after } from "next/server";
+import { reviewEvent } from "@/lib/coach/event-review";
 
 export async function updateEffort(formData: FormData) {
   const id = Number(formData.get("id"));
@@ -81,6 +83,8 @@ export async function addEvent(formData: FormData) {
   };
   await saveEvents([...(await getEvents()), ev], localDate());
   revalidatePath("/", "layout");
+  // El entrenador la valora en segundo plano (le llega al chat y al móvil)
+  after(() => reviewEvent(ev, "nuevo").catch((e) => console.error("valorar carrera", e)));
 }
 
 function eventExtras(formData: FormData): Pick<RaceEvent, "place" | "start"> {

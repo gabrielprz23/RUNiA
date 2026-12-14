@@ -12,7 +12,7 @@ export default function ProposalButtons({ id, status, hasAsked }: { id: number |
   if (status !== "pending") {
     return (
       <div className="inset" style={{ background: "var(--accent-soft)", alignSelf: "flex-start", maxWidth: "85%" }}>
-        <span className="label" style={{ color: "var(--accent-ink)" }}>{status === "alt" ? "Hecho como propuso tu entrenador" : "Hecho como pediste"}</span>
+        <span className="label" style={{ color: "var(--accent-ink)" }}>{status === "alt" ? "Hecho como propuso tu entrenador" : hasAsked ? "Hecho como pediste" : "Plan sin cambios"}</span>
         <Link href="/plan" className="small" style={{ fontWeight: 600 }}>Ver el plan →</Link>
       </div>
     );
@@ -36,7 +36,7 @@ export default function ProposalButtons({ id, status, hasAsked }: { id: number |
     <div className="stack" style={{ gap: 6, alignSelf: "flex-start", maxWidth: "85%" }}>
       <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
         <button type="button" className="btn small" disabled={!!busy} onClick={() => choose("alt")}>{busy === "alt" ? "Aplicando…" : "Hazlo así"}</button>
-        {hasAsked && <button type="button" className="btn small secondary" disabled={!!busy} onClick={() => choose("asked")}>{busy === "asked" ? "Aplicando…" : "Prefiero lo que dije"}</button>}
+        <button type="button" className="btn small secondary" disabled={!!busy} onClick={() => choose("asked")}>{busy === "asked" ? "Aplicando…" : hasAsked ? "Prefiero lo que dije" : "Déjalo como está"}</button>
       </div>
       {err && <span className="error xs">{err}</span>}
     </div>

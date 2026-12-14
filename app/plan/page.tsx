@@ -27,7 +27,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
   const weekLog = await getPlanLog(ws).catch(() => []);
   const [days, , prediction, events] = await Promise.all([getWeek(ws), getProfile(), getPrediction(), getEvents()]);
   const nextEvent = pickNextEvent(events, today);
-  const otherEvents = events.filter((e) => e.date >= today && e.id !== nextEvent?.id).slice(0, 3);
+  const otherEvents = events.filter((e) => e.date >= today && e.id !== nextEvent?.id).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 4);
   const heat = await heatForPlans(days.flatMap((d) => d.plans).filter((p) => p.date >= today && p.date <= addDays(today, 2)));
   const hasPlan = days.some((d) => d.plans.length);
   const daysToRace = nextEvent ? daysBetween(today, nextEvent.date) : null;
@@ -72,10 +72,17 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
             )}
             {otherEvents.length > 0 && (
               <div className="stack" style={{ gap: 4, borderTop: "1px solid rgba(255,255,255,0.12)", paddingTop: 10 }}>
-                <span className="xs" style={{ color: "var(--coach-muted)" }}>Después</span>
-                {otherEvents.map((e) => (
-                  <span key={e.id} className="small" style={{ color: "var(--coach-ink)" }}>{dayMonth(e.date)} · {e.name} <span style={{ color: "var(--coach-muted)" }}>({e.distance})</span></span>
-                ))}
+                <span className="xs" style={{ color: "var(--coach-muted)" }}>Próximas carreras</span>
+                {otherEvents.map((e) => {
+                  const d = daysBetween(today, e.date);
+                  return (
+                    <span key={e.id} className="small" style={{ color: "var(--coach-ink)", display: "flex", alignItems: "baseline", gap: 6, flexWrap: "wrap" }}>
+                      <span>{dayMonth(e.date)} · {e.name}</span>
+                      <span style={{ fontSize: 11, fontWeight: 700, padding: "1px 6px", borderRadius: 6, background: "rgba(255,255,255,0.12)", color: "var(--coach-ink)" }}>{e.priority}</span>
+                      <span className="xs" style={{ color: "var(--coach-muted)" }}>{d === 0 ? "hoy" : d === 1 ? "mañana" : d <= 14 ? `en ${d} días` : `en ${Math.round(d / 7)} sem.`}{e.date < (nextEvent?.date ?? "") ? " · antes de tu objetivo" : ""}</span>
+                    </span>
+                  );
+                })}
               </div>
             )}
             <div className="row" style={{ flexWrap: "wrap", gap: 8 }}>

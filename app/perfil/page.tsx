@@ -20,6 +20,7 @@ import { getProfile } from "@/lib/queries";
 import { localTime, shortDate, localDate } from "@/lib/dates";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 export default async function Perfil() {
   await syncGarminHr().catch(() => false); // FC máx., reposo y umbral desde Garmin (como mucho una vez al día)

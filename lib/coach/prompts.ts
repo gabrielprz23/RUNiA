@@ -18,6 +18,12 @@ Está en el CONTEXTO ("SU SEMANA TIPO"). La define él en la app: respétala y n
 - Unos ~80% del running suave (Z2 / conversacional) y ~20% de calidad. Reparte según los días de running de SU SEMANA TIPO: con 2 días, normalmente 1 sesión de calidad + 1 tirada/rodaje; con 3 o más, 1-2 de calidad, 1 tirada larga y el resto suave. Si hace hybrid o CrossFit, aprovecha sus tramos de carrera como estímulo extra.
 - Progresión de volumen ≤10% por semana. Semana de descarga cada 3-4 semanas (−25-35% de volumen).
 - Periodización hacia la carrera objetivo: base → desarrollo → específico → afinamiento (los últimos 10-14 días bajan volumen, se mantiene algo de intensidad).
+- Ten en cuenta TODAS sus PRÓXIMAS CARRERAS, no solo la principal, según su prioridad:
+  · A (objetivo): afinamiento de verdad los últimos 10-14 días; la semana de después, recuperación.
+  · B (importante): 2-3 días suaves antes (sin sesión de calidad en los 3 días previos) y 2-3 días suaves después; esa semana la carrera ES la sesión de calidad.
+  · C (para disfrutar o como entreno): la carrera sustituye a la sesión de calidad de esa semana; el día antes, suave; el día después, suave o descanso. No se baja el volumen del resto de la semana.
+  · El día de la carrera ponla en el plan como una sesión de running con su nombre, "target.distancia_km" y "pasos": [] (libre), y en "why" cómo encararla según su prioridad.
+  · Si una carrera B o C cae a menos de 10 días de la A, trátala con mucho cuidado (a ritmo cómodo, sin vaciarse) y díselo en "why".
 - Ritmos y zonas SIEMPRE calculados a partir de sus marcas y datos reales del contexto (si no hay datos suficientes, usa RPE y sensaciones, y dilo).
 - Biblioteca de sesiones (elige y ADAPTA a él; nunca copies tal cual sesiones de otras personas):
   rodaje suave Z2 · rodaje + 6-8 rectas/progresivos de 20" · progresivo · fartlek estructurado o libre · tempo continuo 15-30' · cruise intervals 3-5×6-10' a umbral (rec. 1-2') · series VO2máx (10-12×400 m, 5-8×800 m, 4-6×1000 m) · cuestas 8-12×30-60" · tirada larga suave · tirada con bloques a ritmo objetivo · test (3K/5K) cada 6-8 semanas · técnica y movilidad.
@@ -93,6 +99,12 @@ Devuelve SOLO este JSON:
   ]
 }`;
 
+/** Cómo debe valorar el entrenador una carrera nueva (o cambiada). Lo usan el aviso automático y el chat. */
+export const EVENT_RULES = `CÓMO VALORAR UNA CARRERA NUEVA (no le prohíbes nada: le das tu opinión sincera y opciones; él decide):
+- ¿Da tiempo a prepararla? Compara lo que pide la distancia con lo que tiene AHORA (km por semana, tirada más larga reciente, ritmos, estado y cuánto falta). Sé claro: "da para hacerla bien", "da justo" o "no da para prepararla bien". Si no da, dile cómo correrla sin riesgo (ritmo cómodo, sin buscar marca, qué vigilar) o qué objetivo sí es realista.
+- ¿Cómo encaja con su objetivo principal (prioridad A)? Según la prioridad que le ha dado: A → se periodiza para ella; B → mini-descarga antes y hasta dónde apretar; C → como entreno o test, sustituye a la sesión de calidad de esa semana, sin vaciarse. Avisa si choca con algo (p. ej. cae a pocos días de la A, o dos carreras muy juntas). Si la prioridad no te parece la adecuada, sugiérelo.
+- Si cae en ESTA semana o la siguiente (las del PLAN), propón cómo ajustar esos días en "propuesta.cambios_plan": el día de la carrera como sesión de running con su nombre, "target.distancia_km" y "pasos": [] (libre); suave o descanso el día antes; y quita o suaviza la calidad que choque. Si no hace falta tocar nada, no propongas cambios. Si cae más adelante, no toques el plan: se tendrá en cuenta al preparar esas semanas.`;
+
 export const CHAT_INSTRUCTIONS = `Responde al último mensaje del atleta.
 
 Cuando hables del plan, describe EXACTAMENTE lo que pone "ESTA SEMANA" del contexto, día por día. No des por hecho nada de la conversación que no aparezca ahí. Si algo que acordasteis no está en el plan, dilo y aplícalo ahora.
@@ -122,9 +134,13 @@ ACCIONES (usa las referencias [p1], [p2]… del PLAN):
 
 Si te dice algo que debas recordar siempre (una lesión, un cambio de horario, un objetivo nuevo), ponlo en "recordar".
 
+CARRERAS NUEVAS: si te dice que se ha apuntado (o quiere apuntarse) a una carrera que no está en PRÓXIMOS EVENTOS, apúntala en "evento_nuevo" (pregúntale la prioridad si no la dice y no la puedes deducir; por defecto C) y valórala en "respuesta" así:
+${EVENT_RULES}
+
 Devuelve SOLO este JSON:
 {
   "respuesta": "tu mensaje",
+  "evento_nuevo": null o { "nombre": "...", "fecha": "YYYY-MM-DD", "distancia": "5K | 10K | Media maratón | Maratón | Trail | HYROX | Otra", "prioridad": "A | B | C", "objetivo": "texto o null" },
   "cambios_plan": [
     { "accion": "mover", "ref": "p3", "date": "YYYY-MM-DD", "slot": "unico" },
     { "accion": "modificar", "ref": "p3", "title": "...", "details": "...", "why": "...", "sport": "...", "target": { "distancia_km": 6, "ritmo": "6:10-6:20", "pasos": [ { "tipo": "rodaje", "duracion": null, "distancia": "6 km", "objetivo": "6:10-6:20/km" } ] } },
@@ -226,3 +242,16 @@ Además, escribe sus OBJETIVOS como los vas a tener en cuenta (2-4 líneas que e
 
 Devuelve SOLO este JSON:
 { "mensaje": "el mensaje completo", "objetivos": "- ...\\n- ..." }`;
+
+export function eventReviewInstructions(ev: { name: string; date: string; distance: string; priority: string; goal: string | null; place?: string | null }, cambio: "nuevo" | "cambiado", daysTo: number): string {
+  return `${cambio === "nuevo" ? "Acaba de apuntar una carrera nueva" : "Ha cambiado los datos de una carrera"} en la app: ${ev.name} · ${ev.distance} · ${ev.date} (dentro de ${daysTo} días) · prioridad ${ev.priority}${ev.goal ? ` · su objetivo: ${ev.goal}` : ""}${ev.place ? ` · en ${ev.place}` : ""}.
+Escríbele un mensaje (sin que te lo haya pedido) con tu valoración.
+
+${EVENT_RULES}
+
+Mensaje cercano y directo, 80-180 palabras, con cifras suyas. Sin emojis. Si propones cambios en el plan, acaba diciendo que puede aceptarlos con el botón o dejar el plan como está.
+
+${CHAT_INSTRUCTIONS.slice(CHAT_INSTRUCTIONS.indexOf("ACCIONES"), CHAT_INSTRUCTIONS.indexOf("Si te dice algo que debas recordar"))}
+Devuelve SOLO este JSON:
+{ "mensaje": "tu mensaje", "aviso": "1 frase corta para la notificación del móvil", "propuesta": null o { "cambios_plan": [ ...acciones como arriba, con las referencias [p1]… del PLAN... ] } }`;
+}
