@@ -1,9 +1,10 @@
 import SendToWatch from "./SendToWatch";
+import { normalizeSteps } from "@/lib/intervals-format";
 
 interface Step { tipo: string; duracion?: string | null; distancia?: string | null; objetivo?: string | null; veces?: number; pasos?: Step[] }
 
 const LABEL: Record<string, string> = {
-  calentamiento: "Calentamiento", carrera: "Carrera", intervalo: "Carrera", rodaje: "Carrera",
+  calentamiento: "Calentamiento", carrera: "Carrera", intervalo: "Carrera", rodaje: "Rodaje",
   recuperacion: "Recuperación", descanso: "Descanso", enfriamiento: "Enfriamiento", repetir: "Repetir",
 };
 const COLOR: Record<string, string> = {
@@ -29,6 +30,7 @@ function Row({ s }: { s: Step }) {
 /** La sesión paso a paso, tal cual se mete en Garmin Connect. */
 export default function WorkoutSteps({ steps, watch }: { steps?: Step[] | null; watch?: { id: string; sentAt: string | null; failed?: boolean } | null }) {
   if (!Array.isArray(steps) || !steps.length) return null;
+  steps = normalizeSteps(steps);
   return (
     <div className="inset" style={{ gap: 8 }}>
       <div className="between" style={{ flexWrap: "wrap", gap: 6 }}>

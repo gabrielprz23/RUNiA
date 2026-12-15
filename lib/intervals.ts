@@ -47,7 +47,7 @@ export const sendable = (p: PlannedWorkout, today: string) =>
 
 function hashOf(p: PlannedWorkout, steps: Step[]) {
   let h = 0;
-  for (const c of `v3|${p.date}|${p.slot}|${p.title}|${JSON.stringify(steps)}`) h = (Math.imul(31, h) + c.charCodeAt(0)) | 0;
+  for (const c of `v4|${p.date}|${p.slot}|${p.title}|${JSON.stringify(steps)}`) h = (Math.imul(31, h) + c.charCodeAt(0)) | 0;
   return String(h);
 }
 

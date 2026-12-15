@@ -3,6 +3,15 @@
 
 export interface Step { tipo?: string; duracion?: string | null; distancia?: string | null; objetivo?: string | null; veces?: number; pasos?: Step[] }
 
+/** Una sesión de un solo bloque (un rodaje, una tirada) es un "Rodaje", aunque venga como calentamiento o enfriamiento. */
+export function normalizeSteps<T extends Step>(steps: T[] | null | undefined): T[] {
+  if (!Array.isArray(steps)) return [];
+  if (steps.length === 1 && ["calentamiento", "enfriamiento", "recuperacion"].includes((steps[0].tipo ?? "").toLowerCase())) {
+    return [{ ...steps[0], tipo: "rodaje" }];
+  }
+  return steps;
+}
+
 const num = (s: string) => Number(s.replace(",", "."));
 
 /** "15 min" → "15m", "90 s" → "90s", "1:30" → "90s", "1 h" → "1h". */
@@ -100,6 +109,7 @@ export interface FormatOpts { labels?: boolean; headers?: boolean }
 export function stepsToIntervals(steps: Step[], maxHr = 192, opts: FormatOpts = {}): string | null {
   const { labels = true, headers = true } = opts;
   if (!Array.isArray(steps) || !steps.length) return null;
+  steps = normalizeSteps(steps);
   const all = flat(steps);
   const mode: "pace" | "hr" = all.some((s) => paceTarget(s.objetivo)) ? "pace" : all.some((s) => hrTarget(s.objetivo, maxHr)) ? "hr" : "pace";
 
@@ -108,7 +118,7 @@ export function stepsToIntervals(steps: Step[], maxHr = 192, opts: FormatOpts = 
     const obj = s.objetivo ?? "";
     const len = stepLength(s) ?? "5m";
     const target = mode === "pace" ? paceTarget(obj) ?? fallbackPace(t, obj) : hrTarget(obj, maxHr) ?? fallbackHr(t);
-    const label = { calentamiento: "Calentamiento", enfriamiento: "Enfriamiento", recuperacion: "Recuperación", descanso: "Descanso", carrera: "Carrera", intervalo: "Carrera", rodaje: "Carrera" }[t] ?? "";
+    const label = { calentamiento: "Calentamiento", enfriamiento: "Enfriamiento", recuperacion: "Recuperación", descanso: "Descanso", carrera: "Carrera", intervalo: "Carrera", rodaje: "Rodaje" }[t] ?? "";
     return `- ${labels && label ? `${label} ` : ""}${len} ${target}`;
   };
 
