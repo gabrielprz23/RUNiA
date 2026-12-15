@@ -7,6 +7,7 @@ import { addDays, localDate } from "@/lib/dates";
 import { syncWellness } from "@/lib/sync";
 import { syncGarminHr } from "@/lib/streams";
 import { computeCapabilities } from "@/lib/capabilities";
+import { icuActivities, usingIntervals } from "@/lib/intervals-source";
 
 export const maxDuration = 60;
 
@@ -28,7 +29,7 @@ export async function POST(request: Request) {
       await syncWellness(addDays(today, -30), today).catch((e) => errores.push(`salud: ${(e as Error).message}`));
     }
     const [custom, overrides, template] = await Promise.all([getCustomSports(), getSportOverrides(), getWeekTemplate()]);
-    const list = asArray(await garmin.searchActivities(from, to, 500));
+    const list = usingIntervals() ? await icuActivities(from, to) : asArray(await garmin.searchActivities(from, to, 500));
     const ids = list.map((a) => Number(a.activityId)).filter(Boolean);
     const { data: existing } = ids.length ? await db().from("activities").select("id").in("id", ids) : { data: [] };
     const known = new Set((existing || []).map((r) => Number(r.id)));

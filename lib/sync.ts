@@ -7,6 +7,7 @@ import { addDays, localDate } from "./dates";
 import { analyzeActivity } from "./coach/analyze";
 import { ensureStreams } from "./streams";
 import { sendPush } from "./push";
+import { icuActivities, icuWellness, usingIntervals } from "./intervals-source";
 
 export interface SyncResult {
   nuevas: number;
@@ -32,7 +33,8 @@ export async function syncGarmin(opts: { analyze?: boolean } = {}): Promise<Sync
     const hints = (plans || []) as PlanHint[];
     const [custom, overrides, template] = await Promise.all([getCustomSports(), getSportOverrides(), getWeekTemplate()]);
     const sportCtx = { custom, overrides, template };
-    const list = asArray(await garmin.searchActivities(from, today, firstRun ? 200 : 50));
+    const icu = usingIntervals();
+    const list = icu ? await icuActivities(from, today) : asArray(await garmin.searchActivities(from, today, firstRun ? 200 : 50));
 
     const ids = list.map((a) => Number(a.activityId)).filter(Boolean);
     const { data: existingRows } = ids.length
@@ -47,7 +49,7 @@ export async function syncGarmin(opts: { analyze?: boolean } = {}): Promise<Sync
       let details: Record<string, unknown> | null = null;
       // En la primera importación solo pedimos el detalle de lo reciente (si no, no da tiempo)
       const recent = String(item.startTimeLocal || "").slice(0, 10) >= addDays(today, -14);
-      if (!known && (!firstRun || recent)) {
+      if (!icu && !known && (!firstRun || recent)) {
         try {
           details = (await garmin.activity(id)) as Record<string, unknown>;
         } catch (e) {
@@ -135,6 +137,14 @@ async function linkToPlan(activityId: number, date: string, sport: string) {
 }
 
 export async function syncWellness(from: string, to: string): Promise<number> {
+  if (usingIntervals()) {
+    const rows = await icuWellness(from, to);
+    if (rows.length) {
+      const { error } = await db().from("wellness_daily").upsert(rows);
+      if (error) throw new Error(error.message);
+    }
+    return rows.length;
+  }
   const [daily, hrv, sleep, bb] = await Promise.allSettled([
     garmin.dailySummaries(from, to),
     garmin.hrvDaily(from, to),

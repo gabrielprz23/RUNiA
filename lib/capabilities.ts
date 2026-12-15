@@ -1,6 +1,7 @@
 import "server-only";
 import { db } from "./db";
 import { garminGet } from "./garmin";
+import { icuVo2, usingIntervals } from "./intervals-source";
 import { addDays, localDate, weekStart } from "./dates";
 import { getAthlete } from "./kvdata";
 import { sportLabel } from "./sports";
@@ -120,6 +121,7 @@ export function computeFromRows(rows: Row[], today: string, maxHr: number | null
 }
 
 async function latestVo2(): Promise<number | null> {
+  if (usingIntervals()) return icuVo2().catch(() => null);
   try {
     const today = localDate();
     const res = await garminGet(`/metrics-service/metrics/maxmet/daily/${addDays(today, -90)}/${today}`);
@@ -148,15 +150,15 @@ export async function computeCapabilities(): Promise<Capabilities> {
 
 /** El resumen en texto, para "Sobre ti" (lo que el entrenador lee siempre). */
 export function capabilitiesText(c: Capabilities): string {
-  if (!c.actividades) return "LO QUE DICE GARMIN: aún no hay actividades en Garmin.";
-  const l: string[] = [`LO QUE DICE GARMIN (al empezar con la app; datos desde ${c.desde}, ${c.actividades} actividades, ${c.carreras} de carrera)`];
+  if (!c.actividades) return "LO QUE DICE SU RELOJ: aún no hay actividades.";
+  const l: string[] = [`LO QUE DICE SU RELOJ (al empezar con la app; datos desde ${c.desde}, ${c.actividades} actividades, ${c.carreras} de carrera)`];
   if (c.km_semana_media != null) l.push(`- Volumen de carrera (últimas 8 semanas): ${c.km_semana_media} km/semana de media, máximo ${c.km_semana_max} km; ${c.carreras_semana} salidas por semana.`);
   if (c.tirada_larga) l.push(`- Tirada más larga (últimas 12 semanas): ${c.tirada_larga.km} km a ${c.tirada_larga.ritmo} (${c.tirada_larga.fecha}).`);
   if (c.rodaje) l.push(`- Rodaje suave típico: ${c.rodaje.ritmo}${c.rodaje.fc ? ` con ${c.rodaje.fc} ppm` : ""} (${c.rodaje.n} rodajes).`);
-  if (c.mejores.length) l.push(`- Mejores tramos registrados en Garmin: ${c.mejores.map((b) => `${b.distancia} ${hms(b.segundos)} (${b.fecha})`).join(" · ")}. Son tramos dentro de entrenos o carreras, no siempre marcas oficiales.`);
-  if (c.vo2max) l.push(`- VO2máx (Garmin): ${c.vo2max}.`);
+  if (c.mejores.length) l.push(`- Mejores tramos registrados en su reloj: ${c.mejores.map((b) => `${b.distancia} ${hms(b.segundos)} (${b.fecha})`).join(" · ")}. Son tramos dentro de entrenos o carreras, no siempre marcas oficiales.`);
+  if (c.vo2max) l.push(`- VO2máx (reloj): ${c.vo2max}.`);
   if (c.fc_max) l.push(`- FC máx.: ${c.fc_max}.`);
-  if (c.tipos.length) l.push(`- Tipos de entreno según Garmin: ${c.tipos.map((t) => `${t.tipo} ${t.n}`).join(", ")}.`);
+  if (c.tipos.length) l.push(`- Tipos de entreno según el reloj: ${c.tipos.map((t) => `${t.tipo} ${t.n}`).join(", ")}.`);
   if (c.otros.length) l.push(`- Otros deportes (por semana): ${c.otros.map((o) => `${o.deporte} ${o.por_semana}`).join(", ")}.`);
   return l.join("\n");
 }

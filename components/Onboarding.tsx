@@ -110,14 +110,14 @@ function Intro({ onNext }: { onNext: () => void }) {
       <div className="stack" style={{ alignItems: "center", gap: 8, marginTop: 24, textAlign: "center" }}>
         <span className="avatar display" style={{ width: 64, height: 64, fontSize: 26, borderRadius: 18 }}>R</span>
         <h1 className="h1 display">Bienvenido a RUNiA</h1>
-        <p className="muted" style={{ margin: 0, lineHeight: 1.5 }}>Tu entrenador personal de running, conectado a tu Garmin.</p>
+        <p className="muted" style={{ margin: 0, lineHeight: 1.5 }}>Tu entrenador personal de running, conectado a tu reloj.</p>
       </div>
       <section className="card">
         <p style={{ margin: 0, lineHeight: 1.55 }}>Antes de empezar, tu entrenador tiene que conocerte. En unos 5 minutos:</p>
         <ul style={{ margin: 0, paddingLeft: 18, lineHeight: 1.7 }}>
           <li>comprobamos que todo está bien conectado,</li>
-          <li>traemos tus entrenos de Garmin para ver cómo corres,</li>
-          <li>y te pregunto lo que Garmin no sabe: tu experiencia, tu semana y tu objetivo.</li>
+          <li>traemos tus entrenos del reloj para ver cómo corres,</li>
+          <li>y te pregunto lo que tu reloj no sabe: tu experiencia, tu semana y tu objetivo.</li>
         </ul>
         <p className="small muted" style={{ margin: 0 }}>Al final, tu entrenador te escribe su primera valoración y te prepara la semana.</p>
       </section>
@@ -282,7 +282,7 @@ function Import({ caps, setCaps, onBack, onNext }: { caps: Caps | null; setCaps:
 
   return (
     <>
-      <h2 className="h2 display">Tus datos de Garmin</h2>
+      <h2 className="h2 display">Tus datos del reloj</h2>
       {!caps && (
         <section className="card">
           <span className="small">Trayendo tu último año de entrenos…</span>
@@ -301,7 +301,7 @@ function Import({ caps, setCaps, onBack, onNext }: { caps: Caps | null; setCaps:
 
 function CapsView({ caps }: { caps: Caps }) {
   if (!caps.actividades) return (
-    <section className="card"><p style={{ margin: 0, lineHeight: 1.5 }}>No he encontrado actividades en tu Garmin. No pasa nada: en el siguiente paso me cuentas tu experiencia y empezamos desde ahí.</p></section>
+    <section className="card"><p style={{ margin: 0, lineHeight: 1.5 }}>No he encontrado actividades en tu reloj. No pasa nada: en el siguiente paso me cuentas tu experiencia y empezamos desde ahí.</p></section>
   );
   const rows: [string, string][] = [];
   if (caps.km_semana_media != null) rows.push(["Kilómetros por semana", `${es(caps.km_semana_media)} km de media (máx. ${es(caps.km_semana_max)})`]);
@@ -320,7 +320,7 @@ function CapsView({ caps }: { caps: Caps }) {
         <section className="card" style={{ gap: 10 }}>
           <span className="label">Tus tramos más rápidos</span>
           {caps.mejores.map((b) => <div key={b.metros} className="between small"><span>{b.distancia}</span><span><b>{hms(b.segundos)}</b> <span className="muted xs">{fecha(b.fecha)}</span></span></div>)}
-          <span className="xs muted">Calculados por Garmin dentro de tus entrenos y carreras.</span>
+          <span className="xs muted">Calculados con tus entrenos y carreras del reloj.</span>
         </section>
       )}
       {caps.otros.length > 0 && <p className="small muted" style={{ margin: 0 }}>También haces: {caps.otros.map((o) => `${o.deporte} (${es(o.por_semana)} por semana)`).join(", ")}.</p>}
@@ -331,7 +331,7 @@ function CapsView({ caps }: { caps: Caps }) {
 // ---------- 7. Tu experiencia ----------
 function Experience({ data, set, caps, onBack, onNext }: { data: OnboardingData; set: SetFn; caps: Caps | null; onBack: () => void; onNext: () => void }) {
   const best = (m: number[]) => caps?.mejores.find((b) => m.includes(b.metros));
-  const hint = (m: number[], ej: string) => { const b = best(m); return b ? `Garmin: ${hms(b.segundos)}` : `p. ej. ${ej}`; };
+  const hint = (m: number[], ej: string) => { const b = best(m); return b ? `Reloj: ${hms(b.segundos)}` : `p. ej. ${ej}`; };
   const mark = (k: keyof OnboardingData["marks"], v: string) => set("marks", { ...data.marks, [k]: v });
   return (
     <>

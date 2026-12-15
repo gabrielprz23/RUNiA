@@ -17,6 +17,7 @@ import { intervalsEnabled } from "@/lib/intervals";
 import { daysBetween, dayMonth } from "@/lib/dates";
 import { kvGet } from "@/lib/db";
 import { syncGarminHr } from "@/lib/streams";
+import { usingIntervals } from "@/lib/intervals-source";
 import { getProfile } from "@/lib/queries";
 import { localTime, shortDate, localDate } from "@/lib/dates";
 
@@ -91,7 +92,7 @@ export default async function Perfil() {
           </div>
           {athlete.garmin_at && (
             <div className="inset" style={{ gap: 4 }}>
-              <div className="between"><span className="label">De Garmin</span><span className="xs muted">se actualiza sola</span></div>
+              <div className="between"><span className="label">{usingIntervals() ? "De tu reloj" : "De Garmin"}</span><span className="xs muted">se actualiza sola</span></div>
               <div className="small" style={{ display: "flex", flexWrap: "wrap", gap: "4px 14px", fontVariantNumeric: "tabular-nums" }}>
                 {athlete.max_hr && <span>FC máx. <b>{athlete.max_hr}</b></span>}
                 {athlete.rest_hr && <span>Reposo <b>{athlete.rest_hr}</b></span>}

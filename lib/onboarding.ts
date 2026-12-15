@@ -6,6 +6,7 @@ import { generate } from "./ai";
 import { intervalsEnabled } from "./intervals";
 import { addDays, localDate } from "./dates";
 import { runMigrations } from "./migrations";
+import { icuActivities, usingIntervals } from "./intervals-source";
 
 interface OnboardingState { done: boolean; at: string }
 
@@ -31,7 +32,8 @@ const has = (name: string) => !!process.env[name]?.trim();
 export async function checkSetup(opts: { ai?: boolean } = {}): Promise<Check[]> {
   const out: Check[] = [];
 
-  const missing = ["APP_PASSWORD", "AUTH_SECRET", "CRON_SECRET", "SUPABASE_URL", "SUPABASE_SECRET_KEY", "GARMIN_API_KEY", "GEMINI_API_KEY"].filter((n) => !has(n));
+  const icu = usingIntervals();
+  const missing = ["APP_PASSWORD", "AUTH_SECRET", "CRON_SECRET", "SUPABASE_URL", "SUPABASE_SECRET_KEY", ...(icu ? ["INTERVALS_API_KEY", "INTERVALS_ATHLETE_ID"] : ["GARMIN_API_KEY"]), "GEMINI_API_KEY"].filter((n) => !has(n));
   out.push({ key: "env", label: "Variables de Vercel", ok: !missing.length, info: missing.length ? `Faltan: ${missing.join(", ")}. Añádelas en Vercel → Settings → Environment Variables y vuelve a publicar (Redeploy).` : "Están todas." });
 
   // Base de datos
@@ -46,8 +48,16 @@ export async function checkSetup(opts: { ai?: boolean } = {}): Promise<Check[]> 
     out.push({ key: "db", label: "Base de datos (Supabase)", ok: false, info: /does not exist|relation|schema cache/i.test(m) ? "Conecta, pero faltan las tablas: ejecuta supabase/schema.sql en el SQL Editor de Supabase." : `No conecta: ${m}. Revisa SUPABASE_URL y SUPABASE_SECRET_KEY.` });
   }
 
-  // Garmin
-  if (env.hasGarmin()) {
+  // Reloj: Garmin directo, o cualquier otro a través de Intervals.icu
+  if (icu) {
+    try {
+      const today = localDate();
+      const n = (await icuActivities(addDays(today, -30), today)).length;
+      out.push({ key: "garmin", label: "Tu reloj (vía Intervals.icu)", ok: true, info: n ? `Conectado: ${n} actividades en los últimos 30 días.` : "Conectado, pero no hay actividades del último mes. ¿Está enlazado tu reloj en Intervals.icu (Settings → Connections)?" });
+    } catch (e) {
+      out.push({ key: "garmin", label: "Tu reloj (vía Intervals.icu)", ok: false, info: (e as Error).message });
+    }
+  } else if (env.hasGarmin()) {
     try {
       const today = localDate();
       await garmin.searchActivities(addDays(today, -7), today, 1);
