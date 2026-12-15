@@ -6,8 +6,8 @@ export interface Step { tipo?: string; duracion?: string | null; distancia?: str
 const num = (s: string) => Number(s.replace(",", "."));
 
 /** "15 min" → "15m", "90 s" → "90s", "1:30" → "90s", "1 h" → "1h". */
-export function fmtDuration(d: string | null | undefined): string | null {
-  const s = (d ?? "").toLowerCase().trim();
+export function fmtDuration(d: string | number | null | undefined): string | null {
+  const s = String(d ?? "").toLowerCase().trim();
   if (!s) return null;
   let m = s.match(/^(\d+):(\d{2})(?::(\d{2}))?$/);
   if (m) {
@@ -36,8 +36,8 @@ export function fmtDuration(d: string | null | undefined): string | null {
 }
 
 /** "800 m" → "800m", "1,5 km" → "1.5km", "2 km" → "2km". */
-export function fmtDistance(d: string | null | undefined): string | null {
-  const s = (d ?? "").toLowerCase().trim();
+export function fmtDistance(d: string | number | null | undefined): string | null {
+  const s = String(d ?? "").toLowerCase().trim();
   const m = s.match(/(\d+(?:[.,]\d+)?)\s*(km|k\b|kilómetros?|kilometros?|m\b|mts?|metros?)?/);
   if (!m) return null;
   const v = num(m[1]);
@@ -106,7 +106,7 @@ export function stepsToIntervals(steps: Step[], maxHr = 192, opts: FormatOpts = 
   const line = (s: Step): string => {
     const t = kind(s.tipo);
     const obj = s.objetivo ?? "";
-    const len = fmtDistance(s.distancia) ?? fmtDuration(s.duracion) ?? "5m";
+    const len = stepLength(s) ?? "5m";
     const target = mode === "pace" ? paceTarget(obj) ?? fallbackPace(t, obj) : hrTarget(obj, maxHr) ?? fallbackHr(t);
     const label = { calentamiento: "Calentamiento", enfriamiento: "Enfriamiento", recuperacion: "Recuperación", descanso: "Descanso", carrera: "Carrera", intervalo: "Carrera", rodaje: "Carrera" }[t] ?? "";
     return `- ${labels && label ? `${label} ` : ""}${len} ${target}`;
@@ -126,6 +126,18 @@ export function stepsToIntervals(steps: Step[], maxHr = 192, opts: FormatOpts = 
     }
   });
   return out.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+}
+
+/**
+ * Lo que dura un paso. A veces el entrenador pone la distancia en "duracion" ("8 km") o el tiempo en
+ * "distancia" ("10 min"): se mira lo que dice cada campo, no solo dónde está.
+ */
+export function stepLength(s: Step): string | null {
+  const looksDist = (v: unknown) => /\d\s*(km|k\b|kil[oó]metro|metros?\b|mts?\b)/i.test(String(v ?? ""));
+  const looksTime = (v: unknown) => /\d\s*(min|h\b|hora|seg|s\b|'|")|^\s*\d+:\d{2}/i.test(String(v ?? ""));
+  if (s.distancia != null && String(s.distancia).trim() && !looksTime(s.distancia)) { const d = fmtDistance(s.distancia); if (d) return d; }
+  if (looksDist(s.duracion)) { const d = fmtDistance(s.duracion); if (d) return d; }
+  return fmtDuration(s.duracion) ?? (looksTime(s.distancia) ? fmtDuration(s.distancia) : null);
 }
 
 /** Formatos a probar, del más completo al más sencillo, por si Intervals.icu no entiende alguno. */
