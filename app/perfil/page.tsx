@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { after } from "next/server";
 import TabBar from "@/components/TabBar";
 import ThemeToggle from "@/components/ThemeToggle";
 import { IconBack, IconNext } from "@/components/icons";
@@ -23,20 +24,23 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 export default async function Perfil() {
-  await syncGarminHr().catch(() => false); // FC máx., reposo y umbral desde Garmin (como mucho una vez al día)
-  const [p, last, shoes, athlete, events, catalog] = await Promise.all([getProfile(), kvGet<{ at: string; result?: { errores?: string[] } }>("last_sync"), getShoes(), getAthlete(), getEvents(), getCatalog()]);
-  const [weekTpl, customSports] = await Promise.all([getWeekTemplate(), getCustomSports()]);
-  const sports = sportCatalog(customSports);
+  // FC máx., reposo y umbral desde Garmin (como mucho una vez al día), sin hacer esperar a la pantalla
+  after(() => syncGarminHr().catch(() => false));
   const watchOn = intervalsEnabled();
-  const watchErr = watchOn ? await kvGet<{ at: string; error: string }>("intervals_last_error") : null;
+  const hasClaude = !!process.env.ANTHROPIC_API_KEY?.trim();
+  const [p, last, shoes, athlete, events, catalog, weekTpl, customSports, watchErr, claudeSpent] = await Promise.all([
+    getProfile(), kvGet<{ at: string; result?: { errores?: string[] } }>("last_sync"), getShoes(), getAthlete(), getEvents(), getCatalog(),
+    getWeekTemplate(), getCustomSports(),
+    watchOn ? kvGet<{ at: string; error: string }>("intervals_last_error") : Promise.resolve(null),
+    hasClaude ? claudeSpendThisMonth().catch(() => 0) : Promise.resolve(0),
+  ]);
+  const sports = sportCatalog(customSports);
   const today = localDate();
   const age = ageOn(athlete.birth_date, today);
   const upcoming = events.filter((e) => e.date >= today);
   const past = events.filter((e) => e.date < today).reverse();
   const next = pickNextEvent(events, today);
   const kms = await shoeKms(shoes);
-  const hasClaude = !!process.env.ANTHROPIC_API_KEY?.trim();
-  const claudeSpent = hasClaude ? await claudeSpendThisMonth().catch(() => 0) : 0;
   const provider = (process.env.AI_PROVIDER || "gemini").toLowerCase() === "claude" ? "Claude" : "Gemini";
   return (
     <>

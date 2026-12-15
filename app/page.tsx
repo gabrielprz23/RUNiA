@@ -18,7 +18,8 @@ import { SPORT_LABEL, type Activity, type PlannedWorkout } from "@/lib/types";
 import ReadinessCard from "@/components/ReadinessCard";
 import WorkoutSteps from "@/components/WorkoutSteps";
 import { watchInfo } from "@/lib/watch";
-import { getReadiness, heatForPlans, getWellness } from "@/lib/insights";
+import { heatForPlans, getWellness } from "@/lib/insights";
+import { computeReadiness } from "@/lib/readiness";
 import { getCheckin, getEvents, pickNextEvent } from "@/lib/kvdata";
 import { weekStreak } from "@/lib/streak";
 import { addDays } from "@/lib/dates";
@@ -27,11 +28,12 @@ import type { HeatAdvice } from "@/lib/weather";
 export const dynamic = "force-dynamic";
 
 export default async function Hoy() {
-  if (!(await isOnboarded())) redirect("/bienvenida");
-  const watchFor = await watchInfo();
   const today = localDate();
   const ws = weekStart(today);
-  const [days, profile, wellness, checkin, histRes, events] = await Promise.all([
+  // Todo a la vez (antes iba una cosa detrás de otra)
+  const [onboarded, watchFor, days, profile, wellness, checkin, histRes, events] = await Promise.all([
+    isOnboarded(),
+    watchInfo(),
     getWeek(ws),
     getProfile(),
     getWellness(45),
@@ -39,8 +41,9 @@ export default async function Hoy() {
     db().from("planned_workouts").select("date,sport,status,activity_id").gte("date", addDays(ws, -70)).lte("date", today),
     getEvents(),
   ]);
+  if (!onboarded) redirect("/bienvenida");
   const nextEvent = pickNextEvent(events, today);
-  const readiness = await getReadiness(today, wellness);
+  const readiness = computeReadiness(wellness.filter((x) => x.date <= today), today, checkin);
   const streak = weekStreak((histRes.data || []) as never[], today);
   const todayView = days.find((d) => d.date === today)!;
   const heat = await heatForPlans(todayView.plans);

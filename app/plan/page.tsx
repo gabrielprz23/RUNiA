@@ -7,7 +7,7 @@ import { IconBack, IconCheck, IconNext, IconX } from "@/components/icons";
 import { setPlanStatus } from "@/app/actions";
 import { addDays, DAY_ABBR, dayMonth, daysBetween, localDate, weekStart } from "@/lib/dates";
 import { km, pace, duration } from "@/lib/format";
-import { getProfile, getWeek } from "@/lib/queries";
+import { getWeek } from "@/lib/queries";
 import { SPORT_LABEL, type Activity, type PlannedWorkout } from "@/lib/types";
 import WorkoutSteps from "@/components/WorkoutSteps";
 import { watchInfo } from "@/lib/watch";
@@ -20,12 +20,10 @@ import type { HeatAdvice } from "@/lib/weather";
 export const dynamic = "force-dynamic";
 
 export default async function PlanPage({ searchParams }: { searchParams: Promise<{ semana?: string }> }) {
-  const watchFor = await watchInfo();
   const sp = await searchParams;
   const today = localDate();
   const ws = /^\d{4}-\d{2}-\d{2}$/.test(sp.semana || "") ? weekStart(sp.semana!) : weekStart(today);
-  const weekLog = await getPlanLog(ws).catch(() => []);
-  const [days, , prediction, events] = await Promise.all([getWeek(ws), getProfile(), getPrediction(), getEvents()]);
+  const [watchFor, weekLog, days, prediction, events] = await Promise.all([watchInfo(), getPlanLog(ws).catch(() => []), getWeek(ws), getPrediction(), getEvents()]);
   const nextEvent = pickNextEvent(events, today);
   const otherEvents = events.filter((e) => e.date >= today && e.id !== nextEvent?.id).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 4);
   const heat = await heatForPlans(days.flatMap((d) => d.plans).filter((p) => p.date >= today && p.date <= addDays(today, 2)));

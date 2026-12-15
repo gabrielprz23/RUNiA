@@ -232,3 +232,13 @@ input[type="date"].input::-webkit-date-and-time-value { text-align: left; }
 .bubble-act { background: transparent; border: 0; color: inherit; padding: 4px; margin: -4px; margin-right: auto; display: inline-grid; place-items: center; cursor: pointer; min-width: 28px; min-height: 28px; }
 .bubble-btn { font: inherit; font-size: 13px; font-weight: 600; color: #fff; background: transparent; border: 1px solid rgba(255,255,255,.5); border-radius: 999px; padding: 6px 14px; cursor: pointer; }
 .bubble-btn.solid { background: #fff; color: var(--accent); border-color: #fff; }
+
+/* Pantallas de carga */
+.skel { display: block; background: var(--surface); border: 1px solid var(--border); position: relative; overflow: hidden; }
+.skel::after {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--muted) 10%, transparent), transparent);
+  transform: translateX(-100%); animation: skel 1.2s ease-in-out infinite;
+}
+@keyframes skel { to { transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) { .skel::after { animation: none; } }

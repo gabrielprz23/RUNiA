@@ -3,6 +3,9 @@ import { db } from "./db";
 import { addDays } from "./dates";
 import type { Activity, Message, PlannedWorkout, Profile } from "./types";
 
+/** Columnas de una actividad para listas y resúmenes (todo menos los datos en bruto de Garmin). */
+export const ACTIVITY_LIGHT = "id,sport,garmin_type,name,start_time,local_date,distance_m,duration_s,elapsed_s,avg_hr,max_hr,avg_speed,elevation_gain,cadence,calories,training_effect,rpe,feel,user_note,splits,analysis,analyzed_at";
+
 export interface DayView {
   date: string;
   plans: PlannedWorkout[];
@@ -13,7 +16,8 @@ export async function getWeek(weekStartDate: string): Promise<DayView[]> {
   const end = addDays(weekStartDate, 6);
   const [plansRes, actsRes] = await Promise.all([
     db().from("planned_workouts").select("*").gte("date", weekStartDate).lte("date", end).order("slot", { ascending: true }),
-    db().from("activities").select("*").gte("local_date", weekStartDate).lte("local_date", end).order("start_time"),
+    // Sin "raw" (los datos en bruto de Garmin pesan mucho y aquí no hacen falta)
+    db().from("activities").select(ACTIVITY_LIGHT).gte("local_date", weekStartDate).lte("local_date", end).order("start_time"),
   ]);
   const plans = (plansRes.data || []) as PlannedWorkout[];
   const acts = (actsRes.data || []) as Activity[];
