@@ -4,7 +4,8 @@ import { generateJson } from "../ai";
 import { ANALYSIS_INSTRUCTIONS, COACH_SYSTEM } from "./prompts";
 import { activityLine, buildContext } from "./context";
 import type { Activity, Analysis } from "../types";
-import { getBoard } from "../kvdata";
+import { getBoard, getBoards } from "../kvdata";
+import type { Split } from "../types";
 import { ensureStreams } from "../streams";
 import { metricsText, Similar } from "../activity-metrics";
 import { buildSteps } from "../laps";
@@ -40,6 +41,49 @@ async function similarSessions(a: Activity): Promise<Similar[]> {
   }));
 }
 
+/** Resumen de los tramos de carrera de un hybrid/CrossFit: ritmo y FC medios (ponderados por tiempo). */
+function tramoSummary(splits: Split[] | null | undefined): { n: number; km: number; pace: number | null; hr: number | null } | null {
+  const ts = (splits || []).filter((s) => s.kind === "tramo" && s.distance_m > 0 && s.duration_s > 0);
+  if (!ts.length) return null;
+  const dist = ts.reduce((a, s) => a + s.distance_m, 0);
+  const time = ts.reduce((a, s) => a + s.duration_s, 0);
+  const withHr = ts.filter((s) => s.avg_hr);
+  const hrTime = withHr.reduce((a, s) => a + s.duration_s, 0);
+  return {
+    n: ts.length,
+    km: dist / 1000,
+    pace: time / (dist / 1000),
+    hr: hrTime ? Math.round(withHr.reduce((a, s) => a + (s.avg_hr as number) * s.duration_s, 0) / hrTime) : null,
+  };
+}
+const mmss = (secPerKm: number) => `${Math.floor(secPerKm / 60)}:${String(Math.round(secPerKm % 60)).padStart(2, "0")}`;
+
+/** Sus últimos hybrid/CrossFit para comparar la sesión de hoy (ritmo de los tramos, FC, duración y pizarra). */
+async function gymHistory(a: Activity): Promise<string> {
+  const { data } = await db()
+    .from("activities")
+    .select("id,local_date,duration_s,avg_hr,splits")
+    .eq("sport", a.sport)
+    .neq("id", a.id)
+    .gte("local_date", addDays(a.local_date, -90))
+    .lt("start_time", a.start_time)
+    .order("start_time", { ascending: false })
+    .limit(8);
+  const rows = (data || []) as { id: number; local_date: string; duration_s: number | null; avg_hr: number | null; splits: Split[] | null }[];
+  const boards = await getBoards(rows.map((r) => r.id)).catch(() => new Map());
+  const line = (date: string, dur: number | null, hr: number | null, splits: Split[] | null, formato?: string) => {
+    const t = tramoSummary(splits);
+    return `${date}: ${dur ? `${Math.round(dur / 60)} min` : "?"}${hr ? `, FC media sesión ${hr}` : ""}${t ? `, ${t.n} tramos de carrera (${t.km.toFixed(1)} km) a ${t.pace ? mmss(t.pace) : "?"}/km${t.hr ? ` con FC ${t.hr}` : ""}` : ", sin tramos de carrera"}${formato ? ` · pizarra: ${formato}` : ""}`;
+  };
+  const tramos = rows.map((r) => tramoSummary(r.splits)).filter((t): t is NonNullable<typeof t> => !!t && !!t.pace);
+  const usual = tramos.length ? tramos.map((t) => t.pace as number).sort((x, y) => x - y)[Math.floor(tramos.length / 2)] : null;
+  return [
+    `HOY → ${line(a.local_date, a.duration_s ?? null, a.avg_hr ?? null, a.splits)}`,
+    ...rows.map((r) => line(r.local_date, r.duration_s, r.avg_hr, r.splits, boards.get(r.id)?.formato)),
+    usual ? `Su ritmo HABITUAL en los tramos de carrera de ${sportLabel(a.sport)} (mediana): ${mmss(usual)}/km.` : "",
+  ].filter(Boolean).join("\n");
+}
+
 /**
  * Analiza una actividad. Solo la PRIMERA vez escribe en el chat (y devuelve "mensaje" para el aviso).
  * Si se vuelve a analizar, actualiza el análisis y la nota sobre él, pero no repite el mensaje.
@@ -50,7 +94,13 @@ export async function analyzeActivity(activityId: number): Promise<Analysis & { 
   const { data, error } = await db().from("activities").select("*").eq("id", activityId).single();
   if (error || !data) throw new Error("Actividad no encontrada");
   const activity = data as Activity;
-  const [ctx, board, similar] = await Promise.all([buildContext({ blindActivityId: activityId }), getBoard(activityId), similarSessions(activity)]);
+  const gym = activity.sport === "hybrid" || activity.sport === "crossfit";
+  const [ctx, board, similar, history] = await Promise.all([
+    buildContext({ blindActivityId: activityId }),
+    getBoard(activityId),
+    gym ? Promise.resolve([]) : similarSessions(activity),
+    gym ? gymHistory(activity).catch(() => "") : Promise.resolve(""),
+  ]);
 
   const { data: planned } = await db().from("planned_workouts").select("*").eq("date", activity.local_date);
   const plannedText = (planned || []).length
@@ -73,7 +123,7 @@ export async function analyzeActivity(activityId: number): Promise<Analysis & { 
     messages: [
       {
         role: "user",
-        content: `CONTEXTO:\n${ctx.text}\n\n## ACTIVIDAD A ANALIZAR\n${activityLine(activity, board, { blind: true })}\n\n## MÉTRICAS CALCULADAS (exactas)\n${metrics}\n\n## PLANIFICADO ESE DÍA\n${plannedText}\n\n${ANALYSIS_INSTRUCTIONS}${DEEP.has(activity.sport) ? "" : `\n\nOJO: esta actividad es de ${sportLabel(activity.sport)}, no de running. Haz un análisis CORTO (cada campo en 1-2 frases, "claves" con 2-3 puntos como mucho): intensidad y carga por la FC y la duración, y sobre todo cómo afecta a su plan de running y a su recuperación de los próximos días. No analices técnica ni ritmos de ese deporte.`}`,
+        content: `CONTEXTO:\n${ctx.text}\n\n## ACTIVIDAD A ANALIZAR\n${activityLine(activity, board, { blind: true })}\n\n## MÉTRICAS CALCULADAS (exactas)\n${metrics}${history ? `\n\n## SUS ÚLTIMAS SESIONES DE ${sportLabel(activity.sport).toUpperCase()} (para comparar)\n${history}` : ""}\n\n## PLANIFICADO ESE DÍA\n${plannedText}\n\n${ANALYSIS_INSTRUCTIONS}${DEEP.has(activity.sport) ? "" : `\n\nOJO: esta actividad es de ${sportLabel(activity.sport)}, no de running. Haz un análisis CORTO (cada campo en 1-2 frases, "claves" con 2-3 puntos como mucho): intensidad y carga por la FC y la duración, y sobre todo cómo afecta a su plan de running y a su recuperación de los próximos días. No analices técnica ni ritmos de ese deporte.`}`,
       },
     ],
     maxTokens: 3500,

@@ -45,6 +45,9 @@ Si es HYBRID o CROSSFIT, valora la SESIÓN COMPLETA, no solo la carrera:
 - Valora la carga de piernas y su efecto en los próximos entrenos de running del plan. Si el plan pedía algo concreto, di si encaja.
 - El RPE estimado es el de la sesión entera. Si pone "SIN PIZARRA", pídele la foto en "mensaje".
 NOTA DE ESFUERZO (rpe_estimado): a propósito NO ves cómo dice que se ha sentido en esta sesión. Tu nota es cuánto le DEBERÍA haber costado según sus datos, para compararla luego con la suya: FC media y máxima respecto a sus zonas y su FC máx., tiempo en cada zona, duración, ritmos frente a sus marcas, efecto aeróbico, carga de la pizarra (ejercicios, pesos, repeticiones) y cómo venía de recuperación ese día. Escala: 1-2 muy suave, 3-4 cómodo, 5-6 exigente pero sostenible, 7-8 duro, 9-10 máximo. No intentes adivinar su sensación ni hables de ella.
+Cómo medirla según el deporte:
+- RUNNING: la FC manda, pero COMPARADA: respecto a sus zonas y su FC máx., y sobre todo frente a sus sesiones parecidas (a igual ritmo, más FC = le ha costado más; menos FC = más fácil). Añade la deriva cardiaca, el tiempo en zonas altas, la duración y el ritmo frente a sus marcas.
+- HYBRID y CROSSFIT: la FC NO es la medida principal: en estas sesiones va alta siempre (no hay descansos), así que una FC alta por sí sola no significa un 7-8. Básate sobre todo en (1) el RITMO de sus tramos de carrera frente a SUS ÚLTIMAS SESIONES del mismo tipo (más lento que su ritmo habitual = ha ido más suave; más rápido = más duro), (2) la CARGA de la pizarra: tipo de ejercicios (piernas, empujes, ejercicios metabólicos como burpees, wall balls, remo o ski), pesos frente a lo que suele mover, repeticiones y volumen total, y (3) la duración. La FC solo como apoyo, y comparada con su FC en otros hybrid/CrossFit, nunca con sus zonas de running.
 Para el pádel: FC de muñeca.
 
 Devuelve SOLO este JSON (en español de España, tuteando, directo y concreto, sin relleno):
