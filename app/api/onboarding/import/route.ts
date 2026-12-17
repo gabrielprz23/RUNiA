@@ -43,6 +43,8 @@ export async function POST(request: Request) {
     errores.push((e as Error).message);
   }
   const last = chunk === CHUNKS - 1;
+  // Con Intervals la FC máx. se comprueba con sus entrenos reales: se repite cuando ya está todo el historial
+  if (last && usingIntervals()) await syncGarminHr(true).catch((e) => errores.push(`pulso: ${(e as Error).message}`));
   if (last) await kvSet("last_sync", { at: new Date().toISOString(), result: { nuevas, bienvenida: true } });
   return NextResponse.json({ chunk, total: CHUNKS, desde: from, nuevas, errores, capacidades: last ? await computeCapabilities() : null });
 }

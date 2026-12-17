@@ -44,8 +44,16 @@ export async function syncGarminHr(force = false): Promise<boolean> {
   if (!force && last && Date.now() - Date.parse(last) < 20 * 3600e3) return false;
   if (usingIntervals()) {
     // Otros relojes: FC máx., umbral y reposo de su perfil de Intervals.icu; zonas por % de la FC máx.
-    const hr = await icuHr();
+    const icu = await icuHr();
     await kvSet("garmin_hr_at", new Date().toISOString());
+    // Si la FC máx. de Intervals es imposible (más baja que la que ha marcado de verdad corriendo), manda la real
+    const { data: top } = await db().from("activities").select("max_hr").not("max_hr", "is", null).gte("local_date", new Date(Date.now() - 365 * 864e5).toISOString().slice(0, 10)).order("max_hr", { ascending: false }).limit(3);
+    const seen = ((top || []) as { max_hr: number }[]).map((r) => Number(r.max_hr)).filter((x) => x > 120 && x < 230);
+    const observed = seen.length ? seen[Math.min(1, seen.length - 1)] : null; // la 2.ª más alta (evita un pico erróneo)
+    let hr = icu;
+    if (observed && (!icu?.max_hr || icu.max_hr < observed)) {
+      hr = { max_hr: observed, rest_hr: icu?.rest_hr ?? null, lthr: icu?.lthr && icu.lthr > observed * 0.8 ? icu.lthr : null };
+    }
     if (!hr) return false;
     if (hr.max_hr) await kvSet("hr_zones", { floors: [0.5, 0.6, 0.7, 0.8, 0.9].map((p) => Math.round((hr.max_hr as number) * p)), at: new Date().toISOString() });
     const { getAthlete, saveAthlete } = await import("./kvdata");
