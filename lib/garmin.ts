@@ -44,7 +44,7 @@ async function getToken(force = false): Promise<string> {
   return (await fetchNewToken()).token;
 }
 
-export async function garminGet(path: string, params?: Record<string, string | number>): Promise<Json> {
+export async function garminGetDirect(path: string, params?: Record<string, string | number>): Promise<Json> {
   const qs = params ? "?" + new URLSearchParams(Object.entries(params).map(([k, v]) => [k, String(v)])).toString() : "";
   for (let attempt = 0; attempt < 2; attempt++) {
     const token = await getToken(attempt > 0);
@@ -63,7 +63,7 @@ export async function garminGet(path: string, params?: Record<string, string | n
   throw new Error(`Garmin ${path}: no autorizado`);
 }
 
-export async function garminGetBytes(path: string): Promise<Uint8Array> {
+export async function garminGetBytesDirect(path: string): Promise<Uint8Array> {
   for (let attempt = 0; attempt < 2; attempt++) {
     const token = await getToken(attempt > 0);
     const res = await fetch(BASE + path, {
@@ -77,6 +77,50 @@ export async function garminGetBytes(path: string): Promise<Uint8Array> {
     return buf;
   }
   throw new Error(`Garmin ${path}: no autorizado`);
+}
+
+// ---------- Paso por Washington ----------
+// Desde el 4-dic-2026 Garmin no da el token a peticiones desde muchos centros de datos (responde 500 vacío),
+// pero desde Washington (iad1, AWS us-east-1) sí. La app vive en Europa (más rápida con Supabase), así que
+// las llamadas a Garmin pasan por /api/garmin/proxy, que está fijada en iad1 (vercel.json).
+const PROXY_REGION = "iad1";
+
+function proxyUrl(): string | null {
+  if ((process.env.GARMIN_VIA || "").trim().toLowerCase() === "direct") return null;
+  const region = process.env.VERCEL_REGION;
+  const host = process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL;
+  if (!region || region === PROXY_REGION || !host) return null; // ya estamos en Washington, o en local
+  return `https://${host}/api/garmin/proxy`;
+}
+
+async function viaProxy(url: string, body: { path: string; params?: Record<string, string | number>; bytes?: boolean }): Promise<Response> {
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-runia-secret": env.authSecret },
+    body: JSON.stringify(body),
+    cache: "no-store",
+    signal: AbortSignal.timeout(55000),
+  });
+  if (!res.ok) {
+    const data = await res.json().catch(() => null);
+    throw new Error(data?.error || `Garmin (vía Washington) → ${res.status}`);
+  }
+  return res;
+}
+
+export async function garminGet(path: string, params?: Record<string, string | number>): Promise<Json> {
+  const url = proxyUrl();
+  if (!url) return garminGetDirect(path, params);
+  const data = await (await viaProxy(url, { path, params })).json();
+  return data.data ?? null;
+}
+
+export async function garminGetBytes(path: string): Promise<Uint8Array> {
+  const url = proxyUrl();
+  if (!url) return garminGetBytesDirect(path);
+  const buf = new Uint8Array(await (await viaProxy(url, { path, bytes: true })).arrayBuffer());
+  if (!buf.length) throw new Error("Archivo vacío");
+  return buf;
 }
 
 export const garmin = {

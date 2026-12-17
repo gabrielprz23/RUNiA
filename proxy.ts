@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { isValidSession, SESSION_COOKIE } from "./lib/auth";
 
-const PUBLIC = ["/login", "/api/login", "/api/cron/", "/manifest.webmanifest", "/sw.js", "/maplibre-gl-worker.mjs"];
+const PUBLIC = ["/login", "/api/login", "/api/cron/", "/api/garmin/proxy", "/manifest.webmanifest", "/sw.js", "/maplibre-gl-worker.mjs"];
 
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;

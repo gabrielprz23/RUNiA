@@ -1,0 +1,6 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "app/api/garmin/proxy/route.ts": { "regions": ["iad1"] }
+  }
+}
