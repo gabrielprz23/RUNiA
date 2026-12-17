@@ -14,14 +14,15 @@ export async function POST(request: Request) {
   const partes = canonicalizeParts(sanitizeParts(b?.partes), await getCatalog());
   if (!partes.length) return NextResponse.json({ error: "Añade al menos un ejercicio" }, { status: 400 });
   const prev = await getBoard(id);
+  const newThumb = typeof b?.thumb === "string" && b.thumb.startsWith("data:image/") ? b.thumb.slice(0, 200_000) : null;
   const board: Board = {
     partes,
     formato: partes.map((p) => p.nombre).filter(Boolean).join(" + ") || "Entreno",
     bloques: [],
     carrera_total_m: runMeters(partes),
     notas: String(b?.notas ?? "").trim().slice(0, 500) || null,
-    tiempo_total: prev?.tiempo_total ?? null,
-    thumb: prev?.thumb ?? null,
+    tiempo_total: newThumb ? null : prev?.tiempo_total ?? null,
+    thumb: newThumb ?? prev?.thumb ?? null,
     at: new Date().toISOString(),
   };
   await saveBoard(id, board);

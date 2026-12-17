@@ -185,12 +185,12 @@ export default async function ActividadDetalle({ params }: { params: Promise<{ i
                   <summary className="link-btn" style={{ listStyle: "none" }}>Editar</summary>
                   <BoardEditor id={a.id} initial={parts} notas={board.notas} catalog={catalog} />
                 </details>
-                <BoardUpload id={a.id} hasBoard />
+                <BoardUpload id={a.id} hasBoard catalog={catalog} />
               </>
             ) : (
               <>
                 <p className="body small">Añade la pizarra para que tu entrenador valore la sesión completa.</p>
-                <BoardUpload id={a.id} hasBoard={false} />
+                <BoardUpload id={a.id} hasBoard={false} catalog={catalog} />
                 <details>
                   <summary className="link-btn" style={{ listStyle: "none" }}>Escribir a mano</summary>
                   <BoardEditor id={a.id} catalog={catalog} />

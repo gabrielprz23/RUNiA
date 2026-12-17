@@ -1,6 +1,8 @@
 "use client";
-import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
+import BoardEditor from "./BoardEditor";
+import type { BoardPart } from "@/lib/board";
+import type { Exercise } from "@/lib/exercises";
 
 async function loadImage(file: File): Promise<ImageBitmap | HTMLImageElement> {
   try {
@@ -29,8 +31,8 @@ async function resize(file: File, max: number, quality: number): Promise<string>
   return c.toDataURL("image/jpeg", quality);
 }
 
-export default function BoardUpload({ id, hasBoard }: { id: number; hasBoard: boolean }) {
-  const router = useRouter();
+export default function BoardUpload({ id, hasBoard, catalog }: { id: number; hasBoard: boolean; catalog: Exercise[] }) {
+  const [draft, setDraft] = useState<{ partes: BoardPart[]; notas: string | null; thumb: string } | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -40,10 +42,10 @@ export default function BoardUpload({ id, hasBoard }: { id: number; hasBoard: bo
     setErr(null);
     try {
       const [image, thumb] = await Promise.all([resize(f, 1600, 0.82), resize(f, 480, 0.6)]);
-      const res = await fetch("/api/board", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, image, thumb }) });
-      const data = await res.json();
+      const res = await fetch("/api/board", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, image, preview: true }) });
+      const data = await res.json().catch(() => ({ error: `Error ${res.status}` }));
       if (!res.ok) throw new Error(data.error || "No se ha podido leer la pizarra");
-      router.refresh();
+      setDraft({ partes: data.partes || [], notas: data.notas ?? null, thumb });
     } catch (e) {
       setErr((e as Error).message);
     } finally {
@@ -51,6 +53,9 @@ export default function BoardUpload({ id, hasBoard }: { id: number; hasBoard: bo
       if (input.current) input.current.value = "";
     }
   };
+  if (draft) {
+    return <BoardEditor id={id} initial={draft.partes} notas={draft.notas} catalog={catalog} thumb={draft.thumb} onCancel={() => setDraft(null)} />;
+  }
   return (
     <div className="stack">
       <input ref={input} type="file" accept="image/*" className="sr-only" id={`board-${id}`} onChange={(e) => onFile(e.target.files?.[0])} />

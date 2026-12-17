@@ -9,7 +9,13 @@ const swap = <T,>(arr: T[], i: number, j: number) => { if (j < 0 || j >= arr.len
 const F = 16; // 16px: por debajo, el iPhone hace zoom al escribir
 
 /** Editar la pizarra: partes (EMOM, For Time…) → apartados a), b)… → ejercicios. */
-export default function BoardEditor({ id, initial, notas: notasIni, catalog: catalogIni }: { id: number; initial?: BoardPart[]; notas?: string | null; catalog: Exercise[] }) {
+export default function BoardEditor({ id, initial, notas: notasIni, catalog: catalogIni, thumb, onCancel }: {
+  id: number; initial?: BoardPart[]; notas?: string | null; catalog: Exercise[];
+  /** Modo revisión tras leer una foto nueva: se guarda con esta miniatura y siempre se analiza. */
+  thumb?: string; onCancel?: () => void;
+}) {
+  const review = !!thumb;
+  const uid = review ? `r${id}` : String(id); // ids distintos si el editor normal también está en la página
   const [parts, setParts] = useState<BoardPart[]>(initial?.length ? structuredClone(initial) : [emptyPart()]);
   const [catalog, setCatalog] = useState<Exercise[]>(catalogIni);
   const [notas, setNotas] = useState(notasIni ?? "");
@@ -36,7 +42,7 @@ export default function BoardEditor({ id, initial, notas: notasIni, catalog: cat
     setBusy(true);
     setErr(null);
     try {
-      const res = await fetch("/api/board/edit", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, partes: parts, notas, reanalyze }) });
+      const res = await fetch("/api/board/edit", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, partes: parts, notas, reanalyze: review || reanalyze, thumb }) });
       const data = await res.json().catch(() => ({ error: `Error ${res.status}` }));
       if (!res.ok) throw new Error(data.error || "No se ha podido guardar");
       if (data.analysisError) {
@@ -53,11 +59,22 @@ export default function BoardEditor({ id, initial, notas: notasIni, catalog: cat
 
   return (
     <div className="stack-md" style={{ gap: 14, marginTop: 10 }}>
+      {review && (
+        <div className="stack" style={{ gap: 6 }}>
+          <b className="small">Revisa lo que he leído</b>
+          <span className="small muted">Si has hecho otros ejercicios, otras repeticiones u otro peso, cámbialo aquí. No se guarda nada hasta que le des a «Guardar y analizar».</span>
+          <details>
+            <summary className="xs muted" style={{ cursor: "pointer" }}>Ver foto</summary>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={thumb} alt="Foto de la pizarra" style={{ width: "100%", borderRadius: 12, marginTop: 8 }} />
+          </details>
+        </div>
+      )}
       {parts.map((p, pi) => (
         <div key={pi} className="stack" style={{ gap: 10, padding: 10, borderRadius: 14, border: "1px solid var(--border-strong)" }}>
           <div className="row" style={{ gap: 4 }}>
-            <label className="sr-only" htmlFor={`pn-${id}-${pi}`}>Nombre de la parte {pi + 1}</label>
-            <input id={`pn-${id}-${pi}`} className="input" style={{ flex: 1, minWidth: 0, padding: "10px 12px", fontWeight: 600, fontSize: F }} value={p.nombre} placeholder="EMOM 6', For Time…"
+            <label className="sr-only" htmlFor={`pn-${uid}-${pi}`}>Nombre de la parte {pi + 1}</label>
+            <input id={`pn-${uid}-${pi}`} className="input" style={{ flex: 1, minWidth: 0, padding: "10px 12px", fontWeight: 600, fontSize: F }} value={p.nombre} placeholder="EMOM 6', For Time…"
               onChange={(e) => update((ps) => { ps[pi].nombre = e.target.value; })} />
             <Btn label={`Subir parte ${pi + 1}`} disabled={pi === 0} onClick={() => update((ps) => swap(ps, pi, pi - 1))}>↑</Btn>
             <Btn label={`Bajar parte ${pi + 1}`} disabled={pi === parts.length - 1} onClick={() => update((ps) => swap(ps, pi, pi + 1))}>↓</Btn>
@@ -75,7 +92,7 @@ export default function BoardEditor({ id, initial, notas: notasIni, catalog: cat
               {g.lineas.map((l, li) => {
                 const first = gi === 0 && li === 0;
                 const last = gi === p.grupos.length - 1 && li === g.lineas.length - 1;
-                const fid = `${id}-${pi}-${gi}-${li}`;
+                const fid = `${uid}-${pi}-${gi}-${li}`;
                 return (
                   <div key={li} className="stack" style={{ gap: 4, paddingBottom: li < g.lineas.length - 1 ? 6 : 0, borderBottom: li < g.lineas.length - 1 ? "1px solid var(--border)" : 0 }}>
                     <div className="row" style={{ gap: 4, alignItems: "flex-start" }}>
@@ -120,13 +137,20 @@ export default function BoardEditor({ id, initial, notas: notasIni, catalog: cat
       <button type="button" className="link-btn" style={{ alignSelf: "flex-start" }} onClick={() => update((ps) => { ps.push(emptyPart()); })}>+ Parte</button>
 
       <div className="field">
-        <label htmlFor={`nt-${id}`}>Notas</label>
-        <textarea id={`nt-${id}`} className="textarea" style={{ minHeight: 64 }} value={notas} onChange={(e) => setNotas(e.target.value)} placeholder="Tiempo final, cómo te has sentido…" />
+        <label htmlFor={`nt-${uid}`}>Notas</label>
+        <textarea id={`nt-${uid}`} className="textarea" style={{ minHeight: 64 }} value={notas} onChange={(e) => setNotas(e.target.value)} placeholder="Tiempo final, cómo te has sentido…" />
       </div>
-      <label className="row small" style={{ gap: 8 }}>
-        <input type="checkbox" checked={reanalyze} onChange={(e) => setReanalyze(e.target.checked)} /> Volver a analizar
-      </label>
-      <button type="button" className="btn" onClick={save} disabled={busy}>{busy ? "Guardando…" : "Guardar"}</button>
+      {!review && (
+        <label className="row small" style={{ gap: 8 }}>
+          <input type="checkbox" checked={reanalyze} onChange={(e) => setReanalyze(e.target.checked)} /> Volver a analizar
+        </label>
+      )}
+      <button type="button" className="btn" onClick={save} disabled={busy}>
+        {busy ? (review || reanalyze ? "Guardando y analizando…" : "Guardando…") : review ? "Guardar y analizar" : "Guardar"}
+      </button>
+      {review && onCancel && !busy && (
+        <button type="button" className="link-btn" style={{ alignSelf: "center", color: "var(--muted)" }} onClick={onCancel}>Descartar esta foto</button>
+      )}
       {err && <span className="error">{err}</span>}
     </div>
   );
