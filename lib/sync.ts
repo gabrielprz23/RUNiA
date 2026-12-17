@@ -98,7 +98,10 @@ export async function syncGarmin(opts: { analyze?: boolean } = {}): Promise<Sync
 
   // ---- Análisis del entrenador (máximo 3 por sincronización) ----
   if (opts.analyze !== false) {
-    for (const id of newIds.slice(-3)) {
+    // Las que se quedaron sin análisis (p. ej. Gemini saturado) se reintentan en las siguientes sincronizaciones
+    const { data: pending } = await db().from("activities").select("id").is("analysis", null).gte("local_date", addDays(today, -3)).order("start_time", { ascending: false }).limit(3);
+    const retry = ((pending || []) as { id: number }[]).map((r) => Number(r.id)).filter((id) => !newIds.includes(id));
+    for (const id of [...newIds.slice(-3), ...retry].slice(0, 3)) {
       try {
         await ensureStreams(id); // parciales por km para el análisis
         const a = await analyzeActivity(id);
