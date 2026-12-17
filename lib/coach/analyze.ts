@@ -13,6 +13,7 @@ import { planStepsFor } from "../queries";
 import { addDays } from "../dates";
 import { upsertLearned } from "./notes";
 import { sportLabel } from "../sports";
+import { effortRules } from "./effort";
 
 // Deportes con análisis completo; el resto, análisis corto centrado en carga y en el plan de running
 const DEEP = new Set(["running", "hybrid", "crossfit"]);
@@ -58,28 +59,29 @@ function tramoSummary(splits: Split[] | null | undefined): { n: number; km: numb
 }
 const mmss = (secPerKm: number) => `${Math.floor(secPerKm / 60)}:${String(Math.round(secPerKm % 60)).padStart(2, "0")}`;
 
-/** Sus últimos hybrid/CrossFit para comparar la sesión de hoy (ritmo de los tramos, FC, duración y pizarra). */
-async function gymHistory(a: Activity): Promise<string> {
+/** Sus últimas sesiones del mismo deporte (no running) para comparar: duración, FC, tramos de carrera y pizarra. */
+async function sportHistory(a: Activity): Promise<string> {
   const { data } = await db()
     .from("activities")
-    .select("id,local_date,duration_s,avg_hr,splits")
+    .select("id,local_date,duration_s,avg_hr,max_hr,training_effect,splits")
     .eq("sport", a.sport)
     .neq("id", a.id)
     .gte("local_date", addDays(a.local_date, -90))
     .lt("start_time", a.start_time)
     .order("start_time", { ascending: false })
     .limit(8);
-  const rows = (data || []) as { id: number; local_date: string; duration_s: number | null; avg_hr: number | null; splits: Split[] | null }[];
+  const rows = (data || []) as { id: number; local_date: string; duration_s: number | null; avg_hr: number | null; max_hr: number | null; training_effect: number | null; splits: Split[] | null }[];
+  const gym = a.sport === "hybrid" || a.sport === "crossfit";
   const boards = await getBoards(rows.map((r) => r.id)).catch(() => new Map());
-  const line = (date: string, dur: number | null, hr: number | null, splits: Split[] | null, formato?: string) => {
-    const t = tramoSummary(splits);
-    return `${date}: ${dur ? `${Math.round(dur / 60)} min` : "?"}${hr ? `, FC media sesión ${hr}` : ""}${t ? `, ${t.n} tramos de carrera (${t.km.toFixed(1)} km) a ${t.pace ? mmss(t.pace) : "?"}/km${t.hr ? ` con FC ${t.hr}` : ""}` : ", sin tramos de carrera"}${formato ? ` · pizarra: ${formato}` : ""}`;
+  const line = (date: string, dur: number | null, hr: number | null, max: number | null, te: number | null, splits: Split[] | null, formato?: string) => {
+    const t = gym ? tramoSummary(splits) : null;
+    return `${date}: ${dur ? `${Math.round(dur / 60)} min` : "?"}${hr ? `, FC media ${hr}${max ? `/máx ${max}` : ""}` : ""}${te ? `, efecto aeróbico ${Number(te).toFixed(1)}` : ""}${gym ? (t ? `, ${t.n} tramos de carrera (${t.km.toFixed(1)} km) a ${t.pace ? mmss(t.pace) : "?"}/km${t.hr ? ` con FC ${t.hr}` : ""}` : ", sin tramos de carrera") : ""}${formato ? ` · pizarra: ${formato}` : ""}`;
   };
   const tramos = rows.map((r) => tramoSummary(r.splits)).filter((t): t is NonNullable<typeof t> => !!t && !!t.pace);
   const usual = tramos.length ? tramos.map((t) => t.pace as number).sort((x, y) => x - y)[Math.floor(tramos.length / 2)] : null;
   return [
-    `HOY → ${line(a.local_date, a.duration_s ?? null, a.avg_hr ?? null, a.splits)}`,
-    ...rows.map((r) => line(r.local_date, r.duration_s, r.avg_hr, r.splits, boards.get(r.id)?.formato)),
+    `HOY → ${line(a.local_date, a.duration_s ?? null, a.avg_hr ?? null, a.max_hr ?? null, a.training_effect ?? null, a.splits)}`,
+    ...(rows.length ? rows.map((r) => line(r.local_date, r.duration_s, r.avg_hr, r.max_hr, r.training_effect, r.splits, boards.get(r.id)?.formato)) : ["(no hay sesiones anteriores de este deporte para comparar)"]),
     usual ? `Su ritmo HABITUAL en los tramos de carrera de ${sportLabel(a.sport)} (mediana): ${mmss(usual)}/km.` : "",
   ].filter(Boolean).join("\n");
 }
@@ -94,12 +96,12 @@ export async function analyzeActivity(activityId: number): Promise<Analysis & { 
   const { data, error } = await db().from("activities").select("*").eq("id", activityId).single();
   if (error || !data) throw new Error("Actividad no encontrada");
   const activity = data as Activity;
-  const gym = activity.sport === "hybrid" || activity.sport === "crossfit";
+  const run = activity.sport === "running";
   const [ctx, board, similar, history] = await Promise.all([
     buildContext({ blindActivityId: activityId }),
     getBoard(activityId),
-    gym ? Promise.resolve([]) : similarSessions(activity),
-    gym ? gymHistory(activity).catch(() => "") : Promise.resolve(""),
+    run ? similarSessions(activity) : Promise.resolve([]),
+    run ? Promise.resolve("") : sportHistory(activity).catch(() => ""),
   ]);
 
   const { data: planned } = await db().from("planned_workouts").select("*").eq("date", activity.local_date);
@@ -123,7 +125,7 @@ export async function analyzeActivity(activityId: number): Promise<Analysis & { 
     messages: [
       {
         role: "user",
-        content: `CONTEXTO:\n${ctx.text}\n\n## ACTIVIDAD A ANALIZAR\n${activityLine(activity, board, { blind: true })}\n\n## MÉTRICAS CALCULADAS (exactas)\n${metrics}${history ? `\n\n## SUS ÚLTIMAS SESIONES DE ${sportLabel(activity.sport).toUpperCase()} (para comparar)\n${history}` : ""}\n\n## PLANIFICADO ESE DÍA\n${plannedText}\n\n${ANALYSIS_INSTRUCTIONS}${DEEP.has(activity.sport) ? "" : `\n\nOJO: esta actividad es de ${sportLabel(activity.sport)}, no de running. Haz un análisis CORTO (cada campo en 1-2 frases, "claves" con 2-3 puntos como mucho): intensidad y carga por la FC y la duración, y sobre todo cómo afecta a su plan de running y a su recuperación de los próximos días. No analices técnica ni ritmos de ese deporte.`}`,
+        content: `CONTEXTO:\n${ctx.text}\n\n## ACTIVIDAD A ANALIZAR\n${activityLine(activity, board, { blind: true })}\n\n## MÉTRICAS CALCULADAS (exactas)\n${metrics}${history ? `\n\n## SUS ÚLTIMAS SESIONES DE ${sportLabel(activity.sport).toUpperCase()} (para comparar)\n${history}` : ""}\n\n## PLANIFICADO ESE DÍA\n${plannedText}\n\n${effortRules(activity.sport, sportLabel(activity.sport))}\n\n${ANALYSIS_INSTRUCTIONS}${DEEP.has(activity.sport) ? "" : `\n\nOJO: esta actividad es de ${sportLabel(activity.sport)}, no de running. Haz un análisis CORTO (cada campo en 1-2 frases, "claves" con 2-3 puntos como mucho): intensidad y carga por la FC y la duración, y sobre todo cómo afecta a su plan de running y a su recuperación de los próximos días. No analices técnica ni ritmos de ese deporte.`}`,
       },
     ],
     maxTokens: 3500,
