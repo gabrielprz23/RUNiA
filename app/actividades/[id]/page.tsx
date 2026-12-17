@@ -115,11 +115,12 @@ export default async function ActividadDetalle({ params }: { params: Promise<{ i
               <span style={{ fontSize: 22, fontWeight: 700 }}>{a.rpe ?? "—"}<span className="small muted" style={{ fontWeight: 500 }}>/10{a.feel ? ` · ${a.feel}` : ""}</span></span>
             </div>
             <div className="inset" style={{ background: "var(--accent-soft)" }}>
-              <span className="xs" style={{ color: "var(--body)" }}>Según tu entrenador</span>
+              <span className="xs" style={{ color: "var(--body)" }}>Según tus datos</span>
               <span style={{ fontSize: 22, fontWeight: 700 }}>{an?.rpe_estimado ?? "—"}<span className="small" style={{ fontWeight: 500, color: "var(--body)" }}>/10</span></span>
               {an?.rpe_motivo && <span className="xs" style={{ color: "var(--body)" }}>{an.rpe_motivo}</span>}
             </div>
           </div>
+          {a.rpe != null && an?.rpe_estimado != null && <EffortGap felt={a.rpe} data={an.rpe_estimado} />}
           <details>
             <summary className="link-btn" style={{ listStyle: "none" }}>Editar</summary>
             <form action={updateEffort} className="stack-md" style={{ marginTop: 10 }}>
@@ -249,6 +250,22 @@ function Block({ label, color, text }: { label: string; color: string; text: str
     <div className="stack" style={{ gap: 3 }}>
       <span className="label" style={{ color }}>{label}</span>
       <p className="body">{text}</p>
+    </div>
+  );
+}
+
+/** Compara lo que ha sentido con lo que dicen sus datos. */
+function EffortGap({ felt, data }: { felt: number; data: number }) {
+  const d = felt - data;
+  const pts = (n: number) => `${n} punto${n === 1 ? "" : "s"}`;
+  if (Math.abs(d) <= 1) return <span className="small muted">Tus sensaciones cuadran con tus datos.</span>;
+  const text = d < 0
+    ? `Te ha parecido ${pts(-d)} más fácil de lo que dicen tus datos. Puede que estés subestimando la carga: tenlo en cuenta para no pasarte en los próximos días.`
+    : `Te ha costado ${pts(d)} más de lo que dicen tus datos. Puede ser cansancio acumulado, poco sueño o alguna molestia: vigílalo.`;
+  return (
+    <div className="inset" style={{ gap: 4 }}>
+      <b className="small">Tus sensaciones y tus datos no coinciden</b>
+      <span className="small" style={{ color: "var(--body)" }}>{text}</span>
     </div>
   );
 }

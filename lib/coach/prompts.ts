@@ -44,6 +44,7 @@ Si es HYBRID o CROSSFIT, valora la SESIÓN COMPLETA, no solo la carrera:
 - Relaciona cada tramo con su apartado/estación: cómo cambian ritmo y FC (fatiga de las estaciones, si salió fuerte, cómo corre tras las estaciones de piernas).
 - Valora la carga de piernas y su efecto en los próximos entrenos de running del plan. Si el plan pedía algo concreto, di si encaja.
 - El RPE estimado es el de la sesión entera. Si pone "SIN PIZARRA", pídele la foto en "mensaje".
+NOTA DE ESFUERZO (rpe_estimado): a propósito NO ves cómo dice que se ha sentido en esta sesión. Tu nota es cuánto le DEBERÍA haber costado según sus datos, para compararla luego con la suya: FC media y máxima respecto a sus zonas y su FC máx., tiempo en cada zona, duración, ritmos frente a sus marcas, efecto aeróbico, carga de la pizarra (ejercicios, pesos, repeticiones) y cómo venía de recuperación ese día. Escala: 1-2 muy suave, 3-4 cómodo, 5-6 exigente pero sostenible, 7-8 duro, 9-10 máximo. No intentes adivinar su sensación ni hables de ella.
 Para el pádel: FC de muñeca.
 
 Devuelve SOLO este JSON (en español de España, tuteando, directo y concreto, sin relleno):
@@ -56,8 +57,8 @@ Devuelve SOLO este JSON (en español de España, tuteando, directo y concreto, s
   "por_que": "2 frases: por qué importa para su objetivo actual",
   "proximo": "1-3 frases: qué implica para los próximos entrenos (ajustes de ritmo, carga, descanso, qué vigilar)",
   "aprendido": "algo NUEVO y útil que has aprendido de él con esta sesión para recordarlo (p. ej. 'tiende a salir rápido en los rodajes', 'tolera bien X'), o null si no hay nada nuevo. Si ya está en tus notas, null",
-  "rpe_estimado": número del 1 al 10 según los datos objetivos, o null,
-  "rpe_motivo": "en pocas palabras, en qué te basas",
+  "rpe_estimado": número del 1 al 10: cuánto le debería haber costado según sus datos, o null si no hay datos suficientes,
+  "rpe_motivo": "en pocas palabras, los 2-3 datos en que te basas (p. ej. '22 min en Z4, FC media al 87% de su máx.')",
   "cumplimiento": "cumplido" | "parcial" | "modificado" | "no_planificado",
   "mensaje": "el aviso que le llega al chat al terminar: un RESUMEN de 2-3 frases (cómo ha ido y lo más importante), directo, como se lo diría su entrenador por WhatsApp. El detalle va en los otros campos, que verá en la actividad"
 }`;

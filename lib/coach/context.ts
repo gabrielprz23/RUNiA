@@ -18,7 +18,7 @@ export interface CoachContext {
   refs: Map<string, string>; // "p1" → uuid del entreno planificado
 }
 
-export function activityLine(a: Activity, board?: Parameters<typeof normalizeParts>[0] & { notas?: string | null } | null): string {
+export function activityLine(a: Activity, board?: Parameters<typeof normalizeParts>[0] & { notas?: string | null } | null, opts: { blind?: boolean } = {}): string {
   const parts = [
     `${a.local_date} (${DAY_NAMES[weekdayIndex(a.local_date)]}) ${localTime(a.start_time)}`,
     SPORT_LABEL[a.sport] ?? a.sport,
@@ -32,8 +32,9 @@ export function activityLine(a: Activity, board?: Parameters<typeof normalizePar
   if (a.cadence) parts.push(`cadencia ${Math.round(a.cadence)}`);
   if (a.elevation_gain) parts.push(`desnivel +${Math.round(a.elevation_gain)} m`);
   if (a.training_effect) parts.push(`efecto aeróbico ${Number(a.training_effect).toFixed(1)}`);
-  if (a.rpe) parts.push(`RPE ${a.rpe}/10`);
-  if (a.feel) parts.push(`sensación ${a.feel}`);
+  // "blind": al analizar esta sesión, el entrenador no ve cómo dice que se ha sentido (para dar su nota sin dejarse llevar)
+  if (a.rpe && !opts.blind) parts.push(`RPE ${a.rpe}/10`);
+  if (a.feel && !opts.blind) parts.push(`sensación ${a.feel}`);
   if (a.user_note) parts.push(`nota: "${a.user_note}"`);
   if ((a.sport === "hybrid" || a.sport === "crossfit") && !board) parts.push("SIN PIZARRA (solo hay datos de los tramos de carrera)");
   if (board) parts.push(`PIZARRA (sesión completa): ${boardToText(normalizeParts(board), board.notas).replace(/\n+/g, " | ")}`);
@@ -62,7 +63,7 @@ function wellnessLine(w: Wellness, all: Wellness[] = []): string {
   return p.join(" · ");
 }
 
-export async function buildContext(opts: { focusWeek?: string; messages?: number } = {}): Promise<CoachContext> {
+export async function buildContext(opts: { focusWeek?: string; messages?: number; blindActivityId?: number } = {}): Promise<CoachContext> {
   const today = localDate();
   const thisWeek = weekStart(today);
   const planFrom = addDays(thisWeek, -7);
@@ -153,7 +154,7 @@ export async function buildContext(opts: { focusWeek?: string; messages?: number
     volLines.join("\n") || "(sin datos)",
     "",
     "## ACTIVIDADES ÚLTIMOS 28 DÍAS",
-    acts.map((a) => activityLine(a, boards.get(a.id))).join("\n") || "(sin actividades)",
+    acts.map((a) => activityLine(a, boards.get(a.id), { blind: a.id === opts.blindActivityId })).join("\n") || "(sin actividades)",
     glossary ? `Abreviaturas de las pizarras: ${glossary}` : "",
     "",
     "## SALUD ÚLTIMOS 7 DÍAS",

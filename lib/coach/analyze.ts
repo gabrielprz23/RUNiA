@@ -50,7 +50,7 @@ export async function analyzeActivity(activityId: number): Promise<Analysis & { 
   const { data, error } = await db().from("activities").select("*").eq("id", activityId).single();
   if (error || !data) throw new Error("Actividad no encontrada");
   const activity = data as Activity;
-  const [ctx, board, similar] = await Promise.all([buildContext(), getBoard(activityId), similarSessions(activity)]);
+  const [ctx, board, similar] = await Promise.all([buildContext({ blindActivityId: activityId }), getBoard(activityId), similarSessions(activity)]);
 
   const { data: planned } = await db().from("planned_workouts").select("*").eq("date", activity.local_date);
   const plannedText = (planned || []).length
@@ -73,7 +73,7 @@ export async function analyzeActivity(activityId: number): Promise<Analysis & { 
     messages: [
       {
         role: "user",
-        content: `CONTEXTO:\n${ctx.text}\n\n## ACTIVIDAD A ANALIZAR\n${activityLine(activity, board)}\n\n## MÉTRICAS CALCULADAS (exactas)\n${metrics}\n\n## PLANIFICADO ESE DÍA\n${plannedText}\n\n${ANALYSIS_INSTRUCTIONS}${DEEP.has(activity.sport) ? "" : `\n\nOJO: esta actividad es de ${sportLabel(activity.sport)}, no de running. Haz un análisis CORTO (cada campo en 1-2 frases, "claves" con 2-3 puntos como mucho): intensidad y carga por la FC y la duración, y sobre todo cómo afecta a su plan de running y a su recuperación de los próximos días. No analices técnica ni ritmos de ese deporte.`}`,
+        content: `CONTEXTO:\n${ctx.text}\n\n## ACTIVIDAD A ANALIZAR\n${activityLine(activity, board, { blind: true })}\n\n## MÉTRICAS CALCULADAS (exactas)\n${metrics}\n\n## PLANIFICADO ESE DÍA\n${plannedText}\n\n${ANALYSIS_INSTRUCTIONS}${DEEP.has(activity.sport) ? "" : `\n\nOJO: esta actividad es de ${sportLabel(activity.sport)}, no de running. Haz un análisis CORTO (cada campo en 1-2 frases, "claves" con 2-3 puntos como mucho): intensidad y carga por la FC y la duración, y sobre todo cómo afecta a su plan de running y a su recuperación de los próximos días. No analices técnica ni ritmos de ese deporte.`}`,
       },
     ],
     maxTokens: 3500,
