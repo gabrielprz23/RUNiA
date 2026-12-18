@@ -51,6 +51,17 @@ export function activityLine(a: Activity, board?: Parameters<typeof normalizePar
   return parts.filter(Boolean).join(" · ");
 }
 
+/** Una línea corta de una actividad (sin parciales ni pizarra), para las semanas anteriores. */
+function briefLine(a: Activity): string {
+  const p = [`${a.local_date}`, SPORT_LABEL[a.sport] ?? a.sport, a.name ?? ""];
+  if (a.distance_m) p.push(`${km(a.distance_m, 1)} km`);
+  if (a.duration_s) p.push(clock(a.duration_s));
+  if (a.avg_speed && (a.sport === "running" || a.sport === "hybrid")) p.push(`${pace(a.avg_speed)}/km`);
+  if (a.avg_hr) p.push(`FC ${a.avg_hr}`);
+  if (a.rpe) p.push(`RPE ${a.rpe}`);
+  return p.filter(Boolean).join(" · ");
+}
+
 function wellnessLine(w: Wellness, all: Wellness[] = []): string {
   const p: string[] = [w.date];
   const t = hrvTrend(w, all.filter((x) => x.date < w.date).slice(-30));
@@ -63,7 +74,11 @@ function wellnessLine(w: Wellness, all: Wellness[] = []): string {
   return p.join(" · ");
 }
 
-export async function buildContext(opts: { focusWeek?: string; messages?: number; blindActivityId?: number } = {}): Promise<CoachContext> {
+/**
+ * compact (para analizar una actividad, que si no tarda mucho): detalle completo solo de los últimos 7 días,
+ * resumen de una línea del resto, menos conversación y solo la próxima semana del plan.
+ */
+export async function buildContext(opts: { focusWeek?: string; messages?: number; blindActivityId?: number; compact?: boolean } = {}): Promise<CoachContext> {
   const today = localDate();
   const thisWeek = weekStart(today);
   const planFrom = addDays(thisWeek, -7);
@@ -74,7 +89,7 @@ export async function buildContext(opts: { focusWeek?: string; messages?: number
     db().from("activities").select("*").gte("local_date", addDays(today, -28)).order("start_time", { ascending: true }),
     db().from("wellness_daily").select("*").gte("date", addDays(today, -7)).order("date", { ascending: true }),
     db().from("planned_workouts").select("*").gte("date", planFrom).lte("date", planTo).order("date").order("slot"),
-    db().from("messages").select("*").order("created_at", { ascending: false }).limit(opts.messages ?? 16),
+    db().from("messages").select("*").order("created_at", { ascending: false }).limit(opts.messages ?? (opts.compact ? 6 : 16)),
     db().from("activities").select("local_date,distance_m,sport").gte("local_date", addDays(thisWeek, -7 * 8)).in("sport", ["running", "hybrid"]),
   ]);
 
@@ -121,7 +136,14 @@ export async function buildContext(opts: { focusWeek?: string; messages?: number
     const head = `${DAY_NAMES[weekdayIndex(d)]} ${d}${d === today ? " (HOY)" : ""}:`;
     return ps.length ? `${head}\n${ps.map((p) => `  ${lineOf.get(p.id)}`).join("\n")}` : `${head} descanso (sin sesiones)`;
   });
-  const planLines = plan.filter((p) => !weekDays.includes(p.date)).map((p) => lineOf.get(p.id)!);
+  const planLines = plan
+    .filter((p) => !weekDays.includes(p.date) && (!opts.compact || (p.date > today && p.date <= addDays(today, 7))))
+    .map((p) => lineOf.get(p.id)!);
+  // Actividades: en compacto, detalle de los últimos 7 días y una línea corta del resto (la que se analiza va aparte)
+  const detailFrom = addDays(today, -7);
+  const actLines = acts
+    .filter((a) => !(opts.compact && a.id === opts.blindActivityId))
+    .map((a) => (opts.compact && a.local_date < detailFrom ? briefLine(a) : activityLine(a, boards.get(a.id), { blind: a.id === opts.blindActivityId })));
 
   // Volumen semanal de carrera (incluye tramos de carrera del hybrid)
   const weekly = new Map<string, number>();
@@ -154,7 +176,7 @@ export async function buildContext(opts: { focusWeek?: string; messages?: number
     volLines.join("\n") || "(sin datos)",
     "",
     "## ACTIVIDADES ÚLTIMOS 28 DÍAS",
-    acts.map((a) => activityLine(a, boards.get(a.id), { blind: a.id === opts.blindActivityId })).join("\n") || "(sin actividades)",
+    actLines.join("\n") || "(sin actividades)",
     glossary ? `Abreviaturas de las pizarras: ${glossary}` : "",
     "",
     "## SALUD ÚLTIMOS 7 DÍAS",
@@ -190,7 +212,8 @@ export async function buildContext(opts: { focusWeek?: string; messages?: number
     "## CONVERSACIÓN RECIENTE",
     msgs.map((m) => {
       const att = (m.meta as { attachment?: { resumen?: string } } | null)?.attachment;
-      return `${m.role === "user" ? "ATLETA" : "TÚ"} (${localDate(m.created_at)}): ${m.content}${att ? ` [adjuntó: ${att.resumen || "un archivo"}]` : ""}`;
+      const content = opts.compact && m.content.length > 400 ? `${m.content.slice(0, 400)}…` : m.content;
+      return `${m.role === "user" ? "ATLETA" : "TÚ"} (${localDate(m.created_at)}): ${content}${att ? ` [adjuntó: ${att.resumen || "un archivo"}]` : ""}`;
     }).join("\n") || "(sin mensajes)",
   ]
     .filter((l) => l !== undefined)

@@ -98,7 +98,7 @@ export async function analyzeActivity(activityId: number): Promise<Analysis & { 
   const activity = data as Activity;
   const run = activity.sport === "running";
   const [ctx, board, similar, history] = await Promise.all([
-    buildContext({ blindActivityId: activityId }),
+    buildContext({ blindActivityId: activityId, compact: true }),
     getBoard(activityId),
     run ? similarSessions(activity) : Promise.resolve([]),
     run ? Promise.resolve("") : sportHistory(activity).catch(() => ""),
