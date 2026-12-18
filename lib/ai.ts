@@ -52,7 +52,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** Si Gemini está saturado, reintenta y, si sigue, prueba con otros modelos gratuitos. */
 export function geminiModels(): string[] {
-  const fallbacks = (process.env.GEMINI_FALLBACK_MODELS || "gemini-3.5-flash-lite,gemini-3.5-flash,gemini-3.6-flash,gemini-3.1-flash-lite").split(",").map((m) => m.trim()).filter(Boolean);
+  const fallbacks = (process.env.GEMINI_FALLBACK_MODELS || "gemini-3.8-flash,gemini-3.6-flash,gemini-3.5-flash-lite,gemini-3.1-flash-lite").split(",").map((m) => m.trim()).filter(Boolean);
   return [env.geminiModel, ...fallbacks.filter((m) => m !== env.geminiModel)];
 }
 
@@ -74,9 +74,9 @@ async function gemini(opts: GenerateOptions): Promise<string> {
   const fallbacks = mem.good && mem.good !== primary && rest.includes(mem.good) ? [mem.good, ...rest.filter((m) => m !== mem.good)] : rest;
   const errors: Error[] = [];
 
-  const attempt = async (model: string, timeout: number) => {
+  const attempt = async (model: string, timeout: number, thinking?: GenerateOptions["thinking"]) => {
     try {
-      const out = await geminiOnce(opts, model, timeout);
+      const out = await geminiOnce(thinking ? { ...opts, thinking } : opts, model, timeout);
       if (mem.good !== model) await writeMemory({ ...mem, good: model });
       return out;
     } catch (e) {
@@ -97,13 +97,22 @@ async function gemini(opts: GenerateOptions): Promise<string> {
   }
   // Respaldo de uno en uno (gasta menos cupo gratuito que preguntar a todos a la vez)
   for (const m of fallbacks) {
-    const left = 52_000 - (Date.now() - started);
+    const left = 45_000 - (Date.now() - started);
     if (left < 6_000) break;
     try {
-      return await attempt(m, Math.min(opts.thinking && opts.thinking !== "low" ? 20_000 : 14_000, left));
+      // Los de respaldo piensan poco: responden antes y no se comen el tiempo que queda
+      return await attempt(m, Math.min(opts.thinking && opts.thinking !== "low" ? 20_000 : 14_000, left), "low");
     } catch { /* siguiente */ }
   }
-  throw new Error(friendly(pickError(errors)));
+  // Qué ha pasado con cada modelo (en los registros de Vercel y, resumido, en el mensaje)
+  const detail = errors.map((e) => {
+    const m = e.message.match(/\(([^)]+)\)/)?.[1] ?? "?";
+    const st = (e as { status?: number }).status;
+    const what = /MAX_TOKENS/.test(e.message) ? "respuesta cortada" : st === 408 ? "sin respuesta" : st === 404 ? "no existe" : st ?? "error";
+    return `${m.replace(/^gemini-/, "")}: ${what}`;
+  });
+  console.error("[gemini] todos los modelos han fallado:", errors.map((e) => e.message.slice(0, 300)));
+  throw new Error(`${friendly(pickError(errors))}${detail.length ? ` (${detail.join(" · ")})` : ""}`);
 }
 
 /** De todos los errores, el que mejor explica qué pasa (cupo > saturación > lentitud > otros). */
