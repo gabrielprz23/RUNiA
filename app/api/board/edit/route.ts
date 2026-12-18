@@ -4,7 +4,7 @@ import { canonicalizeParts } from "@/lib/exercises";
 import { analyzeActivity } from "@/lib/coach/analyze";
 import { sanitizeParts, runMeters } from "@/lib/board";
 
-export const maxDuration = 60;
+export const maxDuration = 300; // el análisis completo puede pasar del minuto
 
 /** Guarda la pizarra editada (o escrita a mano) y, si se pide, vuelve a analizar. */
 export async function POST(request: Request) {

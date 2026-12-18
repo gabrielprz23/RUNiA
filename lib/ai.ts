@@ -24,6 +24,7 @@ interface GenerateOptions {
   maxTokens?: number;
   images?: ImageInput[]; // se adjuntan al último mensaje del usuario
   thinking?: "low" | "medium" | "high"; // cuánto "piensa" el modelo antes de responder
+  slow?: boolean; // tareas largas (análisis): más tiempo de espera; solo en rutas con maxDuration 300
 }
 
 /** Un solo punto de entrada: cambiar de Gemini a Claude es cambiar AI_PROVIDER. */
@@ -90,18 +91,18 @@ async function gemini(opts: GenerateOptions): Promise<string> {
   };
 
   try {
-    return await attempt(primary, opts.thinking && opts.thinking !== "low" ? 30_000 : 18_000);
+    return await attempt(primary, opts.slow ? 110_000 : opts.thinking && opts.thinking !== "low" ? 30_000 : 18_000);
   } catch (e) {
     const status = (e as { status?: number }).status;
     if (status && !RETRYABLE.has(status) && ![400, 404, 408, 422].includes(status)) throw e;
   }
   // Respaldo de uno en uno (gasta menos cupo gratuito que preguntar a todos a la vez)
   for (const m of fallbacks) {
-    const left = 45_000 - (Date.now() - started);
+    const left = (opts.slow ? 230_000 : 45_000) - (Date.now() - started);
     if (left < 6_000) break;
     try {
       // Los de respaldo piensan poco: responden antes y no se comen el tiempo que queda
-      return await attempt(m, Math.min(opts.thinking && opts.thinking !== "low" ? 20_000 : 14_000, left), "low");
+      return await attempt(m, Math.min(opts.slow ? 60_000 : opts.thinking && opts.thinking !== "low" ? 20_000 : 14_000, left), "low");
     } catch { /* siguiente */ }
   }
   // Qué ha pasado con cada modelo (en los registros de Vercel y, resumido, en el mensaje)

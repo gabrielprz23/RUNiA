@@ -148,6 +148,7 @@ export default function BoardEditor({ id, initial, notas: notasIni, catalog: cat
       <button type="button" className="btn" onClick={save} disabled={busy}>
         {busy ? (review || reanalyze ? "Guardando y analizando…" : "Guardando…") : review ? "Guardar y analizar" : "Guardar"}
       </button>
+      {busy && (review || reanalyze) && <span className="xs muted" style={{ textAlign: "center" }}>El análisis puede tardar 1-2 minutos. No cierres la app.</span>}
       {review && onCancel && !busy && (
         <button type="button" className="link-btn" style={{ alignSelf: "center", color: "var(--muted)" }} onClick={onCancel}>Descartar esta foto</button>
       )}

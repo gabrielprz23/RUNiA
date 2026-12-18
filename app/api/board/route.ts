@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { readBoard, readBoardParts } from "@/lib/coach/board";
 import { analyzeActivity } from "@/lib/coach/analyze";
 
-export const maxDuration = 60;
+export const maxDuration = 300; // el análisis completo puede pasar del minuto
 
 export async function POST(request: Request) {
   const body = await request.json().catch(() => null);

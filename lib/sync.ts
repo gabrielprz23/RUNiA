@@ -19,7 +19,11 @@ export interface SyncResult {
 
 const FIRST_IMPORT_DAYS = 60;
 
-export async function syncGarmin(opts: { analyze?: boolean } = {}): Promise<SyncResult> {
+/**
+ * Sincroniza. Con analyze: "later" no analiza aquí: devuelve en `toAnalyze` qué hay que analizar,
+ * para lanzarlo con after() (el análisis puede tardar más de un minuto).
+ */
+export async function syncGarmin(opts: { analyze?: boolean | "later" } = {}): Promise<SyncResult & { toAnalyze?: number[] }> {
   const result: SyncResult = { nuevas: 0, actualizadas: 0, analizadas: 0, dias_salud: 0, errores: [] };
   const today = localDate();
   const last = await kvGet<{ at: string }>("last_sync");
@@ -97,20 +101,11 @@ export async function syncGarmin(opts: { analyze?: boolean } = {}): Promise<Sync
   await kvSet("last_sync", { at: new Date().toISOString(), result });
 
   // ---- Análisis del entrenador (máximo 3 por sincronización) ----
+  if (opts.analyze === "later") return { ...result, toAnalyze: newIds };
   if (opts.analyze !== false) {
-    // Las que se quedaron sin análisis (p. ej. Gemini saturado) se reintentan en las siguientes sincronizaciones
-    const { data: pending } = await db().from("activities").select("id").is("analysis", null).gte("local_date", addDays(today, -3)).order("start_time", { ascending: false }).limit(3);
-    const retry = ((pending || []) as { id: number }[]).map((r) => Number(r.id)).filter((id) => !newIds.includes(id));
-    for (const id of [...newIds.slice(-3), ...retry].slice(0, 3)) {
-      try {
-        await ensureStreams(id); // parciales por km para el análisis
-        const a = await analyzeActivity(id);
-        result.analizadas++;
-        if (a.mensaje) await sendPush("RUNiA · Análisis de tu entreno", a.mensaje, `/actividades/${id}`).catch(() => 0);
-      } catch (e) {
-        result.errores.push(`análisis ${id}: ${(e as Error).message}`);
-      }
-    }
+    const r = await runAnalyses(newIds);
+    result.analizadas = r.analizadas;
+    result.errores.push(...r.errores);
   }
   return result;
 }
@@ -197,4 +192,24 @@ export async function syncWellness(from: string, to: string): Promise<number> {
 
 function int(v: number | null): number | null {
   return v == null ? null : Math.round(v);
+}
+
+/** Analiza las actividades nuevas y reintenta las de los últimos días que se quedaron sin análisis. */
+export async function runAnalyses(newIds: number[]): Promise<{ analizadas: number; errores: string[] }> {
+  const out = { analizadas: 0, errores: [] as string[] };
+  const today = localDate();
+  const { data: pending } = await db().from("activities").select("id").is("analysis", null).gte("local_date", addDays(today, -3)).order("start_time", { ascending: false }).limit(3);
+  const retry = ((pending || []) as { id: number }[]).map((r) => Number(r.id)).filter((id) => !newIds.includes(id));
+  for (const id of [...newIds.slice(-3), ...retry].slice(0, 3)) {
+    try {
+      await ensureStreams(id); // parciales por km para el análisis
+      const a = await analyzeActivity(id);
+      out.analizadas++;
+      if (a.mensaje) await sendPush("RUNiA · Análisis de tu entreno", a.mensaje, `/actividades/${id}`).catch(() => 0);
+    } catch (e) {
+      out.errores.push(`análisis ${id}: ${(e as Error).message}`);
+    }
+  }
+  if (out.errores.length) await kvSet("last_analysis_errors", { at: new Date().toISOString(), errores: out.errores }).catch(() => null);
+  return out;
 }

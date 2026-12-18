@@ -130,6 +130,7 @@ export async function analyzeActivity(activityId: number): Promise<Analysis & { 
     ],
     maxTokens: 3500,
     thinking: "medium",
+    slow: true,
   });
 
   const analysis: Analysis = {
