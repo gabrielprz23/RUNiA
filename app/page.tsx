@@ -1,3 +1,4 @@
+import { FAMILY_LABEL, workoutById } from "@/lib/coach/workouts";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { isOnboarded } from "@/lib/onboarding";
@@ -153,7 +154,7 @@ export default async function Hoy() {
 }
 
 function TodayCard({ plan, activities, heat, watch }: { plan: PlannedWorkout; activities: Activity[]; heat?: HeatAdvice; watch?: { id: string; sentAt: string | null; failed?: boolean } | null }) {
-  const t = (plan.target || {}) as { distancia_km?: number; duracion_min?: number; ritmo?: string; zona?: string; pasos?: never[]; zapatilla?: string };
+  const t = (plan.target || {}) as { distancia_km?: number; duracion_min?: number; ritmo?: string; zona?: string; pasos?: never[]; zapatilla?: string; tipo?: string };
   const done = plan.status === "done" || activities.some((a) => a.id === plan.activity_id);
   const chipClass = plan.sport === "running" ? "chip" : `chip ${plan.sport}`;
   return (
@@ -163,6 +164,7 @@ function TodayCard({ plan, activities, heat, watch }: { plan: PlannedWorkout; ac
         <span className={chipClass}>{done ? "Hecho ✓" : SPORT_LABEL[plan.sport]}</span>
       </div>
       <h2 className="h2 display">{plan.title}</h2>
+      {workoutById(t.tipo) && <span className="xs muted">Trabaja: <b style={{ color: "var(--ink)" }}>{FAMILY_LABEL[workoutById(t.tipo)!.familia]}</b> · {workoutById(t.tipo)!.nombre}</span>}
       {(t.distancia_km || t.duracion_min || t.zona || t.ritmo) && (
         <div className="grid3">
           {t.distancia_km ? <div className="stack" style={{ gap: 2 }}><span className="stat-value">{t.distancia_km} km</span><span className="stat-label">distancia</span></div> : null}

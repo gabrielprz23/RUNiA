@@ -1,3 +1,4 @@
+import { FAMILY_LABEL, workoutById } from "@/lib/coach/workouts";
 import Link from "next/link";
 import TabBar from "@/components/TabBar";
 import Composer from "@/components/Composer";
@@ -183,6 +184,7 @@ function PlanItem({ plan, activity, heat, watch }: { plan: PlannedWorkout; activ
             {!activity && (plan.target as { zapatilla?: string } | null)?.zapatilla && <p className="small muted" style={{ margin: 0 }}>Zapatillas: <b style={{ color: "var(--ink)" }}>{(plan.target as { zapatilla?: string }).zapatilla}</b></p>}
             {!activity && <WorkoutSteps steps={(plan.target as { pasos?: never[] } | null)?.pasos} watch={watch} />}
             {!activity && heat?.text && <div className="note">{heat.text}</div>}
+            {(() => { const w = workoutById((plan.target as { tipo?: string } | null)?.tipo); return w ? <span className="xs muted">Trabaja: <b style={{ color: "var(--ink)" }}>{FAMILY_LABEL[w.familia]}</b> · {w.nombre}</span> : null; })()}
             {plan.why && <p className="body small"><b>Por qué:</b> {plan.why}</p>}
             {activity && <Link href={`/actividades/${activity.id}`} className="small" style={{ fontWeight: 600 }}>Ver actividad →</Link>}
             {plan.sport !== "descanso" && !activity && (

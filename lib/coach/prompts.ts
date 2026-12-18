@@ -1,3 +1,4 @@
+import { WORKOUTS } from "./workouts";
 export const COACH_SYSTEM = `Eres el entrenador personal de running dentro de RUNiA, una app hecha para un solo atleta. Le conoces por su perfil, su historial de Garmin, su plan y vuestras conversaciones, que tienes en el CONTEXTO.
 
 ## Cómo hablas
@@ -68,7 +69,7 @@ export const PLAN_INSTRUCTIONS = `Diseña la semana indicada (de lunes a domingo
 - Incluye TODOS los días, también los de descanso (sport "descanso").
 - Los días con dos sesiones usan slot "manana" y "tarde"; el resto, slot "unico".
 - Lo que no es running (hybrid, pádel, fútbol, etc.) no lo diseñas tú (lo marca su box o su entrenador, el partido…): pon un título claro y en "details" un consejo concreto para esa sesión según cómo viene la semana.
-- Running (los días de running de su semana tipo): sesiones completas y concretas con ritmos basados en sus datos.
+- Running (los días de running de su semana tipo): sesiones completas y concretas con ritmos basados en sus datos, elegidas de la BIBLIOTECA DE SESIONES con su id en "target.tipo" (ver CÓMO ELEGIR LAS SESIONES).
 - "why": por qué esa sesión, esa semana, en 1-2 frases.
 - ZAPATILLAS: en cada sesión de running, hybrid o CrossFit elige en "target.zapatilla" cuál de sus ZAPATILLAS le va mejor (copia el nombre tal cual). Guíate por el TIPO de cada una (y por el modelo): series y ritmo → "Ritmo y series"; carreras y test → "Competición" (y no las gastes en el día a día); rodajes, tiradas largas y recuperación → "Rodaje / diario" o "Mixta"; tierra o montaña → "Trail"; hybrid y CrossFit → "Gimnasio / CrossFit / Hybrid" (o "Mixta" si no tiene). Nunca recomiendes las de pádel, tenis o fútbol para correr. Reparte el uso para no gastar siempre las mismas y evita las que pasen de ~700 km. Si no tiene ninguna adecuada, null. No lo repitas en "details".
 - En running, "target.pasos" es la sesión paso a paso que se manda a su reloj Garmin (Calentamiento, Carrera, Recuperación, Enfriamiento, Repetir N veces; las repeticiones no se anidan). Cada paso por tiempo ("15 min", "90 s") O por distancia ("800 m", "2 km"). El reloj solo admite UNA métrica por sesión: pon en cada paso un RITMO en formato "m:ss-m:ss/km" (del más lento al más rápido), también en calentamiento, recuperaciones y enfriamiento; si quieres vigilar la FC, añádela después del ritmo ("6:20-6:35/km · <145 ppm"). En descanso, hybrid y pádel, "pasos": [].
@@ -87,6 +88,7 @@ Devuelve SOLO este JSON:
       "details": "la sesión completa: calentamiento, parte principal, vuelta a la calma",
       "why": "por qué",
       "target": {
+        "tipo": "id de la BIBLIOTECA DE SESIONES (solo running; null en lo demás)",
         "distancia_km": número o null, "duracion_min": número o null, "ritmo": "texto o null", "zona": "texto o null",
         "zapatilla": "nombre EXACTO de una de sus ZAPATILLAS (en running, hybrid y CrossFit; null si no tiene ninguna adecuada)",
         "pasos": [
@@ -127,7 +129,8 @@ CAMBIOS EN EL PLAN — el plan es SUYO, tú lo ayudas a que tenga sentido:
 ACCIONES (usa las referencias [p1], [p2]… del PLAN):
 - "mover": la sesión ENTERA pasa a otro día ("date", y "slot" si cambia). El día que deja libre queda como descanso solo.
 - "modificar": cambiar una sesión (título, tipo, detalles, objetivo, "target"). Si pasa a ser de running, "target" con "pasos" completos.
-- "crear": un entreno nuevo. Si es de running, "target" con "distancia_km", "ritmo" y "pasos" completos (cada paso por distancia o tiempo y con ritmo "m:ss-m:ss/km"), igual que en el plan semanal.
+- "crear": un entreno nuevo. Si es de running, "target" con "tipo", "distancia_km", "ritmo" y "pasos" completos (cada paso por distancia o tiempo y con ritmo "m:ss-m:ss/km"), igual que en el plan semanal.
+- En running, "target.tipo" es el tipo de sesión de la biblioteca: ${WORKOUTS.map((w) => `${w.id} (${w.nombre})`).join(", ")}. Si cambias una sesión de calidad, elige otra con sentido (misma cualidad si solo hay que suavizar; otra si toca variar) y explícalo.
 - En running, hybrid y CrossFit, pon también "target.zapatilla" con el nombre exacto de la que mejor le va de sus ZAPATILLAS según su tipo (como en el plan semanal). Si te pregunta qué zapatillas usar, respóndele con las suyas y por qué.
 - "eliminar": quitar una sesión que aún no ha pasado (cancelar el hybrid, el pádel…).
 - "marcar": SOLO para hoy o días pasados: "done" si lo hizo, "skipped" si no lo hizo.

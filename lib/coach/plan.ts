@@ -1,5 +1,6 @@
 import "server-only";
-import { getCustomSports, getShoes } from "../kvdata";
+import { getCustomSports, getEvents, getShoes, pickNextEvent } from "../kvdata";
+import { FAMILY_LABEL, WORKOUT_RULES, cleanTipo, trainingPhase, workoutById, workoutCatalogForPrompt } from "./workouts";
 import { cleanShoePick } from "../shoe-pick";
 import { isKnownSport } from "../sports";
 import { syncPlanToIntervals } from "../intervals";
@@ -24,17 +25,46 @@ interface PlanResponse {
 
 const SLOTS = new Set(["unico", "manana", "tarde"]);
 
+/** Fase del plan y sus sesiones de running de las últimas 6 semanas (para variar con sentido). */
+async function runningPlanning(weekStartDate: string): Promise<string> {
+  const [events, hist] = await Promise.all([
+    getEvents(),
+    db().from("planned_workouts").select("date,title,status,target").eq("sport", "running").gte("date", addDays(weekStartDate, -42)).lt("date", weekStartDate).order("date"),
+  ]);
+  const race = pickNextEvent(events, weekStartDate);
+  const weeks = race ? Math.ceil((Date.parse(race.date) - Date.parse(weekStartDate)) / (7 * 864e5)) : null;
+  const phase = trainingPhase(race?.priority === "A" ? weeks : null);
+  const rows = (hist.data || []) as { date: string; title: string; status: string; target: { tipo?: string } | null }[];
+  const lines = rows.map((r) => {
+    const w = workoutById(r.target?.tipo);
+    const st = r.status === "done" ? "hecha" : r.status === "skipped" ? "NO la hizo" : "pendiente";
+    return `${r.date} · ${w ? `[${w.id}] ${FAMILY_LABEL[w.familia]}` : "(sin tipo)"} · ${r.title} · ${st}`;
+  });
+  return [
+    `## FASE DEL PLAN${race ? ` (${race.name}, ${race.distance}, prioridad ${race.priority}, el ${race.date}: faltan ${weeks} semanas)` : ""}`,
+    phase.texto,
+    "",
+    "## HISTORIAL DE SUS SESIONES DE RUNNING (últimas 6 semanas)",
+    lines.join("\n") || "(sin historial todavía)",
+    "",
+    "## BIBLIOTECA DE SESIONES DE RUNNING",
+    workoutCatalogForPrompt(),
+    "",
+    WORKOUT_RULES,
+  ].join("\n");
+}
+
 /** Genera (o regenera) la semana que empieza en weekStart (lunes). Respeta lo ya hecho. */
 export async function generateWeek(weekStartDate: string, fromDate?: string): Promise<string> {
   const weekEnd = addDays(weekStartDate, 6);
-  const [ctx, custom, shoes] = await Promise.all([buildContext({ focusWeek: weekStartDate }), getCustomSports(), getShoes()]);
+  const [ctx, custom, shoes, running] = await Promise.all([buildContext({ focusWeek: weekStartDate }), getCustomSports(), getShoes(), runningPlanning(weekStartDate)]);
 
   const plan = await generateJson<PlanResponse>({
     system: COACH_SYSTEM,
     messages: [
       {
         role: "user",
-        content: `CONTEXTO:\n${ctx.text}\n\nSEMANA A DISEÑAR: del ${weekStartDate} (lunes) al ${weekEnd} (domingo).${fromDate && fromDate > weekStartDate ? ` Acaba de empezar con la app: planifica SOLO desde el ${fromDate} (incluido); los días anteriores no los pongas. Si es su primera semana, empieza prudente y sin sesiones muy exigentes hasta ver cómo responde.` : ""}\n\n${PLAN_INSTRUCTIONS}`,
+        content: `CONTEXTO:\n${ctx.text}\n\nSEMANA A DISEÑAR: del ${weekStartDate} (lunes) al ${weekEnd} (domingo).${fromDate && fromDate > weekStartDate ? ` Acaba de empezar con la app: planifica SOLO desde el ${fromDate} (incluido); los días anteriores no los pongas. Si es su primera semana, empieza prudente y sin sesiones muy exigentes hasta ver cómo responde.` : ""}\n\n${running}\n\n${PLAN_INSTRUCTIONS}`,
       },
     ],
     maxTokens: 6000,
@@ -59,7 +89,7 @@ export async function generateWeek(weekStartDate: string, fromDate?: string): Pr
       title: s.title,
       details: s.details ?? null,
       why: s.why ?? null,
-      target: cleanShoePick(s.target, shoes, s.sport) ?? null,
+      target: cleanTipo(cleanShoePick(s.target, shoes, s.sport) ?? null, s.sport),
       status: "planned",
     }))
     .filter((r) => !taken.has(`${r.date}|${r.slot}`));

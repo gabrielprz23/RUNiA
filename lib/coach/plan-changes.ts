@@ -4,6 +4,7 @@ import { DAY_NAMES, localDate, weekdayIndex, weekStart } from "../dates";
 import { syncPlanToIntervals } from "../intervals";
 import type { PlannedWorkout } from "../types";
 import { getCustomSports, getShoes } from "../kvdata";
+import { cleanTipo } from "./workouts";
 import { cleanShoePick } from "../shoe-pick";
 import { isKnownSport } from "../sports";
 
@@ -90,7 +91,7 @@ export async function applyPlanChanges(changes: PlanChange[]): Promise<number> {
           if (c.why !== undefined) patch.why = c.why;
           let t = cleanTarget(sport, c.target);
           if (t) {
-            t = cleanShoePick(t, shoes, sport) ?? t;
+            t = cleanTipo(cleanShoePick(t, shoes, sport) ?? t, sport) ?? t;
             // Si no dice zapatilla, se queda la que ya tenía
             const prevShoe = (row.target as { zapatilla?: string } | null)?.zapatilla;
             if (!(t as { zapatilla?: string }).zapatilla && prevShoe && sport === row.sport) t = { ...t, zapatilla: prevShoe };
@@ -124,7 +125,7 @@ export async function applyPlanChanges(changes: PlanChange[]): Promise<number> {
         await clearRestOn(c.date!);
         await db().from("planned_workouts").insert({
           date: c.date, slot: c.slot && SLOTS.includes(c.slot) ? c.slot : "unico", sport: c.sport, title: c.title,
-          details: c.details ?? null, why: c.why ?? null, target: cleanShoePick(c.target, shoes, c.sport) ?? null, change_note: null,
+          details: c.details ?? null, why: c.why ?? null, target: cleanTipo(cleanShoePick(c.target, shoes, c.sport) ?? null, c.sport), change_note: null,
         });
         await log(c.date!, `${c.title} añadido el ${dia(c.date!)}`);
         n++;
