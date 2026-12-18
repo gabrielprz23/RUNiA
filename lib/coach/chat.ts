@@ -90,7 +90,8 @@ export async function chatWithCoach(userText: string, attachment: ChatAttachment
     await db().from("profile").update({ coach_notes: [p?.coach_notes, line].filter(Boolean).join("\n") }).eq("id", 1);
   }
 
-  const reply = res.respuesta?.trim() || "No he podido responder ahora mismo, prueba otra vez.";
+  // Las referencias internas del plan ([p6]) no se le enseñan
+  const reply = (res.respuesta || "").replace(/\s*\[p\d+\]/g, "").trim() || "No he podido responder ahora mismo, prueba otra vez.";
   const meta = proposal ? { proposal } : changes ? { plan_changes: changes } : null;
   await db().from("messages").insert({ role: "coach", kind: "chat", content: reply, meta });
   return { reply, changes };

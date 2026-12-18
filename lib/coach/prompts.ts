@@ -127,7 +127,7 @@ CAMBIOS EN EL PLAN — el plan es SUYO, tú lo ayudas a que tenga sentido:
 - Si dice que no puede hacer un entreno y no dice cuándo, propón tú dónde colocarlo (o quitarlo si no cabe) como "propuesta".
 - Si no te ha pedido cambios pero ves algo mal en la semana que queda, díselo en "respuesta" y ofrécelo como "propuesta".
 
-ACCIONES (usa las referencias [p1], [p2]… del PLAN):
+ACCIONES (usa las referencias [p1], [p2]… del PLAN; son internas: úsalas solo en "cambios_plan", nunca las escribas en "respuesta"):
 - "mover": la sesión ENTERA pasa a otro día ("date", y "slot" si cambia). El día que deja libre queda como descanso solo.
 - "modificar": cambiar una sesión (título, tipo, detalles, objetivo, "target"). Si pasa a ser de running, "target" con "pasos" completos.
 - "crear": un entreno nuevo. Si es de running, "target" con "tipo", "distancia_km", "ritmo" y "pasos" completos (cada paso por distancia o tiempo y con ritmo "m:ss-m:ss/km"), igual que en el plan semanal.
