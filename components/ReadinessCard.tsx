@@ -40,11 +40,12 @@ function Ring({ level, nota, size = 88 }: { level: Readiness["level"]; nota: num
 
 export default function ReadinessCard({ r, checkin, header = true }: { r: Readiness; checkin: Checkin | null; header?: boolean }) {
   const m = r.metrics;
-  const tiles: { v: string; u: string; l: string; s?: string }[] = [];
-  if (m.hrv != null) tiles.push({ v: String(m.hrv), u: "ms", l: "VFC", s: m.hrvBase ? `media ~${Math.round(m.hrvBase)}` : undefined });
-  if (m.sleepH != null) tiles.push({ v: m.sleepH.toString().replace(".", ","), u: "h", l: "Sueño", s: m.sleepScore ? `nota ${m.sleepScore}` : undefined });
-  if (m.rhr != null) tiles.push({ v: String(m.rhr), u: "ppm", l: "FC reposo", s: m.rhrBase ? `${m.rhr - Math.round(m.rhrBase) > 0 ? "+" : ""}${m.rhr - Math.round(m.rhrBase)} vs media` : undefined });
-  if (m.bb != null) tiles.push({ v: String(m.bb), u: "", l: "Body Battery" });
+  const part = (l: string) => r.notaParts.find((p) => p.label === l)?.value;
+  const tiles: { v: string; u: string; l: string; s?: string; p?: number }[] = [];
+  if (m.hrv != null) tiles.push({ v: String(m.hrv), u: "ms", l: "VFC", p: part("VFC"), s: m.hrvBase ? `media ~${Math.round(m.hrvBase)}` : undefined });
+  if (m.sleepH != null) tiles.push({ v: m.sleepH.toString().replace(".", ","), u: "h", l: "Sueño", p: part("Sueño"), s: m.sleepScore ? `nota ${m.sleepScore}` : undefined });
+  if (m.rhr != null) tiles.push({ v: String(m.rhr), u: "ppm", l: "FC reposo", p: part("FC en reposo"), s: m.rhrBase ? `${m.rhr - Math.round(m.rhrBase) > 0 ? "+" : ""}${m.rhr - Math.round(m.rhrBase)} vs media` : undefined });
+  if (m.bb != null) tiles.push({ v: String(m.bb), u: "", l: "Body Battery", p: part("Body Battery") });
   return (
     <section className="stack-md" style={{ gap: 12, marginTop: header ? 10 : 0 }}>
       {header && (
@@ -59,6 +60,9 @@ export default function ReadinessCard({ r, checkin, header = true }: { r: Readin
           <span className="row" style={{ gap: 6 }}>
             <span className={`light ${r.level}`} aria-hidden="true" />
             <b style={{ fontSize: 18 }}>{TITLE[r.level]}</b>
+            {r.nota != null && (
+              <Link href="/recuperacion/nota" aria-label="Cómo se calcula la nota" style={{ width: 24, height: 24, borderRadius: 12, border: "1.5px solid var(--border-strong)", color: "var(--muted)", fontSize: 13, fontWeight: 800, display: "inline-flex", alignItems: "center", justifyContent: "center", flex: "none" }}>?</Link>
+            )}
           </span>
           <span className="small" style={{ lineHeight: 1.4, color: "var(--body)" }}>{r.summary}</span>
         </div>
@@ -72,23 +76,16 @@ export default function ReadinessCard({ r, checkin, header = true }: { r: Readin
               </span>
               <span className="xs" style={{ fontWeight: 600 }}>{t.l}</span>
               {t.s && <span className="xs muted">{t.s}</span>}
+              {t.p != null && (
+                <span className="row" style={{ gap: 6, marginTop: 4 }} aria-label={`Puntúa ${t.p} de 100`}>
+                  <span style={{ flex: 1, height: 4, borderRadius: 2, background: "var(--track)" }}>
+                    <span style={{ display: "block", width: `${t.p}%`, height: 4, borderRadius: 2, background: t.p >= 70 ? "var(--ok)" : t.p >= 45 ? "#D99A06" : "var(--danger)" }} />
+                  </span>
+                  <b style={{ fontSize: 11, fontVariantNumeric: "tabular-nums" }}>{t.p}</b>
+                </span>
+              )}
             </div>
           ))}
-        </div>
-      )}
-      {!header && r.notaParts.length > 0 && (
-        <div className="stack" style={{ gap: 8 }}>
-          <span className="label">De dónde sale la nota</span>
-          {r.notaParts.map((p) => (
-            <div key={p.label} style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) 2fr 30px", gap: 10, alignItems: "center" }}>
-              <span className="small" style={{ fontWeight: 600 }}>{p.label} <span className="xs muted">· {p.weight}%</span></span>
-              <span style={{ height: 8, borderRadius: 4, background: "var(--track)" }}>
-                <span style={{ display: "block", width: `${p.value}%`, height: 8, borderRadius: 4, background: p.value >= 70 ? "var(--ok)" : p.value >= 45 ? "#D99A06" : "var(--danger)" }} />
-              </span>
-              <b className="small" style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{p.value}</b>
-            </div>
-          ))}
-          <span className="xs muted">Cada dato se compara con lo normal en ti (tus últimas semanas).</span>
         </div>
       )}
       <div className="stack" style={{ gap: 4, borderTop: "1px solid var(--border)", paddingTop: 12 }}>
