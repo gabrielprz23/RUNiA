@@ -185,7 +185,7 @@ export async function buildContext(opts: { focusWeek?: string; messages?: number
     "## ESTADO DE HOY",
     readiness.level === "sin_datos"
       ? "Sin datos suficientes todavía."
-      : `${readiness.level.toUpperCase()}${readiness.streakBad >= 2 ? ` (${readiness.streakBad} días seguidos por debajo)` : ""}. ${[...readiness.reasons, ...readiness.positives].join("; ")}`,
+      : `${readiness.nota != null ? `Nota de recuperación ${readiness.nota}/100 (${readiness.notaParts.map((p) => `${p.label} ${p.value}`).join(", ")}). ` : ""}${readiness.level.toUpperCase()}${readiness.streakBad >= 2 ? ` (${readiness.streakBad} días seguidos por debajo)` : ""}. ${[...readiness.reasons, ...readiness.positives].join("; ")}`,
     todayCheckin ? `Cómo dice que viene hoy: piernas ${todayCheckin.piernas}/5, ánimo ${todayCheckin.animo}/5.` : "",
     "",
     "## CARGA SEMANAL (TRIMP de todos sus deportes)",

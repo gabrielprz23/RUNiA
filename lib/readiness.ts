@@ -12,8 +12,11 @@ export interface Readiness {
   advice: string;
   summary: string;     // explicación en lenguaje normal de por qué estás así
   streakBad: number;   // días seguidos en ámbar/rojo (incluido hoy)
+  /** Nota de recuperación 0-100 (baremo fijo, ver recoveryScore). null si no hay datos. */
+  nota: number | null;
+  notaParts: { label: string; value: number; weight: number }[];
   metrics: {
-    hrv: number | null; hrvBase: number | null;
+    hrv: number | null; hrvBase: number | null; hrvSd?: number | null;
     rhr: number | null; rhrBase: number | null;
     sleepH: number | null; sleepScore: number | null;
     bb: number | null;
@@ -145,7 +148,45 @@ function scoreDay(day: Wellness | undefined, prev: Wellness[], checkin: Checkin 
     if (checkin.animo <= 2) { score += 1; reasons.push("Ánimo bajo hoy"); }
   }
 
-  return { score, reasons, positives, signals, metrics: { hrv, hrvBase: hrvBase != null ? Math.round(hrvBase) : null, rhr, rhrBase: rhrBase != null ? Math.round(rhrBase) : null, sleepH: sleepH != null ? Math.round(sleepH * 10) / 10 : null, sleepScore, bb } };
+  return { score, reasons, positives, signals, metrics: { hrv, hrvBase: hrvBase != null ? Math.round(hrvBase) : null, hrvSd: hrvSd ?? null, rhr, rhrBase: rhrBase != null ? Math.round(rhrBase) : null, sleepH: sleepH != null ? Math.round(sleepH * 10) / 10 : null, sleepScore, bb } };
+}
+
+const clamp = (x: number, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, x));
+/** Interpola linealmente entre puntos [x, y] ordenados por x. */
+function curve(x: number, pts: [number, number][]): number {
+  if (x <= pts[0][0]) return pts[0][1];
+  for (let i = 1; i < pts.length; i++) {
+    const [x0, y0] = pts[i - 1], [x1, y1] = pts[i];
+    if (x <= x1) return y0 + ((x - x0) / (x1 - x0)) * (y1 - y0);
+  }
+  return pts[pts.length - 1][1];
+}
+
+/**
+ * Nota de recuperación 0-100. Cada dato se puntúa de 0 a 100 frente a LO NORMAL EN TI y se hace la media ponderada
+ * con los que haya: VFC 35 % · sueño 30 % · FC en reposo 20 % · Body Battery 15 % (+ cómo dices que estás, 15 %).
+ */
+export function recoveryScore(m: Readiness["metrics"], checkin: Checkin | null): { nota: number | null; parts: Readiness["notaParts"] } {
+  const parts: Readiness["notaParts"] = [];
+  if (m.hrv != null && m.hrvBase != null) {
+    const sdv = m.hrvSd || m.hrvBase * 0.1;
+    const z = (m.hrv - m.hrvBase) / sdv;
+    parts.push({ label: "VFC", weight: 35, value: curve(z, [[-2.5, 5], [-2, 20], [-1, 55], [-0.5, 80], [0, 95], [1, 100]]) });
+  }
+  if (m.sleepH != null || m.sleepScore != null) {
+    const byH = m.sleepH != null ? curve(m.sleepH, [[4, 10], [5, 35], [6, 60], [7, 82], [8, 100]]) : null;
+    const v = byH != null && m.sleepScore != null ? (byH + m.sleepScore) / 2 : byH ?? m.sleepScore!;
+    parts.push({ label: "Sueño", weight: 30, value: v });
+  }
+  if (m.rhr != null && m.rhrBase != null) {
+    parts.push({ label: "FC en reposo", weight: 20, value: curve(m.rhr - m.rhrBase, [[-3, 100], [0, 92], [3, 65], [5, 45], [8, 15]]) });
+  }
+  if (m.bb != null) parts.push({ label: "Body Battery", weight: 15, value: clamp(m.bb) });
+  if (checkin) parts.push({ label: "Cómo dices que estás", weight: 15, value: (((checkin.piernas + checkin.animo) / 2 - 1) / 4) * 100 });
+  const w = parts.reduce((a, p) => a + p.weight, 0);
+  if (parts.length < 2 || !w) return { nota: null, parts };
+  const nota = Math.round(parts.reduce((a, p) => a + p.value * p.weight, 0) / w);
+  return { nota, parts: parts.map((p) => ({ ...p, value: Math.round(p.value) })) };
 }
 
 const levelOf = (score: number): Level => (score >= 4 ? "rojo" : score >= 2 ? "ambar" : "verde");
@@ -161,7 +202,7 @@ export function computeReadiness(wellness: Wellness[], today: string, checkin: C
   const s = scoreDay(day, prev, checkin);
 
   if (s.signals < 2) {
-    return { level: "sin_datos", score: 0, reasons: [], positives: s.positives, summary: "Todavía no tengo tus datos de esta noche.", advice: "Abre Garmin Connect para que el reloj sincronice, o dime cómo vienes con el botón de abajo.", streakBad: 0, metrics: s.metrics };
+    return { level: "sin_datos", score: 0, reasons: [], positives: s.positives, summary: "Todavía no tengo tus datos de esta noche.", advice: "Abre la app de tu reloj para que sincronice, o dime cómo vienes con el botón de abajo.", streakBad: 0, nota: null, notaParts: [], metrics: s.metrics };
   }
 
   let level = levelOf(s.score);
@@ -198,5 +239,9 @@ export function computeReadiness(wellness: Wellness[], today: string, checkin: C
         : "No veo nada raro en tus datos."
       : `${level === "rojo" ? "Hoy vienes tocado" : "Hoy no estás al 100%"} porque ${list(s.reasons.slice(0, 3).map(lower))}.${s.positives.length ? ` A favor: ${lower(s.positives[0])}.` : ""}`;
 
-  return { level, score: s.score, reasons: s.reasons, positives: s.positives, advice, summary, streakBad, metrics: s.metrics };
+  // La nota y el semáforo no se pueden contradecir: cada color tiene su franja
+  const rs = recoveryScore(s.metrics, checkin);
+  const band = { verde: [70, 100], ambar: [45, 69], rojo: [0, 44] }[level as "verde" | "ambar" | "rojo"];
+  const nota = rs.nota != null ? clamp(rs.nota, band[0], band[1]) : null;
+  return { level, score: s.score, reasons: s.reasons, positives: s.positives, advice, summary, streakBad, nota, notaParts: rs.parts, metrics: s.metrics };
 }

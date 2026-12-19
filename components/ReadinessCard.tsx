@@ -8,17 +8,33 @@ const TITLE = { verde: "Listo para entrenar", ambar: "Precaución", rojo: "Toca 
 const LEVELS = ["rojo", "ambar", "verde"] as const;
 const LEVEL_COLOR = { rojo: "var(--danger)", ambar: "#D99A06", verde: "var(--ok)", sin_datos: "var(--rest)" } as const;
 
-/** Semáforo en anillo: tres arcos, el del estado de hoy encendido. */
-function Ring({ level }: { level: Readiness["level"] }) {
-  const r = 34, c = 2 * Math.PI * r, seg = c / 3, gap = 6;
+/** Anillo con la nota 0-100, del color del semáforo. Sin nota, el semáforo en tres arcos. */
+function Ring({ level, nota, size = 88 }: { level: Readiness["level"]; nota: number | null; size?: number }) {
+  const r = size * 0.39, c = 2 * Math.PI * r, sw = size * 0.1, h = size / 2;
+  if (nota == null) {
+    const seg = c / 3, gap = 6;
+    return (
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true" style={{ flex: "none" }}>
+        {LEVELS.map((l, i) => (
+          <circle key={l} cx={h} cy={h} r={r} fill="none" strokeWidth={sw} strokeLinecap="round"
+            stroke={l === level ? LEVEL_COLOR[l] : "var(--track)"}
+            strokeDasharray={`${seg - gap} ${c - seg + gap}`} strokeDashoffset={-i * seg} transform={`rotate(150 ${h} ${h})`} />
+        ))}
+      </svg>
+    );
+  }
   return (
-    <svg width="88" height="88" viewBox="0 0 88 88" aria-hidden="true" style={{ flex: "none" }}>
-      {LEVELS.map((l, i) => (
-        <circle key={l} cx="44" cy="44" r={r} fill="none" strokeWidth="9" strokeLinecap="round"
-          stroke={l === level ? LEVEL_COLOR[l] : "var(--track)"}
-          strokeDasharray={`${seg - gap} ${c - seg + gap}`} strokeDashoffset={-i * seg} transform="rotate(150 44 44)" />
-      ))}
-    </svg>
+    <div style={{ position: "relative", width: size, height: size, flex: "none" }} role="img" aria-label={`Nota de recuperación: ${nota} de 100`}>
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
+        <circle cx={h} cy={h} r={r} fill="none" stroke="var(--track)" strokeWidth={sw} />
+        <circle cx={h} cy={h} r={r} fill="none" stroke={LEVEL_COLOR[level]} strokeWidth={sw} strokeLinecap="round"
+          strokeDasharray={`${(nota / 100) * c} ${c}`} transform={`rotate(-90 ${h} ${h})`} />
+      </svg>
+      <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}>
+        <span style={{ fontSize: size * 0.34, fontWeight: 800, letterSpacing: "-0.04em", lineHeight: 1 }}>{nota}</span>
+        {size >= 120 && <span className="xs muted">de 100</span>}
+      </div>
+    </div>
   );
 }
 
@@ -37,8 +53,8 @@ export default function ReadinessCard({ r, checkin, header = true }: { r: Readin
           <Link href="/recuperacion" className="small" style={{ fontWeight: 700 }}>Ver más</Link>
         </div>
       )}
-      <div className="row" style={{ gap: 14 }}>
-        <Ring level={r.level} />
+      <div className="row" style={{ gap: 16 }}>
+        <Ring level={r.level} nota={r.nota} size={header ? 88 : 140} />
         <div className="stack" style={{ gap: 4, minWidth: 0 }}>
           <span className="row" style={{ gap: 6 }}>
             <span className={`light ${r.level}`} aria-hidden="true" />
@@ -58,6 +74,21 @@ export default function ReadinessCard({ r, checkin, header = true }: { r: Readin
               {t.s && <span className="xs muted">{t.s}</span>}
             </div>
           ))}
+        </div>
+      )}
+      {!header && r.notaParts.length > 0 && (
+        <div className="stack" style={{ gap: 8 }}>
+          <span className="label">De dónde sale la nota</span>
+          {r.notaParts.map((p) => (
+            <div key={p.label} style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) 2fr 30px", gap: 10, alignItems: "center" }}>
+              <span className="small" style={{ fontWeight: 600 }}>{p.label} <span className="xs muted">· {p.weight}%</span></span>
+              <span style={{ height: 8, borderRadius: 4, background: "var(--track)" }}>
+                <span style={{ display: "block", width: `${p.value}%`, height: 8, borderRadius: 4, background: p.value >= 70 ? "var(--ok)" : p.value >= 45 ? "#D99A06" : "var(--danger)" }} />
+              </span>
+              <b className="small" style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{p.value}</b>
+            </div>
+          ))}
+          <span className="xs muted">Cada dato se compara con lo normal en ti (tus últimas semanas).</span>
         </div>
       )}
       <div className="stack" style={{ gap: 4, borderTop: "1px solid var(--border)", paddingTop: 12 }}>
