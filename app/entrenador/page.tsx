@@ -27,10 +27,10 @@ export default async function Entrenador() {
 
   return (
     <>
-      <header className="row" style={{ background: "var(--surface)", borderBottom: "1px solid var(--border)", padding: "calc(env(safe-area-inset-top) + 16px) 20px 14px", position: "sticky", top: 0, zIndex: 10 }}>
-        <span className="avatar display" style={{ width: 44, height: 44, fontSize: 19 }}>E</span>
+      <header className="row glass" style={{ borderRadius: "0 0 28px 28px", borderTop: 0, padding: "calc(env(safe-area-inset-top) + 16px) 20px 14px", position: "sticky", top: 0, zIndex: 10 }}>
+        <span className="avatar display" style={{ width: 46, height: 46, fontSize: 19, position: "relative" }}>R<span aria-hidden="true" style={{ position: "absolute", right: 4, top: 6, width: 8, height: 8, borderRadius: 4, background: "var(--yellow)" }} /></span>
         <div className="stack" style={{ gap: 2 }}>
-          <h1 className="h3 display">Tu entrenador</h1>
+          <h1 className="h3 display" style={{ fontSize: 22 }}>Tu entrenador</h1>
           <span className="xs muted">Conoce tu plan, tu historial y tus marcas</span>
         </div>
       </header>
@@ -67,7 +67,7 @@ export default async function Entrenador() {
               )}
               {proposal && <ProposalButtons id={m.id} status={proposal.status} hasAsked={proposal.asked.length > 0} />}
               {!proposal && changes > 0 && (
-                <div className="inset" style={{ background: "var(--accent-soft)", alignSelf: "flex-start", maxWidth: "85%" }}>
+                <div className="inset" style={{ background: "var(--accent-soft)", alignSelf: "flex-start", maxWidth: "85%", borderRadius: 18 }}>
                   <span className="label" style={{ color: "var(--accent-ink)" }}>Plan actualizado</span>
                   <Link href="/plan" className="small" style={{ fontWeight: 600 }}>Ver los cambios en el plan →</Link>
                 </div>

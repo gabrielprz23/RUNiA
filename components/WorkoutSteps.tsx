@@ -9,7 +9,7 @@ const LABEL: Record<string, string> = {
 };
 const COLOR: Record<string, string> = {
   calentamiento: "var(--z2)", carrera: "var(--accent)", intervalo: "var(--accent)", rodaje: "var(--accent)",
-  recuperacion: "var(--rest)", descanso: "var(--rest)", enfriamiento: "var(--z2)",
+  recuperacion: "var(--track)", descanso: "var(--track)", enfriamiento: "var(--z2)",
 };
 
 function Row({ s }: { s: Step }) {
@@ -27,15 +27,36 @@ function Row({ s }: { s: Step }) {
   );
 }
 
+/** Peso de un paso para la barra (metros o, si va por tiempo, ~1 km cada 6 min). */
+function weight(s: Step): number {
+  const d = (s.distancia || "").toLowerCase().replace(",", ".");
+  const km = d.match(/([\d.]+)\s*km/); const m = d.match(/([\d.]+)\s*m\b/);
+  if (km) return parseFloat(km[1]) * 1000;
+  if (m) return parseFloat(m[1]);
+  const t = (s.duracion || "").toLowerCase().replace(",", ".");
+  const min = t.match(/([\d.]+)\s*(min|')/); const sec = t.match(/([\d.]+)\s*(s|seg|")/);
+  if (min) return (parseFloat(min[1]) / 6) * 1000;
+  if (sec) return (parseFloat(sec[1]) / 360) * 1000;
+  return 400;
+}
+function flat(steps: Step[]): Step[] {
+  return steps.flatMap((s) => ((s.tipo || "").toLowerCase() === "repetir" && Array.isArray(s.pasos) ? Array.from({ length: Math.min(s.veces || 1, 30) }, () => s.pasos!).flat() : [s]));
+}
+
 /** La sesión paso a paso, tal cual se mete en Garmin Connect. */
 export default function WorkoutSteps({ steps, watch }: { steps?: Step[] | null; watch?: { id: string; sentAt: string | null; failed?: boolean } | null }) {
   if (!Array.isArray(steps) || !steps.length) return null;
   steps = normalizeSteps(steps);
   return (
-    <div className="inset" style={{ gap: 8 }}>
+    <div className="inset" style={{ gap: 10 }}>
       <div className="between" style={{ flexWrap: "wrap", gap: 6 }}>
         <span className="label">Paso a paso</span>
         {watch && <SendToWatch id={watch.id} sentAt={watch.sentAt} failed={watch.failed} />}
+      </div>
+      <div aria-hidden="true" style={{ display: "flex", gap: 3 }}>
+        {flat(steps).map((s, i) => (
+          <span key={i} style={{ flex: weight(s), height: 10, borderRadius: 5, background: COLOR[(s.tipo || "").toLowerCase()] ?? "var(--accent)", minWidth: 4 }} />
+        ))}
       </div>
       {steps.map((s, i) =>
         (s.tipo || "").toLowerCase() === "repetir" && Array.isArray(s.pasos) ? (

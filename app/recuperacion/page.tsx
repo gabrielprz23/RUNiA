@@ -33,25 +33,23 @@ export default async function Recuperacion() {
   return (
     <>
       <main className="screen">
-        <header className="row" style={{ gap: 8 }}>
-          <h1 className="h1 display">Recuperación</h1>
+        <header className="between" style={{ alignItems: "baseline" }}>
+          <h1 className="h1 display" style={{ fontSize: 34 }}>Recuperación</h1>
         </header>
 
-        <ReadinessCard r={readiness} checkin={checkin} />
+        <ReadinessCard r={readiness} checkin={checkin} header={false} />
 
-        <section className="card" style={{ gap: 22 }}>
-          <div className="stack" style={{ gap: 2 }}>
-            <h2 className="h3 display">Últimos 30 días</h2>
-          </div>
-          <TrendChart title="Sueño" unit="h" color="var(--accent-ink)" points={sleep} band={band(prev(sleep))} fmt="1dec" />
-          <TrendChart title="VFC por la noche" unit="ms" color="var(--padel)" points={hrv} band={band(prev(hrv))} />
+        <section className="stack-md" style={{ gap: 22, marginTop: 14 }}>
+          <h2 className="h3 display" style={{ fontSize: 24 }}>Últimos 30 días</h2>
+          <TrendChart title="Sueño" unit="h" color="var(--ink)" points={sleep} band={band(prev(sleep))} fmt="1dec" />
+          <TrendChart title="VFC por la noche" unit="ms" color="var(--accent)" points={hrv} band={band(prev(hrv))} />
           <TrendChart title="FC en reposo" unit="ppm" color="var(--hybrid)" points={rhr} band={band(prev(rhr))} />
-          <TrendChart title="Body Battery (máximo del día)" unit="" color="var(--crossfit)" points={bb} band={band(prev(bb))} />
+          <TrendChart title="Body Battery (máximo del día)" unit="" color="var(--ok)" points={bb} band={band(prev(bb))} />
         </section>
 
-        <section className="card">
+        <section className="stack-md" style={{ marginTop: 14 }}>
           <div className="stack" style={{ gap: 2 }}>
-            <h2 className="h3 display">Carga semanal</h2>
+            <h2 className="h3 display" style={{ fontSize: 24 }}>Carga semanal</h2>
             <span className="xs muted">Duración × intensidad de todo lo que entrenas.</span>
           </div>
           <LoadChart loads={loads} />

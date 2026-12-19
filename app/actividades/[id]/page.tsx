@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { sportColor } from "@/components/SportTile";
 import { notFound } from "next/navigation";
 import TabBar from "@/components/TabBar";
 import AnalyzeButton from "@/components/AnalyzeButton";
@@ -60,38 +61,53 @@ export default async function ActividadDetalle({ params }: { params: Promise<{ i
   return (
     <>
       <main className="screen">
-        <header className="row" style={{ gap: 8 }}>
-          <Link href="/actividades" className="icon-btn" style={{ border: 0, background: "transparent" }} aria-label="Volver"><IconBack /></Link>
-          <div className="stack" style={{ gap: 0 }}>
-            <h1 className="h2 display">{a.name || SPORT_LABEL[a.sport]}</h1>
-            <span className="small muted">{longDate(a.local_date)} · {localTime(a.start_time)} · desde Garmin</span>
-          </div>
+        <header className="between">
+          <Link href="/actividades" className="icon-btn" aria-label="Volver"><IconBack /></Link>
         </header>
+        <div className="stack" style={{ gap: 6, marginTop: -4 }}>
+          <span className="label" style={{ color: sportColor(a.sport) }}>
+            {[a.name && a.name !== SPORT_LABEL[a.sport] ? a.name : null, `${longDate(a.local_date)} · ${localTime(a.start_time)}`].filter(Boolean).join(" · ")}
+          </span>
+          <h1 className="h1 display" style={{ fontSize: 40, lineHeight: 1 }}>{SPORT_LABEL[a.sport] ?? a.name ?? "Actividad"}</h1>
+        </div>
 
         {streams && streams.track.length > 5 && <ActivityMap track={streams.track} />}
 
-        {stats.length > 0 && (
-          <section className="card" style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", rowGap: 16, columnGap: 8 }}>
-            {stats.map(([label, value]) => (
-              <div key={label} className="stack" style={{ gap: 2 }}>
-                <span className="stat-label">{label}</span>
-                <span style={{ fontSize: 18, fontWeight: 700 }}>{value}</span>
+        {stats.length > 0 && (() => {
+          // La cifra grande: la distancia si es de ir de un sitio a otro; si no (hybrid, fuerza…), el tiempo
+          const hi = ["running", "ciclismo", "caminar", "natacion"].includes(a.sport) ? 0 : Math.max(0, stats.findIndex(([l]) => l.startsWith("Tiempo")));
+          const hero = stats[hi], rest = stats.filter((_, i) => i !== hi);
+          return (
+          <section className="stack" style={{ gap: 10 }}>
+            <div className="stack" style={{ gap: 2 }}>
+              <span style={{ fontSize: 48, fontWeight: 800, letterSpacing: "-0.04em", lineHeight: 0.9, color: "var(--accent)" }}>{hero[1]}</span>
+              <span className="xs muted">{hero[0].toLowerCase()}</span>
+            </div>
+            {rest.length > 0 && (
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", columnGap: 20 }}>
+                {rest.map(([label, value]) => (
+                  <div key={label} className="between" style={{ padding: "9px 0", borderBottom: "1px solid var(--border)", alignItems: "baseline", gap: 6 }}>
+                    <span className="small muted">{label}</span>
+                    <b style={{ fontSize: 15, fontVariantNumeric: "tabular-nums", textAlign: "right" }}>{value}</b>
+                  </div>
+                ))}
               </div>
-            ))}
+            )}
           </section>
-        )}
+          );
+        })()}
 
         {an ? (
           <section className="coach" style={{ gap: 14 }}>
-            <div className="row" style={{ gap: 10 }}>
-              <span className="avatar display">E</span>
-              <span style={{ fontSize: 15, fontWeight: 600 }}>Análisis del entrenador</span>
+            <div className="row" style={{ gap: 8 }}>
+              <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 4, background: "var(--coach-acc)" }} />
+              <span className="small" style={{ fontWeight: 700, color: "var(--coach-muted)" }}>Tu entrenador</span>
             </div>
-            {an.resumen && <p className="body" style={{ color: "#fff", fontSize: 15 }}>{an.resumen}</p>}
-            {an.ejecucion && <Block label="Frente al plan" color="#C9D0FF" text={an.ejecucion} />}
+            {an.resumen && <p className="body" style={{ color: "var(--coach-ink)", fontSize: 17, fontWeight: 700, lineHeight: 1.35 }}>{an.resumen}</p>}
+            {an.ejecucion && <Block label="Frente al plan" color="var(--coach-acc)" text={an.ejecucion} />}
             {an.claves && an.claves.length > 0 && (
               <div className="stack" style={{ gap: 6 }}>
-                <span className="label" style={{ color: "#C9D0FF" }}>Claves</span>
+                <span className="label" style={{ color: "var(--coach-acc)" }}>Claves</span>
                 <ul style={{ margin: 0, paddingLeft: 18, display: "flex", flexDirection: "column", gap: 6 }}>
                   {an.claves.map((c, i) => <li key={i} className="body" style={{ color: "var(--coach-ink)" }}>{c}</li>)}
                 </ul>
@@ -99,27 +115,28 @@ export default async function ActividadDetalle({ params }: { params: Promise<{ i
             )}
             {an.bien && <Block label="Bien" color="#8FE3C8" text={an.bien} />}
             {an.mejorar && <Block label="A mejorar" color="#FFB48A" text={an.mejorar} />}
-            {an.por_que && <Block label="Por qué importa" color="#AEB9FF" text={an.por_que} />}
-            {an.proximo && <Block label="Para los próximos entrenos" color="#C9D0FF" text={an.proximo} />}
+            {an.por_que && <Block label="Por qué importa" color="var(--coach-acc)" text={an.por_que} />}
+            {an.proximo && <Block label="Para los próximos entrenos" color="var(--coach-acc)" text={an.proximo} />}
             {an.aprendido && <span className="xs" style={{ color: "var(--coach-muted)" }}>Apuntado sobre ti: {an.aprendido}</span>}
           </section>
         ) : (
           <AnalyzeButton id={a.id} />
         )}
 
-        <section className="card">
-          <h2 className="h3 display">Esfuerzo</h2>
-          <div className="grid2">
-            <div className="inset">
+        <section className="stack-md" style={{ gap: 12, marginTop: 10 }}>
+          <h2 className="h3 display" style={{ fontSize: 24 }}>Esfuerzo</h2>
+          <div className="between" style={{ alignItems: "flex-end" }}>
+            <div className="stack" style={{ gap: 0 }}>
               <span className="xs muted">Tu sensación</span>
-              <span style={{ fontSize: 22, fontWeight: 700 }}>{a.rpe ?? "—"}<span className="small muted" style={{ fontWeight: 500 }}>/10{a.feel ? ` · ${a.feel}` : ""}</span></span>
+              <span style={{ fontSize: 36, fontWeight: 800, letterSpacing: "-0.04em", lineHeight: 1 }}>{a.rpe ?? "—"}<span className="small muted" style={{ fontWeight: 600 }}>{a.feel ? ` · ${a.feel}` : ""}</span></span>
             </div>
-            <div className="inset" style={{ background: "var(--accent-soft)" }}>
-              <span className="xs" style={{ color: "var(--body)" }}>Según tus datos</span>
-              <span style={{ fontSize: 22, fontWeight: 700 }}>{an?.rpe_estimado ?? "—"}<span className="small" style={{ fontWeight: 500, color: "var(--body)" }}>/10</span></span>
-              {an?.rpe_motivo && <span className="xs" style={{ color: "var(--body)" }}>{an.rpe_motivo}</span>}
+            <div className="stack" style={{ gap: 0, alignItems: "flex-end" }}>
+              <span className="xs muted">Según tus datos</span>
+              <span style={{ fontSize: 36, fontWeight: 800, letterSpacing: "-0.04em", lineHeight: 1, color: "var(--accent)" }}>{an?.rpe_estimado ?? "—"}</span>
             </div>
           </div>
+          <EffortScale felt={a.rpe ?? null} data={an?.rpe_estimado ?? null} />
+          {an?.rpe_motivo && <span className="small" style={{ color: "var(--body)" }}>{an.rpe_motivo}</span>}
           {a.rpe != null && an?.rpe_estimado != null && <EffortGap felt={a.rpe} data={an.rpe_estimado} />}
           <details>
             <summary className="link-btn" style={{ listStyle: "none" }}>Editar</summary>
@@ -250,6 +267,26 @@ function Block({ label, color, text }: { label: string; color: string; text: str
     <div className="stack" style={{ gap: 3 }}>
       <span className="label" style={{ color }}>{label}</span>
       <p className="body">{text}</p>
+    </div>
+  );
+}
+
+/** Escala del 1 al 10 con su nota y la de sus datos; el hueco entre las dos, en amarillo. */
+function EffortScale({ felt, data }: { felt: number | null; data: number | null }) {
+  if (felt == null && data == null) return null;
+  const lo = Math.min(felt ?? data!, data ?? felt!), hi = Math.max(felt ?? data!, data ?? felt!);
+  return (
+    <div className="stack" style={{ gap: 6 }} aria-hidden="true">
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(10, minmax(0, 1fr))", gap: 3 }}>
+        {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
+          <span key={n} style={{ height: 12, borderRadius: 3, background: n === data ? "var(--accent)" : n === felt ? "var(--ink)" : n > lo && n < hi ? "var(--yellow)" : "var(--track)" }} />
+        ))}
+      </div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(10, minmax(0, 1fr))", gap: 3, textAlign: "center" }}>
+        {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
+          <span key={n} style={{ fontSize: 11, fontWeight: n === felt || n === data ? 800 : 500, color: n === data ? "var(--accent-ink)" : n === felt ? "var(--ink)" : "var(--muted)" }}>{n}</span>
+        ))}
+      </div>
     </div>
   );
 }

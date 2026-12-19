@@ -1,4 +1,4 @@
-import { FAMILY_LABEL, workoutById } from "@/lib/coach/workouts";
+import { FAMILY_LABEL, trainingPhase, workoutById } from "@/lib/coach/workouts";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { isOnboarded } from "@/lib/onboarding";
@@ -12,7 +12,7 @@ import { BASE_SPORTS } from "@/lib/sports";
 const ORDER = BASE_SPORTS.map((s) => s.key);
 import { IconCheck, IconUser } from "@/components/icons";
 import { db } from "@/lib/db";
-import { DAY_SHORT, daysBetween, greeting, localDate, longDate, weekStart } from "@/lib/dates";
+import { DAY_SHORT, daysBetween, greeting, localDate, longDate, shortDate, weekStart } from "@/lib/dates";
 import { hoursMin, km } from "@/lib/format";
 import { getProfile, getWeek, weekStats } from "@/lib/queries";
 import { SPORT_LABEL, type Activity, type PlannedWorkout } from "@/lib/types";
@@ -58,82 +58,47 @@ export default async function Hoy() {
   const hasPlan = days.some((d) => d.plans.length > 0);
   const daysToRace = nextEvent ? daysBetween(today, nextEvent.date) : null;
 
+  const aRace = events.filter((e) => e.priority === "A" && e.date >= today).sort((a, b) => a.date.localeCompare(b.date))[0];
+  const aWeeks = aRace ? Math.ceil(daysBetween(today, aRace.date) / 7) : null;
+  const phase = aRace ? trainingPhase(aWeeks).fase : null;
+
   return (
     <>
       <main className="screen">
-        <header className="between" style={{ alignItems: "flex-start" }}>
-          <div className="stack">
-            <span className="small muted">{longDate(today)}</span>
-            <h1 className="h1 display">{greeting()}{profile.name ? `, ${profile.name}` : ""}</h1>
-            {nextEvent && daysToRace != null && (
-              <span className="chip" style={{ marginTop: 6 }}>
-                {nextEvent.name} · {daysToRace === 0 ? "¡hoy!" : daysToRace <= 14 ? `faltan ${daysToRace} días` : `faltan ${Math.ceil(daysToRace / 7)} semanas`}
-              </span>
-            )}
-            {streak.weeks > 0 && (
-              <span className="chip padel" style={{ marginTop: 4 }}>Racha: {streak.weeks} semana{streak.weeks === 1 ? "" : "s"} cumpliendo</span>
-            )}
-          </div>
-          <div className="row" style={{ gap: 8 }}>
+        <header className="between">
+          <span className="small muted" style={{ fontWeight: 600 }}>{longDate(today)}</span>
+          <div className="row" style={{ gap: 6 }}>
             <SyncButton />
             <ThemeToggle />
             <Link href="/perfil" className="icon-btn" aria-label="Perfil y ajustes"><IconUser /></Link>
           </div>
         </header>
+        <h1 className="h1 display" style={{ fontSize: 34, marginTop: -6 }}>{greeting()}{profile.name ? `, ${profile.name}` : ""}</h1>
 
-        <section className="card">
-          <div className="between">
-            <h2 className="h3 display">Esta semana</h2>
-            <Link href="/plan" className="small" style={{ fontWeight: 600 }}>Ver plan</Link>
-          </div>
-          <div className="grid3">
-            <div className="stack" style={{ gap: 2 }}>
-              <span className="stat-value">{km(stats.runKm * 1000)}{stats.plannedKm > 0 && <small> / {Math.round(stats.plannedKm)} km</small>}</span>
-              <span className="stat-label">km corriendo</span>
+        {(nextEvent || streak.weeks > 0) && (
+          <div className="stack" style={{ gap: 8 }}>
+            <div className="between" style={{ gap: 8 }}>
+              {nextEvent && daysToRace != null ? (
+                <span className="small" style={{ fontWeight: 700 }}>{nextEvent.name} · {shortDate(nextEvent.date)}</span>
+              ) : <span />}
+              <span className="row" style={{ gap: 6 }}>
+                {streak.weeks > 0 && <span className="chip yellow">Racha {streak.weeks} sem</span>}
+                {nextEvent && daysToRace != null && (
+                  <span className="small" style={{ fontWeight: 800, color: "var(--accent-ink)" }}>
+                    {daysToRace === 0 ? "¡Hoy!" : daysToRace <= 14 ? `${daysToRace} días` : `${Math.ceil(daysToRace / 7)} semanas`}
+                  </span>
+                )}
+              </span>
             </div>
-            <div className="stack" style={{ gap: 2 }}>
-              <span className="stat-value">{stats.done}{stats.plannedSessions > 0 && <small> / {stats.plannedSessions}</small>}</span>
-              <span className="stat-label">actividades</span>
-            </div>
-            <div className="stack" style={{ gap: 2 }}>
-              <span className="stat-value">{hoursMin(stats.totalSeconds)}</span>
-              <span className="stat-label">en total</span>
-            </div>
+            {phase && <PhaseBar current={phase} />}
           </div>
-          {stats.plannedKm > 0 && (
-            <div className="progress"><div style={{ width: `${Math.min(100, (stats.runKm / stats.plannedKm) * 100)}%` }} /></div>
-          )}
-          <div className="week">
-            {days.map((d, i) => {
-              const sports = [...new Set([...d.activities.map((a) => a.sport), ...d.plans.filter((p) => p.sport !== "descanso").map((p) => p.sport)])];
-              const done = d.activities.length > 0;
-              const isToday = d.date === today;
-              const bg = sports.length === 0 ? undefined : sports.length === 1 ? sportColor(sports[0]) : `linear-gradient(90deg, ${sportColor(sports[0])} 50%, ${sportColor(sports[1])} 50%)`;
-              return (
-                <div key={d.date} className="week-day">
-                  <span style={isToday ? { fontWeight: 700, color: "var(--ink)" } : undefined}>{DAY_SHORT[i]}</span>
-                  {isToday && !done ? (
-                    <span className="dot today" />
-                  ) : (
-                    <span className="dot" style={done && bg ? { background: bg } : sports.length ? { boxShadow: `inset 0 0 0 2px ${sportColor(sports[0])}`, background: "transparent" } : undefined}>
-                      {done && <IconCheck color="#fff" />}
-                    </span>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-          <div className="legend">
-            {weekSports.map((k) => <span key={k}><i style={{ background: sportColor(k) }} />{SPORT_LABEL[k]}</span>)}
-            <span><i style={{ background: "var(--rest)" }} />Descanso</span>
-          </div>
-        </section>
+        )}
 
         {todayView.plans.length === 0 ? (
-          <section className="card">
-            <span className="label">Entreno de hoy</span>
+          <section className="stack-md" style={{ marginTop: 8 }}>
+            <span className="label" style={{ color: "var(--accent-ink)" }}>Hoy</span>
             {hasPlan ? (
-              <><h2 className="h2 display" style={{ margin: "4px 0 0" }}>Descanso</h2><p className="body muted">Hoy toca descansar.</p></>
+              <><h2 className="h2 display" style={{ fontSize: 34 }}>Descanso</h2><p className="body muted">Hoy toca descansar.</p></>
             ) : (
               <>
                 <p className="body">Todavía no hay plan para esta semana. Tu entrenador la prepara con tus datos y tu semana fija.</p>
@@ -147,41 +112,159 @@ export default async function Hoy() {
 
         <ReadinessCard r={readiness} checkin={checkin} />
 
+        <section className="stack-md" style={{ marginTop: 10 }}>
+          <div className="between" style={{ alignItems: "baseline" }}>
+            <h2 className="h3 display" style={{ fontSize: 24 }}>Esta semana</h2>
+            <Link href="/plan" className="small" style={{ fontWeight: 700 }}>Ver plan</Link>
+          </div>
+          <div className="between" style={{ alignItems: "flex-end" }}>
+            <div className="row" style={{ gap: 4, alignItems: "baseline" }}>
+              <span style={{ fontSize: 40, fontWeight: 800, letterSpacing: "-0.04em", lineHeight: 0.9 }}>{km(stats.runKm * 1000)}</span>
+              <span className="small muted" style={{ fontWeight: 600 }}>{stats.plannedKm > 0 ? `/ ${Math.round(stats.plannedKm)} ` : ""}km corriendo</span>
+            </div>
+            <div className="stack" style={{ gap: 1, alignItems: "flex-end" }}>
+              <b style={{ fontSize: 15 }}>{stats.done}{stats.plannedSessions > 0 ? ` / ${stats.plannedSessions}` : ""}</b>
+              <span className="xs muted">actividades</span>
+              <b style={{ fontSize: 15, marginTop: 4 }}>{hoursMin(stats.totalSeconds)}</b>
+              <span className="xs muted">en total</span>
+            </div>
+          </div>
+          {stats.plannedKm > 0 && (
+            <div className="progress"><div style={{ width: `${Math.min(100, (stats.runKm / stats.plannedKm) * 100)}%` }} /></div>
+          )}
+          <WeekBars days={days} today={today} />
+          <div className="legend">
+            {weekSports.map((k) => <span key={k}><i style={{ background: sportColor(k) }} />{SPORT_LABEL[k]}</span>)}
+            <span><i style={{ background: "var(--rest)" }} />Descanso</span>
+          </div>
+        </section>
       </main>
       <TabBar />
     </>
   );
 }
 
+const PHASES = [
+  { key: "base", label: "Base", w: 7 },
+  { key: "desarrollo", label: "Desarrollo", w: 8 },
+  { key: "especifico", label: "Específico", w: 6 },
+  { key: "afinamiento", label: "", w: 2 },
+] as const;
+
+/** Barra de fases hasta la carrera A. */
+function PhaseBar({ current }: { current: string }) {
+  const idx = PHASES.findIndex((p) => p.key === current);
+  const cols = PHASES.map((p) => `${p.w}fr`).join(" ");
+  return (
+    <div className="stack" style={{ gap: 6 }} aria-label={`Fase: ${PHASES[idx]?.label || "puesta a punto"}`}>
+      <div style={{ display: "grid", gridTemplateColumns: cols, gap: 4 }}>
+        {PHASES.map((p, i) => (
+          <span key={p.key} style={{ height: 6, borderRadius: 3, background: i <= idx ? "var(--accent)" : "var(--track)", opacity: i < idx ? 0.45 : 1 }} />
+        ))}
+      </div>
+      <div style={{ display: "grid", gridTemplateColumns: cols, gap: 4 }}>
+        {PHASES.map((p, i) => (
+          <span key={p.key} className="xs" style={{ fontWeight: i === idx ? 800 : 500, color: i === idx ? "var(--accent-ink)" : "var(--muted)" }}>
+            {i === 3 && idx === 3 ? "Puesta a punto" : p.label}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** La semana en barras: altura según los minutos (hechos o previstos), color por deporte. */
+function WeekBars({ days, today }: { days: import("@/lib/queries").DayView[]; today: string }) {
+  const H = 64;
+  const vals = days.map((d) => {
+    const acts = d.activities;
+    const plans = d.plans.filter((p) => p.sport !== "descanso");
+    const done = acts.length > 0;
+    const sport = (done ? acts[0].sport : plans[0]?.sport) || null;
+    const min = done
+      ? acts.reduce((s, a) => s + Number(a.duration_s || 0), 0) / 60
+      : plans.reduce((s, p) => { const t = (p.target || {}) as { duracion_min?: number; distancia_km?: number }; return s + (t.duracion_min || (t.distancia_km ? t.distancia_km * 6 : 45)); }, 0);
+    const runKm = (done ? acts : []).filter((a) => a.sport === "running").reduce((s, a) => s + Number(a.distance_m || 0), 0) / 1000;
+    const planKm = plans.filter((p) => p.sport === "running").reduce((s, p) => s + Number((p.target as { distancia_km?: number } | null)?.distancia_km || 0), 0);
+    const label = !sport ? "" : sport === "running" ? `${km((done ? runKm : planKm) * 1000)} km` : `${Math.round(min)}′`;
+    return { d, done, sport, min, label, isToday: d.date === today, future: d.date > today };
+  });
+  const max = Math.max(60, ...vals.map((v) => v.min));
+  return (
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(7, minmax(0, 1fr))", gap: 8 }}>
+      {vals.map((v, i) => {
+        const h = v.sport ? Math.max(10, Math.round((v.min / max) * H)) : 8;
+        const col = v.sport ? sportColor(v.sport) : "var(--rest)";
+        const style: React.CSSProperties = !v.sport
+          ? { background: "var(--track)" }
+          : v.done
+            ? { background: col }
+            : v.isToday
+              ? { border: `2px dashed ${col}` }
+              : { border: `2px solid ${col}`, opacity: v.future ? 0.7 : 0.4 };
+        return (
+          <div key={v.d.date} style={{ display: "flex", flexDirection: "column", justifyContent: "flex-end", alignItems: "center", gap: 6, height: H + 38 }}>
+            <span style={{ fontSize: 10, fontWeight: 600, color: "var(--muted)", whiteSpace: "nowrap" }}>{v.label}</span>
+            <span style={{ width: "100%", height: h, borderRadius: 8, boxSizing: "border-box", display: "flex", alignItems: "flex-start", justifyContent: "center", paddingTop: 3, ...style }}>
+              {v.done && v.sport && h >= 22 && <IconCheck color="#fff" />}
+            </span>
+            <span style={{ fontSize: 12, fontWeight: v.isToday ? 800 : 600, color: v.isToday ? "var(--ink)" : "var(--muted)" }}>{DAY_SHORT[i]}</span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 function TodayCard({ plan, activities, heat, watch }: { plan: PlannedWorkout; activities: Activity[]; heat?: HeatAdvice; watch?: { id: string; sentAt: string | null; failed?: boolean } | null }) {
   const t = (plan.target || {}) as { distancia_km?: number; duracion_min?: number; ritmo?: string; zona?: string; pasos?: never[]; zapatilla?: string; tipo?: string };
   const done = plan.status === "done" || activities.some((a) => a.id === plan.activity_id);
-  const chipClass = plan.sport === "running" ? "chip" : `chip ${plan.sport}`;
+  const w = workoutById(t.tipo);
+  const big = t.distancia_km ? { v: String(t.distancia_km).replace(".", ","), u: "km" } : t.duracion_min ? { v: String(t.duracion_min), u: "min" } : null;
+  const facts: [string, string][] = [];
+  if (t.distancia_km && t.duracion_min) facts.push(["Duración", `~${t.duracion_min} min`]);
+  if (t.ritmo) facts.push(["Ritmo", t.ritmo]);
+  if (t.zona) facts.push(["Intensidad", t.zona]);
   return (
-    <section className="card">
+    <section className="stack-md" style={{ gap: 12, marginTop: 8 }}>
       <div className="between">
-        <span className="label">{plan.slot === "manana" ? "Hoy por la mañana" : plan.slot === "tarde" ? "Hoy por la tarde" : "Entreno de hoy"}</span>
-        <span className={chipClass}>{done ? "Hecho ✓" : SPORT_LABEL[plan.sport]}</span>
+        <span className="label" style={{ color: "var(--accent-ink)" }}>
+          {plan.slot === "manana" ? "Hoy por la mañana" : plan.slot === "tarde" ? "Hoy por la tarde" : "Hoy"} · {SPORT_LABEL[plan.sport] ?? plan.sport}
+        </span>
+        {done && <span className="chip padel">Hecho ✓</span>}
       </div>
-      <h2 className="h2 display">{plan.title}</h2>
-      {workoutById(t.tipo) && <span className="xs muted">Trabaja: <b style={{ color: "var(--ink)" }}>{FAMILY_LABEL[workoutById(t.tipo)!.familia]}</b> · {workoutById(t.tipo)!.nombre}</span>}
-      {(t.distancia_km || t.duracion_min || t.zona || t.ritmo) && (
-        <div className="grid3">
-          {t.distancia_km ? <div className="stack" style={{ gap: 2 }}><span className="stat-value">{t.distancia_km} km</span><span className="stat-label">distancia</span></div> : null}
-          {t.duracion_min ? <div className="stack" style={{ gap: 2 }}><span className="stat-value">~{t.duracion_min} min</span><span className="stat-label">duración</span></div> : null}
-          {t.zona || t.ritmo ? <div className="stack" style={{ gap: 2 }}><span className="stat-value" style={{ fontSize: 16 }}>{t.zona || t.ritmo}</span><span className="stat-label">intensidad</span></div> : null}
+      <h2 className="h2 display" style={{ fontSize: 38, lineHeight: 1 }}>{plan.title}</h2>
+      {w && <span className="chip descanso" style={{ color: "var(--body)" }}>{FAMILY_LABEL[w.familia]} · {w.nombre}</span>}
+      {(big || facts.length > 0) && (
+        <div className="row" style={{ gap: 20, alignItems: "flex-end" }}>
+          {big && (
+            <div className="row" style={{ gap: 4, alignItems: "baseline", flex: "none" }}>
+              <span style={{ fontSize: 68, fontWeight: 800, letterSpacing: "-0.05em", lineHeight: 0.85, color: "var(--accent)" }}>{big.v}</span>
+              <span style={{ fontSize: 18, fontWeight: 700, color: "var(--muted)" }}>{big.u}</span>
+            </div>
+          )}
+          {facts.length > 0 && (
+            <div className="stack" style={{ gap: 0, flex: 1, minWidth: 0 }}>
+              {facts.map(([k, v], i) => (
+                <div key={k} className="between" style={{ padding: "8px 0", borderBottom: i < facts.length - 1 ? "1px solid var(--border)" : undefined, alignItems: "baseline" }}>
+                  <span className="small muted">{k}</span>
+                  <b style={{ fontSize: 15, textAlign: "right" }}>{v}</b>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
-      {plan.details && <p className="body">{plan.details}</p>}
-      {t.zapatilla && <ShoeLine name={t.zapatilla} />}
       {!done && <WorkoutSteps steps={t.pasos} watch={watch} />}
+      {plan.details && <p className="body" style={{ color: "var(--ink)", fontSize: 15 }}>{plan.details}</p>}
       {!done && heat?.text && <div className="note">{heat.text}</div>}
       {plan.why && (
-        <div className="inset">
-          <span className="label">Por qué hoy</span>
+        <div className="stack" style={{ gap: 4 }}>
+          <span className="label" style={{ color: "var(--accent-ink)" }}>Por qué hoy</span>
           <p className="body">{plan.why}</p>
         </div>
       )}
+      {t.zapatilla && <ShoeLine name={t.zapatilla} />}
       <div className="row" style={{ gap: 10 }}>
         <Link href="/plan" className="btn">Ver la semana</Link>
         <Link href="/entrenador" className="btn secondary">Cambiar entreno</Link>
@@ -197,7 +280,7 @@ function ShoeLine({ name }: { name: string }) {
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d="M3 17h18v-2.5c0-1.2-.9-2.2-2.1-2.4l-4.4-.7-3.2-4.2A1.5 1.5 0 0 0 10.1 6.6L9 9 6.5 7.5 3 10z" /><path d="M3 17v2h18v-2" />
       </svg>
-      <span>Zapatillas: <b style={{ color: "var(--ink)" }}>{name}</b></span>
+      <span>Con las <b style={{ color: "var(--ink)" }}>{name}</b></span>
     </div>
   );
 }
