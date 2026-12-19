@@ -205,7 +205,7 @@ export async function runAnalyses(newIds: number[]): Promise<{ analizadas: numbe
       await ensureStreams(id); // parciales por km para el análisis
       const a = await analyzeActivity(id);
       out.analizadas++;
-      if (a.mensaje) await sendPush("RUNiA · Análisis de tu entreno", a.mensaje, `/actividades/${id}`).catch(() => 0);
+      if (a.mensaje) await sendPush("Análisis de tu entreno", a.mensaje, `/actividades/${id}`).catch(() => 0);
     } catch (e) {
       out.errores.push(`análisis ${id}: ${(e as Error).message}`);
     }

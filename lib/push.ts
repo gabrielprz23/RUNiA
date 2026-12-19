@@ -25,6 +25,8 @@ export async function hasSubscriptions(): Promise<boolean> {
 }
 
 export async function sendPush(title: string, body: string, url = "/"): Promise<number> {
+  // El iPhone ya pone «from RUNiA» debajo del título: no repetir el nombre
+  title = title.replace(/^RUNiA\s*·\s*/, "").trim() || "Aviso";
   const subs = (await kvGet<Sub[]>("push_subs")) ?? [];
   if (!subs.length) return 0;
   const vapid = await getVapid();

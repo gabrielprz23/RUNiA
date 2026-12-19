@@ -31,5 +31,5 @@ export async function reviewEvent(ev: RaceEvent, cambio: "nuevo" | "cambiado" = 
   const alt = resolveRefs(r.propuesta?.cambios_plan, ctx.refs);
   const proposal: Proposal | null = alt.length ? { status: "pending", alt, asked: [] } : null;
   await db().from("messages").insert({ role: "coach", kind: "chat", content: mensaje, meta: { event_id: ev.id, ...(proposal ? { proposal } : {}) } });
-  await sendPush(`RUNiA · ${ev.name}`, String(r.aviso || "").trim() || "Te he escrito qué opino de tu nueva carrera.", "/entrenador").catch(() => null);
+  await sendPush(`${ev.name}`, String(r.aviso || "").trim() || "Te he escrito qué opino de tu nueva carrera.", "/entrenador").catch(() => null);
 }

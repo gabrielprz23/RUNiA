@@ -25,7 +25,7 @@ export async function raceEveMessage(ev: RaceEvent, save = true): Promise<{ mens
   const aviso = (r.aviso || "").trim() || `Mañana es ${ev.name}. Te he escrito cómo llegas y el plan de carrera.`;
   if (save) {
     await db().from("messages").insert({ role: "coach", kind: "race_eve", content: mensaje, meta: { event_id: ev.id } });
-    await sendPush(`RUNiA · Mañana: ${ev.name}`, aviso, "/entrenador");
+    await sendPush(`Mañana: ${ev.name}`, aviso, "/entrenador");
   }
   return { mensaje, aviso };
 }

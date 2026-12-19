@@ -56,7 +56,7 @@ export async function runScheduledJobs(now = new Date()): Promise<string[]> {
       try {
         await ensureStreams(row.id);
         const a = await analyzeActivity(row.id);
-        if (a.mensaje) await sendPush("RUNiA · Análisis de tu entreno", a.mensaje, `/actividades/${row.id}`);
+        if (a.mensaje) await sendPush("Análisis de tu entreno", a.mensaje, `/actividades/${row.id}`);
         done.push(`analysis-${row.id}`);
       } catch (e) {
         done.push(`analysis-error-${row.id}: ${(e as Error).message}`);
@@ -83,7 +83,7 @@ export async function runScheduledJobs(now = new Date()): Promise<string[]> {
         await db().from("messages").insert({ role: "coach", kind: "morning", content: msg });
         body = msg;
       }
-      await sendPush("RUNiA · Hoy", body, "/");
+      await sendPush("Entreno de hoy", body, "/");
       done.push("morning");
     }
   }
@@ -99,7 +99,7 @@ export async function runScheduledJobs(now = new Date()): Promise<string[]> {
       const heat = await heatForPlans(plans);
       const hot = [...heat.values()].find((h) => h.text);
       const shoe = plans.map((p) => (p.target as { zapatilla?: string } | null)?.zapatilla).find(Boolean);
-      await sendPush("RUNiA · Mañana", `Mañana toca: ${plans.map((p) => p.title).join(" + ")}${shoe ? `, con las ${shoe}` : ""}.${hot ? ` ${hot.text}` : " Deja la ropa preparada esta noche."}`, "/plan");
+      await sendPush("Entreno de mañana", `Mañana toca: ${plans.map((p) => p.title).join(" + ")}${shoe ? `, con las ${shoe}` : ""}.${hot ? ` ${hot.text}` : " Deja la ropa preparada esta noche."}`, "/plan");
       done.push("evening");
     }
   }
@@ -110,7 +110,7 @@ export async function runScheduledJobs(now = new Date()): Promise<string[]> {
     if (missed.length && (await onceADay("missed", today))) {
       const msg = `Hoy tocaba ${missed.map((p) => p.title).join(" y ")} y no me ha llegado nada de Garmin. ¿Qué ha pasado? Cuéntamelo y reajusto la semana.`;
       await db().from("messages").insert({ role: "coach", kind: "missed", content: msg });
-      await sendPush("RUNiA · Tu entrenador", msg, "/entrenador");
+      await sendPush("Tu entrenador", msg, "/entrenador");
       done.push("missed");
     }
   }
@@ -119,7 +119,7 @@ export async function runScheduledJobs(now = new Date()): Promise<string[]> {
   if (wd === 6 && hour >= 18 && (await onceADay("weekly-review", today))) {
     try {
       const msg = await weeklyReview();
-      if (msg) await sendPush("RUNiA · Revisión de la semana", msg, "/entrenador");
+      if (msg) await sendPush("Revisión de la semana", msg, "/entrenador");
       done.push("review");
     } catch (e) {
       done.push(`review-error: ${(e as Error).message}`);
@@ -132,7 +132,7 @@ export async function runScheduledJobs(now = new Date()): Promise<string[]> {
     if (!count && (await onceADay("weekly-plan", today))) {
       try {
         const resumen = await generateWeek(next);
-        await sendPush("RUNiA · Semana lista", resumen || "Ya tienes el plan de la semana que viene.", "/plan");
+        await sendPush("Semana lista", resumen || "Ya tienes el plan de la semana que viene.", "/plan");
         done.push("plan");
       } catch (e) {
         done.push(`plan-error: ${(e as Error).message}`);
