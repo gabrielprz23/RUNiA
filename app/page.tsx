@@ -22,7 +22,8 @@ import { watchInfo } from "@/lib/watch";
 import { heatForPlans, getWellness } from "@/lib/insights";
 import { computeReadiness } from "@/lib/readiness";
 import { getCheckin, getEvents, pickNextEvent } from "@/lib/kvdata";
-import { weekStreak } from "@/lib/streak";
+import { activityStreak, type StreakBase } from "@/lib/streak";
+import { kvGet } from "@/lib/db";
 import { addDays } from "@/lib/dates";
 import type { HeatAdvice } from "@/lib/weather";
 
@@ -42,10 +43,12 @@ export default async function Hoy() {
     db().from("planned_workouts").select("date,sport,status,activity_id").gte("date", addDays(ws, -70)).lte("date", today),
     getEvents(),
   ]);
+  const streakBase = await kvGet<StreakBase>("streak_base").catch(() => null);
+  const { data: actDates } = await db().from("activities").select("local_date").gte("local_date", streakBase?.week && streakBase.week > addDays(ws, -400) ? streakBase.week : addDays(ws, -400));
   if (!onboarded) redirect("/bienvenida");
   const nextEvent = pickNextEvent(events, today);
   const readiness = computeReadiness(wellness.filter((x) => x.date <= today), today, checkin);
-  const streak = weekStreak((histRes.data || []) as never[], today);
+  const streak = { weeks: activityStreak(((actDates || []) as { local_date: string }[]).map((r) => r.local_date), today, streakBase) };
   const todayView = days.find((d) => d.date === today)!;
   const heat = await heatForPlans(todayView.plans);
   const stats = weekStats(days);
@@ -98,7 +101,12 @@ export default async function Hoy() {
           <div className="between" style={{ alignItems: "baseline" }}>
             <span className="row" style={{ gap: 8 }}>
               <h2 className="h3 display" style={{ fontSize: 24 }}>Esta semana</h2>
-              {streak.weeks > 0 && <span className="chip yellow" title="Semanas seguidas cumpliendo el plan">Racha {streak.weeks} sem</span>}
+              {streak.weeks > 0 && (
+                <span className="chip yellow" title="Semanas seguidas con al menos un entreno" style={{ gap: 4 }}>
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2c.6 3.2 2.6 5 4.3 6.9C18 10.8 19 12.7 19 15a7 7 0 0 1-14 0c0-2.4 1.1-4.3 2.7-5.6-.1 1.6.5 3 1.8 3.8C9.2 9.5 10.3 5.4 12 2z" /></svg>
+                  {streak.weeks} sem
+                </span>
+              )}
             </span>
             <Link href="/plan" className="small" style={{ fontWeight: 700 }}>Ver plan</Link>
           </div>

@@ -1,7 +1,8 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
-import { localDate } from "@/lib/dates";
+import { localDate, weekStart } from "@/lib/dates";
+import { kvSet } from "@/lib/db";
 import { getShoes, saveCheckin, saveShoes, getAthlete, saveAthlete, getEvents, saveEvents, RaceEvent, getCustomExercises, saveCustomExercises, getCustomSports, getSportOverrides, saveSportOverrides } from "@/lib/kvdata";
 import { norm, sanitizeExercise } from "@/lib/exercises";
 import { isKnownSport } from "@/lib/sports";
@@ -153,6 +154,16 @@ export async function updateShoes(formData: FormData) {
     else delete d.defaults[sport];
   }
   await saveShoes(d);
+  revalidatePath("/perfil");
+}
+
+/** La racha que trae de antes (Strava…): semanas seguidas con al menos un entreno, contando esta. */
+export async function setStreakBase(formData: FormData) {
+  const n = Math.round(Number(formData.get("weeks")));
+  if (!Number.isFinite(n) || n < 0 || n > 1000) return;
+  if (n === 0) await kvSet("streak_base", null);
+  else await kvSet("streak_base", { weeks: n, week: weekStart(localDate()) });
+  revalidatePath("/");
   revalidatePath("/perfil");
 }
 
