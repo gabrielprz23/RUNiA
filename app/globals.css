@@ -274,3 +274,10 @@ input[type="date"].input::-webkit-date-and-time-value { text-align: left; }
 }
 @keyframes skel { to { transform: translateX(100%); } }
 @media (prefers-reduced-motion: reduce) { .skel::after { animation: none; } }
+
+/* Barra de estado del iPhone (modo black-translucent: la app pasa por debajo) */
+.statusbar-scrim {
+  position: fixed; top: 0; left: 0; right: 0; height: env(safe-area-inset-top); z-index: 30; pointer-events: none;
+  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.28), rgba(0, 0, 0, 0));
+}
+[data-theme="dark"] .statusbar-scrim { background: linear-gradient(to bottom, rgba(0, 0, 0, 0.85), rgba(0, 0, 0, 0)); }

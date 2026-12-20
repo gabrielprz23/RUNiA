@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   title: "RUNiA",
   description: "Tu entrenador personal de running",
   manifest: "/manifest.webmanifest",
-  appleWebApp: { capable: true, title: "RUNiA", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: "RUNiA", statusBarStyle: "black-translucent" },
   icons: { icon: "/icons/icon-192.png", apple: "/apple-touch-icon.png" },
 };
 
@@ -41,6 +41,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         />
       </head>
       <body>
+        {/* La app llega hasta arriba: velo bajo la hora y la batería para que se lean */}
+        <div className="statusbar-scrim" aria-hidden="true" />
         <div className="app">{children}</div>
       </body>
     </html>
