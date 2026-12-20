@@ -227,7 +227,7 @@ function WeekBars({ days, today }: { days: import("@/lib/queries").DayView[]; to
             <span style={{ width: "100%", height: h, borderRadius: 8, boxSizing: "border-box", display: "flex", alignItems: "flex-start", justifyContent: "center", paddingTop: 3, ...style }}>
               {v.done && v.sport && h >= 22 && <IconCheck color="#fff" />}
             </span>
-            <span style={{ fontSize: 12, fontWeight: v.isToday ? 800 : 600, color: v.isToday ? "var(--ink)" : "var(--muted)" }}>{DAY_SHORT[i]}</span>
+            <span style={{ fontSize: 12, fontWeight: v.isToday ? 800 : 600, color: v.isToday ? "var(--on-yellow)" : "var(--muted)", background: v.isToday ? "var(--yellow)" : undefined, borderRadius: 10, minWidth: 22, height: 20, display: "inline-flex", alignItems: "center", justifyContent: "center" }}>{DAY_SHORT[i]}</span>
           </div>
         );
       })}

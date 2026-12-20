@@ -27,7 +27,7 @@ export default async function Entrenador() {
 
   return (
     <>
-      <header className="row glass" style={{ borderRadius: "0 0 28px 28px", borderTop: 0, padding: "calc(env(safe-area-inset-top) + 16px) 20px 14px", position: "sticky", top: 0, zIndex: 10 }}>
+      <header className="row glass" style={{ borderRadius: 32, margin: "calc(env(safe-area-inset-top) + 10px) 14px 0", padding: "10px 18px 10px 10px", position: "sticky", top: "calc(env(safe-area-inset-top) + 10px)", zIndex: 10 }}>
         <span className="avatar display" style={{ width: 46, height: 46, fontSize: 19, position: "relative" }}>R<span aria-hidden="true" style={{ position: "absolute", right: 4, top: 6, width: 8, height: 8, borderRadius: 4, background: "var(--yellow)" }} /></span>
         <div className="stack" style={{ gap: 2 }}>
           <h1 className="h3 display" style={{ fontSize: 22 }}>Tu entrenador</h1>

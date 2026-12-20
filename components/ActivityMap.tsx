@@ -50,18 +50,29 @@ export default function ActivityMap({ track, styles }: { track: [number, number]
       m.once("load", collapse);
       m.once("idle", collapse);
       let loaded = false;
+      let markersAdded = false;
       let fellBack = false;
-      const color = dark ? "#8C9BFF" : "#2F45E8";
+      const color = "#D4F53C"; // amarillo de RUNiA
       const addRoute = () => {
         if (m.getSource("route")) return;
         m.addSource("route", { type: "geojson", data: { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: coords } } });
-        m.addLayer({ id: "route-casing", type: "line", source: "route", layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": dark ? "#0E0F11" : "#FFFFFF", "line-width": 7, "line-opacity": 0.9 } });
+        m.addLayer({ id: "route-casing", type: "line", source: "route", layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": "#0B0B0C", "line-width": 8, "line-opacity": dark ? 0.9 : 0.75 } });
         m.addLayer({ id: "route", type: "line", source: "route", layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": color, "line-width": 4 } });
-        m.addSource("ends", { type: "geojson", data: { type: "FeatureCollection", features: [
-          { type: "Feature", properties: { c: "#0F7F6A" }, geometry: { type: "Point", coordinates: coords[0] } },
-          { type: "Feature", properties: { c: "#B42318" }, geometry: { type: "Point", coordinates: coords[coords.length - 1] } },
-        ] } });
-        m.addLayer({ id: "ends", type: "circle", source: "ends", paint: { "circle-radius": 6, "circle-color": ["get", "c"], "circle-stroke-color": "#FFFFFF", "circle-stroke-width": 2 } });
+        if (!markersAdded) {
+          markersAdded = true;
+          // Inicio (triángulo de "play") y fin (bandera), en amarillo
+          const pin = (svg: string, label: string) => {
+            const el = document.createElement("div");
+            el.setAttribute("aria-label", label);
+            el.style.cssText = "width:26px;height:26px;border-radius:13px;background:#D4F53C;border:2px solid #0B0B0C;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,.35)";
+            el.innerHTML = svg;
+            return el;
+          };
+          const play = '<svg width="11" height="11" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z" fill="#0B0B0C"/></svg>';
+          const flag = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#0B0B0C" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg>';
+          new maplibregl.Marker({ element: pin(play, "Inicio") }).setLngLat(coords[0]).addTo(m);
+          new maplibregl.Marker({ element: pin(flag, "Fin") }).setLngLat(coords[coords.length - 1]).addTo(m);
+        }
       };
       // El recorrido se (re)añade cada vez que el estilo del mapa termina de cargar
       m.on("style.load", addRoute);

@@ -105,11 +105,10 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
             const main = d.plans.find((p) => p.sport !== "descanso") ?? d.plans[0];
             const sport = main?.sport ?? unplannedActs[0]?.sport ?? "descanso";
             const col = sport === "descanso" ? "var(--rest)" : sportColor(sport);
-            const done = d.activities.length > 0 || (d.plans.length > 0 && d.plans.every((p) => p.status === "done" || (p.sport === "descanso" && d.date < today)));
             return (
               <div key={d.date} className="tl-row">
                 <div className="tl-rail">
-                  <span className="tl-dot" style={{ borderColor: col, background: done ? col : "transparent", boxShadow: isToday ? "0 0 0 5px var(--accent-soft)" : undefined }} />
+                  <span className="tl-dot" style={{ borderColor: col, background: col, boxShadow: isToday ? "0 0 0 5px var(--accent-soft)" : undefined }} />
                   {i < days.length - 1 && <span className="tl-line" />}
                 </div>
                 <div className="stack-md" style={{ flex: 1, gap: 8, minWidth: 0, paddingBottom: i < days.length - 1 ? 18 : 0 }}>
