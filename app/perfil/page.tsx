@@ -51,11 +51,6 @@ export default async function Perfil() {
           <h1 className="h2 display">Perfil y ajustes</h1>
         </header>
 
-        <Link href="/perfil/estadisticas" className="card between" style={{ flexDirection: "row", alignItems: "center", color: "var(--ink)" }}>
-          <span className="stack" style={{ gap: 2 }}><b style={{ fontSize: 18 }}>Mis estadísticas</b><span className="small muted">Kilómetros, mejores marcas y más</span></span>
-          <IconNext />
-        </Link>
-
         <form action={saveAthleteData} className="card">
           <h2 className="h3 display">Tus datos</h2>
           <div className="field">
@@ -111,6 +106,11 @@ export default async function Perfil() {
             <span style={{ fontWeight: 600 }}>Sobre ti</span><IconNext />
           </Link>
         </form>
+
+        <Link href="/perfil/estadisticas" className="card between" style={{ flexDirection: "row", alignItems: "center", color: "var(--ink)" }}>
+          <span className="stack" style={{ gap: 2 }}><b style={{ fontSize: 18 }}>Mis estadísticas</b><span className="small muted">Kilómetros, mejores marcas y más</span></span>
+          <IconNext />
+        </Link>
 
         <section className="card">
           <div className="stack" style={{ gap: 2 }}>

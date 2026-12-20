@@ -2,6 +2,7 @@ import Link from "next/link";
 import { sportColor } from "@/components/SportTile";
 import { notFound } from "next/navigation";
 import TabBar from "@/components/TabBar";
+import BackButton from "@/components/BackButton";
 import AnalyzeButton from "@/components/AnalyzeButton";
 import ActivityMap from "@/components/ActivityMap";
 import ActivityCharts from "@/components/ActivityCharts";
@@ -62,7 +63,7 @@ export default async function ActividadDetalle({ params }: { params: Promise<{ i
     <>
       <main className="screen">
         <header className="between">
-          <Link href="/actividades" className="icon-btn" aria-label="Volver"><IconBack /></Link>
+          <BackButton fallback="/actividades" />
         </header>
         <div className="stack" style={{ gap: 6, marginTop: -4 }}>
           <span className="label" style={{ color: sportColor(a.sport) }}>
