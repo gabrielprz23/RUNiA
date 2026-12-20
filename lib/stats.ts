@@ -34,3 +34,28 @@ export function bestEffort(splits: Split[] | null | undefined, target: number): 
   // Sin parciales pero con la distancia justa (una carrera), vale el tiempo total prorrateado
   return best;
 }
+
+/** Historial importado (Strava…): un resumen por actividad y las mejores marcas ya calculadas. */
+export interface ImportedHistory {
+  source: string;
+  generated: string;
+  activities: { d: string; s: string; n: string; m: number; t: number; e: number; hr?: number }[];
+  bests: Record<string, { t: number; d: string; n: string }>;
+}
+
+/** Valida y limpia un historial subido (viene de un archivo: no fiarse de su forma). */
+export function cleanHistory(raw: unknown): ImportedHistory | null {
+  const h = raw as Partial<ImportedHistory> | null;
+  if (!h || !Array.isArray(h.activities)) return null;
+  const date = /^\d{4}-\d{2}-\d{2}$/;
+  const activities = h.activities
+    .filter((a) => a && date.test(String(a.d)) && typeof a.s === "string")
+    .slice(0, 20000)
+    .map((a) => ({ d: String(a.d), s: String(a.s).slice(0, 20), n: String(a.n || "").slice(0, 80), m: Math.max(0, Number(a.m) || 0), t: Math.max(0, Number(a.t) || 0), e: Math.max(0, Number(a.e) || 0), ...(a.hr ? { hr: Number(a.hr) } : {}) }));
+  const bests: ImportedHistory["bests"] = {};
+  for (const k of BEST_DISTANCES.map((b) => b.key)) {
+    const b = (h.bests || {})[k];
+    if (b && Number(b.t) > 0 && date.test(String(b.d))) bests[k] = { t: Number(b.t), d: String(b.d), n: String(b.n || "").slice(0, 80) };
+  }
+  return { source: String(h.source || "importado").slice(0, 20), generated: String(h.generated || ""), activities, bests };
+}

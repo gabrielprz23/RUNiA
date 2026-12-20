@@ -1,10 +1,11 @@
 import Link from "next/link";
 import TabBar from "@/components/TabBar";
 import { IconBack } from "@/components/icons";
-import { db } from "@/lib/db";
+import { db, kvGet } from "@/lib/db";
+import { importHistory } from "@/app/actions";
 import { localDate, shortDate } from "@/lib/dates";
 import { clock, hoursMin, km } from "@/lib/format";
-import { BEST_DISTANCES, bestEffort } from "@/lib/stats";
+import { BEST_DISTANCES, bestEffort, type ImportedHistory } from "@/lib/stats";
 import { SPORT_LABEL, type Split } from "@/lib/types";
 import { sportColor } from "@/components/SportTile";
 
@@ -38,7 +39,12 @@ export default async function Estadisticas() {
   const today = localDate();
   const year = today.slice(0, 4);
   const { data } = await db().from("activities").select("id,local_date,sport,name,distance_m,duration_s,elevation_gain,splits").order("local_date", { ascending: true });
-  const rows = (data || []) as Row[];
+  const appRows = (data || []) as Row[];
+  // Historial importado (Strava): solo lo anterior a lo que ya tiene la app, para no contar dos veces
+  const hist = await kvGet<ImportedHistory>("history_import").catch(() => null);
+  const cutoff = appRows[0]?.local_date ?? "9999-12-31";
+  const histRows: Row[] = (hist?.activities || []).filter((a) => a.d < cutoff).map((a, i) => ({ id: -1 - i, local_date: a.d, sport: a.s, name: a.n, distance_m: a.m, duration_s: a.t, elevation_gain: a.e, splits: null }));
+  const rows = [...histRows, ...appRows];
   const runs = rows.filter((r) => r.sport === "running");
   const since = rows[0]?.local_date;
 
@@ -49,6 +55,8 @@ export default async function Estadisticas() {
       const t = bestEffort(r.splits, d.m);
       if (t != null && (!best || t < best.t)) best = { t, r };
     }
+    const h = hist?.bests?.[d.key];
+    if (h && (!best || h.t < best.t - 1)) best = { t: h.t, r: { id: -1, local_date: h.d, sport: "running", name: h.n, distance_m: null, duration_s: null, elevation_gain: null, splits: null } };
     return { ...d, best };
   });
   const longest = runs.reduce<Row | null>((a, r) => (!a || Number(r.distance_m) > Number(a.distance_m) ? r : a), null);
@@ -91,9 +99,9 @@ export default async function Estadisticas() {
               <div key={b.key} className="between" style={{ padding: "12px 0", borderTop: i ? "1px solid var(--border)" : undefined, alignItems: "center", gap: 10 }}>
                 <span className="body" style={{ color: "var(--ink)", fontWeight: 700 }}>{b.label}</span>
                 {b.best ? (
-                  <Link href={`/actividades/${b.best.r.id}`} className="stack" style={{ alignItems: "flex-end", gap: 1, color: "var(--ink)" }}>
+                  <Link href={b.best.r.id > 0 ? `/actividades/${b.best.r.id}` : "#"} className="stack" style={{ alignItems: "flex-end", gap: 1, color: "var(--ink)", pointerEvents: b.best.r.id > 0 ? undefined : "none" }}>
                     <b style={{ fontSize: 20, fontVariantNumeric: "tabular-nums" }}>{clock(Math.round(b.best.t))}</b>
-                    <span className="xs muted">{clock(Math.round(b.best.t / (b.m / 1000)))} /km · {shortDate(b.best.r.local_date)}</span>
+                    <span className="xs muted">{clock(Math.round(b.best.t / (b.m / 1000)))} /km · {shortDate(b.best.r.local_date)}{b.best.r.id < 0 && b.best.r.name ? ` · ${b.best.r.name}` : ""}</span>
                   </Link>
                 ) : (
                   <span className="small muted">—</span>
@@ -103,14 +111,14 @@ export default async function Estadisticas() {
             {longest && (
               <div className="between" style={{ padding: "12px 0", borderTop: "1px solid var(--border)", alignItems: "center" }}>
                 <span className="body" style={{ color: "var(--ink)", fontWeight: 700 }}>Salida más larga</span>
-                <Link href={`/actividades/${longest.id}`} className="stack" style={{ alignItems: "flex-end", gap: 1, color: "var(--ink)" }}>
+                <Link href={longest.id > 0 ? `/actividades/${longest.id}` : "#"} className="stack" style={{ alignItems: "flex-end", gap: 1, color: "var(--ink)", pointerEvents: longest.id > 0 ? undefined : "none" }}>
                   <b style={{ fontSize: 20 }}>{km(longest.distance_m)} km</b>
                   <span className="xs muted">{clock(longest.duration_s)} · {shortDate(longest.local_date)}</span>
                 </Link>
               </div>
             )}
           </div>
-          <span className="xs muted">Mejor tramo dentro de cualquier salida, calculado con los parciales por kilómetro.</span>
+          <span className="xs muted">Mejor tramo dentro de cualquier salida.{hist ? " Incluye tu historial importado de Strava." : ""}</span>
         </section>
 
         <section className="stack-md" style={{ marginTop: 10 }}>
@@ -140,7 +148,14 @@ export default async function Estadisticas() {
           </section>
         )}
 
-        {since && <p className="xs muted">Con los entrenos que tiene RUNiA, desde el {shortDate(since)}.</p>}
+        {since && <p className="xs muted">Con tus entrenos desde el {shortDate(since)}{hist ? ` (${histRows.length} importados de Strava)` : ""}.</p>}
+        <form action={importHistory} className="stack" style={{ gap: 6 }}>
+          <label htmlFor="hist-file" className="xs muted">{hist ? "Volver a importar el historial (archivo .json)" : "Importar historial de Strava (archivo .json)"}</label>
+          <div className="row" style={{ gap: 8 }}>
+            <input id="hist-file" name="file" type="file" accept="application/json,.json" className="small" style={{ flex: 1, minWidth: 0 }} />
+            <button type="submit" className="btn secondary" style={{ height: 40, width: "auto", padding: "0 16px" }}>Importar</button>
+          </div>
+        </form>
       </main>
       <TabBar />
     </>

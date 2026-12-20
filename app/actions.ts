@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { localDate, weekStart } from "@/lib/dates";
 import { kvSet } from "@/lib/db";
+import { cleanHistory } from "@/lib/stats";
 import { getShoes, saveCheckin, saveShoes, getAthlete, saveAthlete, getEvents, saveEvents, RaceEvent, getCustomExercises, saveCustomExercises, getCustomSports, getSportOverrides, saveSportOverrides } from "@/lib/kvdata";
 import { norm, sanitizeExercise } from "@/lib/exercises";
 import { isKnownSport } from "@/lib/sports";
@@ -155,6 +156,18 @@ export async function updateShoes(formData: FormData) {
   }
   await saveShoes(d);
   revalidatePath("/perfil");
+}
+
+/** Importar el historial de Strava (archivo .json preparado a partir de la exportación). */
+export async function importHistory(formData: FormData) {
+  const file = formData.get("file");
+  if (!file || typeof file === "string" || file.size > 2_000_000) return;
+  let raw: unknown;
+  try { raw = JSON.parse(await file.text()); } catch { return; }
+  const h = cleanHistory(raw);
+  if (!h || !h.activities.length) return;
+  await kvSet("history_import", h);
+  revalidatePath("/perfil/estadisticas");
 }
 
 /** Cambiar el tipo de unas zapatillas. */
