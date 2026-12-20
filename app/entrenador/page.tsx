@@ -28,8 +28,9 @@ export default async function Entrenador() {
   return (
     <>
       {/* Franja fija arriba: el fondo tapa la barra de estado y funde el chat que pasa por debajo de la tarjeta */}
-      <div style={{ position: "sticky", top: 0, zIndex: 10, padding: "calc(env(safe-area-inset-top) + 10px) 14px 14px", background: "linear-gradient(to bottom, var(--bg) 55%, transparent)" }}>
-      <header className="row glass" style={{ borderRadius: 32, padding: "10px 18px 10px 10px", overflow: "hidden", isolation: "isolate", transform: "translateZ(0)" }}>
+      <div style={{ position: "sticky", top: 0, zIndex: 10, padding: "calc(env(safe-area-inset-top) + 10px) 14px 0" }}>
+      <div aria-hidden="true" style={{ position: "absolute", left: 0, right: 0, top: 0, height: "calc(env(safe-area-inset-top) + 10px)", background: "var(--bg)" }} />
+      <header className="row glass" style={{ borderRadius: 32, padding: "10px 18px 10px 10px", overflow: "hidden" }}>
         <span className="avatar display" style={{ width: 46, height: 46, fontSize: 19, position: "relative" }}>R<span aria-hidden="true" style={{ position: "absolute", right: 4, top: 6, width: 8, height: 8, borderRadius: 4, background: "var(--yellow)" }} /></span>
         <div className="stack" style={{ gap: 2 }}>
           <h1 className="h3 display" style={{ fontSize: 22 }}>Tu entrenador</h1>
@@ -37,7 +38,7 @@ export default async function Entrenador() {
         </div>
       </header>
       </div>
-      <main className="screen" style={{ paddingTop: 4, gap: 12, paddingBottom: "calc(env(safe-area-inset-bottom) + 170px)" }}>
+      <main className="screen" style={{ paddingTop: 14, gap: 12, paddingBottom: "calc(env(safe-area-inset-bottom) + 170px)" }}>
         {msgs.length === 0 && (
           <div className="bubble coach-b">¡Hola! Soy tu entrenador. Cuéntame cómo estás, o pídeme que prepare tu semana. Si me cuentas algo que deba recordar (una molestia, un cambio de horario…), me lo apunto.</div>
         )}

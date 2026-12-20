@@ -128,7 +128,7 @@ export default async function ActividadDetalle({ params }: { params: Promise<{ i
           <div className="between" style={{ alignItems: "flex-end" }}>
             <div className="stack" style={{ gap: 0 }}>
               <span className="xs muted">Tu sensación</span>
-              <span style={{ fontSize: 36, fontWeight: 800, letterSpacing: "-0.04em", lineHeight: 1 }}>{a.rpe ?? "—"}<span className="small muted" style={{ fontWeight: 600 }}>{a.feel ? ` · ${a.feel}` : ""}</span></span>
+              <span style={{ fontSize: 36, fontWeight: 800, letterSpacing: "-0.04em", lineHeight: 1 }}>{a.rpe ?? "—"}{a.feel && <span className="small muted" style={{ fontWeight: 600, letterSpacing: "normal", marginLeft: 8 }}>· {a.feel}</span>}</span>
             </div>
             <div className="stack" style={{ gap: 0, alignItems: "flex-end" }}>
               <span className="xs muted">Según tus datos</span>

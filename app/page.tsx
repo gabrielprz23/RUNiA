@@ -110,7 +110,7 @@ export default async function Hoy() {
             <span className="row" style={{ gap: 8 }}>
               <h2 className="h3 display" style={{ fontSize: 24 }}>Esta semana</h2>
               {streak.weeks > 0 && (
-                <span className="chip yellow" title="Semanas seguidas con al menos un entreno" style={{ gap: 4 }}>
+                <span className="streak" title="Semanas seguidas con al menos un entreno">
                   <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2c.6 3.2 2.6 5 4.3 6.9C18 10.8 19 12.7 19 15a7 7 0 0 1-14 0c0-2.4 1.1-4.3 2.7-5.6-.1 1.6.5 3 1.8 3.8C9.2 9.5 10.3 5.4 12 2z" /></svg>
                   {streak.weeks} sem
                 </span>
@@ -121,7 +121,7 @@ export default async function Hoy() {
           <div className="between" style={{ alignItems: "flex-end" }}>
             <div className="row" style={{ gap: 4, alignItems: "baseline" }}>
               <span style={{ fontSize: 40, fontWeight: 800, letterSpacing: "-0.04em", lineHeight: 0.9 }}>{km(stats.runKm * 1000)}</span>
-              <span className="small muted" style={{ fontWeight: 600 }}>{stats.plannedKm > 0 ? `/ ${Math.round(stats.plannedKm)} ` : ""}km corriendo</span>
+              <span className="small muted" style={{ fontWeight: 600 }}>{stats.plannedKm > 0 ? `/ ${Math.round(stats.plannedKm)} ` : ""}km</span>
             </div>
             <div className="stack" style={{ gap: 1, alignItems: "flex-end" }}>
               <b style={{ fontSize: 15 }}>{stats.done}{stats.plannedSessions > 0 ? ` / ${stats.plannedSessions}` : ""}</b>

@@ -119,6 +119,9 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .coach .body { color: var(--coach-ink); }
 .coach a { color: var(--coach-acc); font-weight: 700; font-size: 14px; }
 .coach .label { color: var(--coach-acc); }
+.coach p, .coach li { text-align: justify; hyphens: auto; -webkit-hyphens: auto; }
+.streak { display: inline-flex; align-items: center; gap: 4px; font-size: 14px; font-weight: 800; color: var(--accent-ink); }
+[data-theme="dark"] .streak { color: var(--yellow); }
 .avatar {
   width: 32px; height: 32px; border-radius: 50%; background: var(--accent); color: #fff;
   display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 15px; flex: none;
