@@ -92,7 +92,7 @@ export default async function Perfil() {
           </div>
           {athlete.garmin_at && (
             <div className="inset" style={{ gap: 4 }}>
-              <div className="between"><span className="label">{usingIntervals() ? "De tu reloj" : "De Garmin"}</span><span className="xs muted">se actualiza sola</span></div>
+              <div className="between"><span className="label">{usingIntervals() ? "De tu reloj" : "De Garmin"}</span></div>
               <div className="small" style={{ display: "flex", flexWrap: "wrap", gap: "4px 14px", fontVariantNumeric: "tabular-nums" }}>
                 {athlete.max_hr && <span>FC máx. <b>{athlete.max_hr}</b></span>}
                 {athlete.rest_hr && <span>Reposo <b>{athlete.rest_hr}</b></span>}
@@ -115,7 +115,7 @@ export default async function Perfil() {
         <section className="card">
           <div className="stack" style={{ gap: 2 }}>
             <h2 className="h3 display">Tu semana tipo</h2>
-            <span className="xs muted">Qué haces cada día. Tu entrenador planifica sobre ella y la app la usa para reconocer el hybrid.</span>
+            <span className="xs muted">Base para la planificación semanal.</span>
           </div>
           <div className="small" style={{ display: "grid", gridTemplateColumns: "repeat(7, minmax(0, 1fr))", gap: 4, marginTop: 4 }}>
             {weekTpl.days.map((d, i) => {
