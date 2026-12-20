@@ -23,7 +23,7 @@ import { heatForPlans, getWellness } from "@/lib/insights";
 import { computeReadiness } from "@/lib/readiness";
 import { getCheckin, getEvents, pickNextEvent } from "@/lib/kvdata";
 import { activityStreak, type StreakBase } from "@/lib/streak";
-import { kvGet } from "@/lib/db";
+import { kvGet, kvSet } from "@/lib/db";
 import { addDays } from "@/lib/dates";
 import type { HeatAdvice } from "@/lib/weather";
 
@@ -43,7 +43,15 @@ export default async function Hoy() {
     db().from("planned_workouts").select("date,sport,status,activity_id").gte("date", addDays(ws, -70)).lte("date", today),
     getEvents(),
   ]);
-  const streakBase = await kvGet<StreakBase>("streak_base").catch(() => null);
+  let streakBase = await kvGet<StreakBase>("streak_base").catch(() => null);
+  // Racha que traían de Strava (una sola vez, en las apps de Gabriel y Jaime; semana del 14-dic-2026)
+  if (!streakBase) {
+    const seed = ({ "ru-ni-a.vercel.app": 20, "runia-jaime.vercel.app": 39 } as Record<string, number>)[process.env.VERCEL_PROJECT_PRODUCTION_URL || ""];
+    if (seed) {
+      streakBase = { weeks: seed, week: "2026-12-14" };
+      await kvSet("streak_base", streakBase).catch(() => null);
+    }
+  }
   const { data: actDates } = await db().from("activities").select("local_date").gte("local_date", streakBase?.week && streakBase.week > addDays(ws, -400) ? streakBase.week : addDays(ws, -400));
   if (!onboarded) redirect("/bienvenida");
   const nextEvent = pickNextEvent(events, today);
