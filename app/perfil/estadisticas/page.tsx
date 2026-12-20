@@ -118,7 +118,7 @@ export default async function Estadisticas() {
               </div>
             )}
           </div>
-          <span className="xs muted">Mejor tramo dentro de cualquier salida.{hist ? " Incluye tu historial importado de Strava." : ""}</span>
+          <span className="xs muted">Mejor tramo dentro de cualquier salida.</span>
         </section>
 
         <section className="stack-md" style={{ marginTop: 10 }}>
@@ -148,14 +148,20 @@ export default async function Estadisticas() {
           </section>
         )}
 
-        {since && <p className="xs muted">Con tus entrenos desde el {shortDate(since)}{hist ? ` (${histRows.length} importados de Strava)` : ""}.</p>}
-        <form action={importHistory} className="stack" style={{ gap: 6 }}>
-          <label htmlFor="hist-file" className="xs muted">{hist ? "Volver a importar el historial (archivo .json)" : "Importar historial de Strava (archivo .json)"}</label>
-          <div className="row" style={{ gap: 8 }}>
-            <input id="hist-file" name="file" type="file" accept="application/json,.json" className="small" style={{ flex: 1, minWidth: 0 }} />
-            <button type="submit" className="btn secondary" style={{ height: 40, width: "auto", padding: "0 16px" }}>Importar</button>
-          </div>
-        </form>
+        {since && (
+          <p className="xs muted" style={{ textAlign: "center", opacity: 0.7 }}>
+            Desde el {new Date(since + "T12:00:00").toLocaleDateString("es-ES", { day: "numeric", month: "short", year: "numeric" })}
+          </p>
+        )}
+        {!hist && (
+          <details className="xs muted" style={{ textAlign: "center", opacity: 0.7 }}>
+            <summary style={{ listStyle: "none", cursor: "pointer" }}>Importar historial de Strava</summary>
+            <form action={importHistory} className="row" style={{ gap: 8, marginTop: 10 }}>
+              <input name="file" type="file" accept="application/json,.json" className="xs" style={{ flex: 1, minWidth: 0 }} />
+              <button type="submit" className="btn secondary" style={{ height: 34, width: "auto", padding: "0 14px", fontSize: 13 }}>Importar</button>
+            </form>
+          </details>
+        )}
       </main>
       <TabBar />
     </>
