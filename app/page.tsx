@@ -75,24 +75,8 @@ export default async function Hoy() {
         </header>
         <h1 className="h1 display" style={{ fontSize: 34, marginTop: -6 }}>{greeting()}{profile.name ? `, ${profile.name}` : ""}</h1>
 
-        {(nextEvent || streak.weeks > 0) && (
-          <div className="stack" style={{ gap: 8 }}>
-            <div className="between" style={{ gap: 8 }}>
-              {nextEvent && daysToRace != null ? (
-                <span className="small" style={{ fontWeight: 700 }}>{nextEvent.name} · {shortDate(nextEvent.date)}</span>
-              ) : <span />}
-              <span className="row" style={{ gap: 6 }}>
-                {streak.weeks > 0 && <span className="chip yellow">Racha {streak.weeks} sem</span>}
-                {nextEvent && daysToRace != null && (
-                  <span className="small" style={{ fontWeight: 800, color: "var(--accent-ink)" }}>
-                    {daysToRace === 0 ? "¡Hoy!" : daysToRace <= 14 ? `${daysToRace} días` : `${Math.ceil(daysToRace / 7)} semanas`}
-                  </span>
-                )}
-              </span>
-            </div>
-            {phase && <PhaseBar current={phase} />}
-          </div>
-        )}
+        <GoalBlock goal={aRace ?? nextEvent ?? null} isA={!!aRace} today={today} phase={phase}
+          before={aRace && nextEvent && nextEvent.id !== aRace.id ? nextEvent : null} />
 
         {todayView.plans.length === 0 ? (
           <section className="stack-md" style={{ marginTop: 8 }}>
@@ -110,11 +94,12 @@ export default async function Hoy() {
           todayView.plans.map((p) => <TodayCard key={p.id} plan={p} activities={todayView.activities} heat={heat.get(p.id)} watch={watchFor(p)} />)
         )}
 
-        <ReadinessCard r={readiness} checkin={checkin} />
-
         <section className="stack-md" style={{ marginTop: 10 }}>
           <div className="between" style={{ alignItems: "baseline" }}>
-            <h2 className="h3 display" style={{ fontSize: 24 }}>Esta semana</h2>
+            <span className="row" style={{ gap: 8 }}>
+              <h2 className="h3 display" style={{ fontSize: 24 }}>Esta semana</h2>
+              {streak.weeks > 0 && <span className="chip yellow" title="Semanas seguidas cumpliendo el plan">Racha {streak.weeks} sem</span>}
+            </span>
             <Link href="/plan" className="small" style={{ fontWeight: 700 }}>Ver plan</Link>
           </div>
           <div className="between" style={{ alignItems: "flex-end" }}>
@@ -138,9 +123,43 @@ export default async function Hoy() {
             <span><i style={{ background: "var(--rest)" }} />Descanso</span>
           </div>
         </section>
+
+        <ReadinessCard r={readiness} checkin={checkin} />
       </main>
       <TabBar />
     </>
+  );
+}
+
+type Goal = { id: string; name: string; date: string; priority?: string; distance?: string };
+const untilText = (d: number) => (d === 0 ? "¡Hoy!" : d === 1 ? "mañana" : d <= 14 ? `${d} días` : `${Math.ceil(d / 7)} semanas`);
+
+/** El objetivo: la carrera A (o la próxima, si no hay A) con su cuenta atrás y la fase. Sin carreras, un enlace para añadirla. */
+function GoalBlock({ goal, isA, today, phase, before }: { goal: Goal | null; isA: boolean; today: string; phase: string | null; before: Goal | null }) {
+  if (!goal) {
+    return <Link href="/perfil" className="small" style={{ fontWeight: 700 }}>Añade tu próxima carrera para que el plan vaya hacia ella →</Link>;
+  }
+  const days = daysBetween(today, goal.date);
+  const n = days <= 14 ? days : Math.ceil(days / 7);
+  const unit = days === 0 ? "" : days <= 14 ? (days === 1 ? "día" : "días") : "semanas";
+  return (
+    <section className="card" style={{ gap: 12, marginTop: 4 }}>
+      <div className="between" style={{ alignItems: "flex-start", gap: 12 }}>
+        <div className="stack" style={{ gap: 3, minWidth: 0 }}>
+          <span className="label" style={{ color: "var(--accent-ink)" }}>{isA ? "Tu objetivo" : "Próxima carrera"}</span>
+          <b style={{ fontSize: 20, letterSpacing: "-0.02em", lineHeight: 1.15 }}>{goal.name}</b>
+          <span className="small muted">{shortDate(goal.date)}{goal.distance ? ` · ${goal.distance}` : ""}{phase ? ` · Fase ${PHASES.find((p) => p.key === phase)?.label.toLowerCase() || "puesta a punto"}` : ""}</span>
+        </div>
+        <div className="stack" style={{ alignItems: "flex-end", gap: 0, flex: "none" }}>
+          <span style={{ fontSize: 34, fontWeight: 800, letterSpacing: "-0.04em", lineHeight: 1, color: "var(--accent-ink)" }}>{days === 0 ? "¡Hoy!" : n}</span>
+          {unit && <span className="xs muted" style={{ fontWeight: 600 }}>{unit}</span>}
+        </div>
+      </div>
+      {phase && <PhaseBar current={phase} />}
+      {before && (
+        <span className="xs muted">Antes: <b style={{ color: "var(--ink)" }}>{before.name}</b> · {shortDate(before.date)} · {untilText(daysBetween(today, before.date))}</span>
+      )}
+    </section>
   );
 }
 
