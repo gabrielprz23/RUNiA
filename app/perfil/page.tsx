@@ -3,7 +3,7 @@ import { after } from "next/server";
 import TabBar from "@/components/TabBar";
 import ThemeToggle from "@/components/ThemeToggle";
 import { IconBack, IconNext } from "@/components/icons";
-import { setStreakBase, saveAthleteData, addEvent, deleteEvent, updateEventDetails, addShoe, toggleShoeRetired, setShoeType, addExercise, deleteExercise } from "@/app/actions";
+import { saveAthleteData, addEvent, deleteEvent, updateEventDetails, addShoe, toggleShoeRetired, setShoeType, addExercise, deleteExercise } from "@/app/actions";
 import NotificationsToggle from "@/components/NotificationsToggle";
 import { claudeMonthlyLimit, claudeSpendThisMonth } from "@/lib/ai";
 import { getShoes, shoeKms, getAthlete, getEvents, ageOn, pickNextEvent, getCatalog, getWeekTemplate, getCustomSports } from "@/lib/kvdata";
@@ -29,7 +29,6 @@ export default async function Perfil() {
   after(() => syncGarminHr().catch(() => false));
   const watchOn = intervalsEnabled();
   const hasClaude = !!process.env.ANTHROPIC_API_KEY?.trim();
-  const streakBase = await kvGet<{ weeks: number; week: string }>("streak_base").catch(() => null);
   const [p, last, shoes, athlete, events, catalog, weekTpl, customSports, watchErr, claudeSpent] = await Promise.all([
     getProfile(), kvGet<{ at: string; result?: { errores?: string[] } }>("last_sync"), getShoes(), getAthlete(), getEvents(), getCatalog(),
     getWeekTemplate(), getCustomSports(),
@@ -322,16 +321,6 @@ export default async function Perfil() {
           <NotificationsToggle />
           <div className="between"><span className="body">Recuperación y carga</span><Link href="/recuperacion" className="small" style={{ fontWeight: 600 }}>Ver</Link></div>
           <div className="between"><span className="body">Modo oscuro</span><ThemeToggle /></div>
-          <form action={setStreakBase} className="stack" style={{ gap: 6 }}>
-            <div className="between" style={{ gap: 10 }}>
-              <label htmlFor="streak-weeks" className="body">Racha de semanas</label>
-              <div className="row" style={{ gap: 6 }}>
-                <input id="streak-weeks" name="weeks" type="number" min={0} max={1000} inputMode="numeric" placeholder={streakBase ? String(streakBase.weeks) : "0"} className="input" style={{ width: 76, height: 40, textAlign: "center" }} />
-                <button type="submit" className="btn secondary" style={{ height: 40, padding: "0 14px", width: "auto" }}>Guardar</button>
-              </div>
-            </div>
-            <span className="xs muted">Si traes racha de antes (por ejemplo, de Strava), pon cuántas semanas seguidas llevas entrenando contando esta. A partir de ahí la app la sigue sola.{streakBase ? ` Ahora: ${streakBase.weeks} desde la semana del ${dayMonth(streakBase.week)}.` : ""}</span>
-          </form>
           <div className="stack" style={{ gap: 2 }}>
             <div className="between"><span className="body">Entrenos al reloj</span><span className="small" style={{ color: watchOn ? "var(--ok)" : "var(--muted)", fontWeight: 600 }}>{watchOn ? "Conectado (Intervals.icu)" : "Sin conectar"}</span></div>
             {watchErr && Date.now() - new Date(watchErr.at).getTime() < 2 * 864e5 && <span className="xs error">Último error: {watchErr.error}</span>}

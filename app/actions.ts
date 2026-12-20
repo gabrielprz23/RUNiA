@@ -157,16 +157,6 @@ export async function updateShoes(formData: FormData) {
   revalidatePath("/perfil");
 }
 
-/** La racha que trae de antes (Strava…): semanas seguidas con al menos un entreno, contando esta. */
-export async function setStreakBase(formData: FormData) {
-  const n = Math.round(Number(formData.get("weeks")));
-  if (!Number.isFinite(n) || n < 0 || n > 1000) return;
-  if (n === 0) await kvSet("streak_base", null);
-  else await kvSet("streak_base", { weeks: n, week: weekStart(localDate()) });
-  revalidatePath("/");
-  revalidatePath("/perfil");
-}
-
 /** Cambiar el tipo de unas zapatillas. */
 export async function setShoeType(formData: FormData) {
   const id = String(formData.get("id") || "");
