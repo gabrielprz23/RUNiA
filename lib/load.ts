@@ -41,7 +41,7 @@ export function rampInfo(loads: WeekLoad[], idx: number): { ratio: number | null
   if (prev.length < 2) return { ratio: null, message: null };
   const base = prev.reduce((a, b) => a + b, 0) / prev.length;
   const ratio = loads[idx].total / base;
-  if (ratio > 1.3) return { ratio, message: `Carga un ${Math.round((ratio - 1) * 100)}% por encima de tu media: ojo con subir tan rápido.` };
-  if (ratio < 0.6) return { ratio, message: "Semana de carga baja (descarga o semana floja)." };
+  if (ratio > 1.3) return { ratio, message: `La última semana completa superó en un ${Math.round((ratio - 1) * 100)} % la media de las cuatro anteriores. Conviene una progresión más gradual.` };
+  if (ratio < 0.6) return { ratio, message: "La última semana completa tuvo una carga inferior al 60 % de la media de las cuatro anteriores." };
   return { ratio, message: null };
 }

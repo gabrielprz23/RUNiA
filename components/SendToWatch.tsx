@@ -22,19 +22,18 @@ export default function SendToWatch({ id, sentAt, failed }: { id: string; sentAt
     }
   };
 
-  const color = state === "ok" ? "var(--ok)" : state === "error" ? "var(--danger)" : "var(--muted)";
+  const color = state === "ok" ? undefined : state === "error" ? "var(--danger)" : "var(--muted)";
   const label = state === "ok" ? "En tu reloj. Tocar para reenviar" : state === "error" ? "Error al enviar. Tocar para reintentar" : state === "busy" ? "Enviando al reloj" : "Enviar al reloj";
 
   return (
     <>
-      <button type="button" onClick={send} disabled={state === "busy"} aria-label={label} title={label}
-        style={{ width: 38, height: 38, borderRadius: "50%", flex: "none", display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "pointer",
-          border: `1.5px solid ${color}`, background: state === "ok" ? "var(--ok-soft)" : state === "error" ? "color-mix(in srgb, var(--danger) 12%, transparent)" : "var(--surface)", color }}>
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"
+      <button type="button" onClick={send} disabled={state === "busy"} aria-label={label} title={label} className={state === "ok" ? "watch-ok" : undefined}
+        style={{ width: 36, height: 36, flex: "none", display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "pointer", border: "none", background: "transparent", padding: 0, color }}>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"
           className={state === "busy" ? "pulse" : undefined}>
-          <path d="M8.5 6V3h7v3M8.5 18v3h7v-3" />
-          <rect x="5.5" y="6" width="13" height="12" rx="3.5" />
-          {state === "ok" ? <path d="M9 12.2l2.2 2.2L15.2 10" /> : state === "error" ? <path d="M12 9v3.5M12 15.2v.1" /> : <path d="M9 12h6M12.8 9.6L15.2 12l-2.4 2.4" />}
+          <path d="M9 6.5l.6-3h4.8l.6 3M9 17.5l.6 3h4.8l.6-3" />
+          <rect x="6" y="6.5" width="12" height="11" rx="3.5" />
+          {state === "ok" ? <path d="M9.6 12.1l1.7 1.7 3.1-3.3" /> : state === "error" ? <path d="M12 9.6v2.6M12 14.4v.1" /> : <path d="M12 9.4v3.1l1.9 1.2" />}
         </svg>
       </button>
       {err && <span className="error xs" style={{ flexBasis: "100%", textAlign: "right" }}>{err}</span>}

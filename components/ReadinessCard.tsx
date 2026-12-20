@@ -1,4 +1,5 @@
 import Link from "next/link";
+import HelpLink from "./HelpLink";
 import type { Readiness } from "@/lib/readiness";
 import type { Checkin } from "@/lib/readiness";
 import CheckinCard from "./CheckinCard";
@@ -89,7 +90,7 @@ export default function ReadinessCard({ r, checkin, header = true }: { r: Readin
         <div className="between">
           <span className="label">Qué hacer hoy</span>
           {r.nota != null && (
-            <Link href="/recuperacion/nota" aria-label="Cómo se calcula la nota" style={{ width: 22, height: 22, borderRadius: 11, border: "1.5px solid var(--border)", color: "var(--muted)", fontSize: 12, fontWeight: 800, display: "inline-flex", alignItems: "center", justifyContent: "center", flex: "none" }}>?</Link>
+            <HelpLink href="/recuperacion/nota" label="Cómo se calcula la nota" />
           )}
         </div>
         <p className="body" style={{ color: "var(--ink)" }}>{r.advice}</p>

@@ -122,6 +122,8 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .coach p, .coach li { text-align: justify; hyphens: auto; -webkit-hyphens: auto; }
 .streak { display: inline-flex; align-items: center; gap: 4px; font-size: 14px; font-weight: 800; color: var(--accent-ink); }
 [data-theme="dark"] .streak { color: var(--yellow); }
+.watch-ok { color: var(--accent-ink); }
+[data-theme="dark"] .watch-ok { color: var(--yellow); }
 .avatar {
   width: 32px; height: 32px; border-radius: 50%; background: var(--accent); color: #fff;
   display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 15px; flex: none;
@@ -251,9 +253,10 @@ input[type="date"].input { -webkit-appearance: none; appearance: none; min-heigh
 input[type="date"].input::-webkit-date-and-time-value { text-align: left; }
 
 /* Créditos del mapa discretos */
-.maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib.maplibregl-compact { min-height: 22px; margin: 0 6px 6px 0; background: rgba(255,255,255,0.55); border-radius: 11px; }
-[data-theme="dark"] .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib.maplibregl-compact { background: rgba(20,22,26,0.55); }
-.maplibregl-ctrl-attrib.maplibregl-compact .maplibregl-ctrl-attrib-button { width: 22px; height: 22px; opacity: 0.45; background-size: 16px; }
+.maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib.maplibregl-compact { min-height: 16px; margin: 0 6px 6px 0; background: transparent; box-shadow: none; border-radius: 8px; }
+.maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib.maplibregl-compact-show { background: rgba(255,255,255,0.8); }
+[data-theme="dark"] .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib.maplibregl-compact-show { background: rgba(20,22,26,0.8); }
+.maplibregl-ctrl-attrib.maplibregl-compact .maplibregl-ctrl-attrib-button { width: 16px; height: 16px; opacity: 0.3; background-size: 12px; background-color: transparent !important; }
 .maplibregl-ctrl-attrib.maplibregl-compact:not(.maplibregl-compact-show) .maplibregl-ctrl-attrib-inner { display: none; }
 .maplibregl-ctrl-attrib-inner { font-size: 10px; }
 .pulse { animation: pulse 1s ease-in-out infinite; }
