@@ -87,7 +87,7 @@ export default function BoardEditor({ id, initial, notas: notasIni, catalog: cat
                 <b className="small" style={{ flex: 1 }}>{letter(gi)})</b>
                 <Btn small label={`Subir apartado ${letter(gi)}`} disabled={gi === 0} onClick={() => update((ps) => swap(ps[pi].grupos, gi, gi - 1))}>↑</Btn>
                 <Btn small label={`Bajar apartado ${letter(gi)}`} disabled={gi === p.grupos.length - 1} onClick={() => update((ps) => swap(ps[pi].grupos, gi, gi + 1))}>↓</Btn>
-                <button type="button" className="link-btn" style={{ color: "var(--muted)", fontSize: 13, marginLeft: 6 }} onClick={() => update((ps) => { ps[pi].grupos.splice(gi, 1); if (!ps[pi].grupos.length) ps[pi].grupos.push({ lineas: [emptyLine()] }); })}>Quitar</button>
+                <button type="button" className="link-btn" style={{ color: "var(--muted)", marginLeft: 6 }} onClick={() => update((ps) => { ps[pi].grupos.splice(gi, 1); if (!ps[pi].grupos.length) ps[pi].grupos.push({ lineas: [emptyLine()] }); })}>Quitar</button>
               </div>
               {g.lineas.map((l, li) => {
                 const first = gi === 0 && li === 0;
@@ -128,7 +128,7 @@ export default function BoardEditor({ id, initial, notas: notasIni, catalog: cat
                   </div>
                 );
               })}
-              <button type="button" className="link-btn" style={{ alignSelf: "flex-start", fontSize: 13 }} onClick={() => update((ps) => { ps[pi].grupos[gi].lineas.push(emptyLine()); })}>+ Ejercicio</button>
+              <button type="button" className="link-btn" style={{ alignSelf: "flex-start" }} onClick={() => update((ps) => { ps[pi].grupos[gi].lineas.push(emptyLine()); })}>+ Ejercicio</button>
             </div>
           ))}
           <button type="button" className="link-btn" style={{ alignSelf: "flex-start" }} onClick={() => update((ps) => { ps[pi].grupos.push({ lineas: [emptyLine()] }); })}>+ Apartado {letter(p.grupos.length)})</button>

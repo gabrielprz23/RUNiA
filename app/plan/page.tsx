@@ -38,7 +38,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
         <header className="between">
           <Link href={`/plan?semana=${addDays(ws, -7)}`} className="icon-btn" aria-label="Semana anterior"><IconBack size={18} /></Link>
           <div className="stack" style={{ alignItems: "center", gap: 1 }}>
-            <h1 className="h1 display" style={{ fontSize: 28 }}>Plan</h1>
+            <h1 className="h1 display">Plan</h1>
             <span className="xs muted" style={{ fontWeight: 600 }}>{dayMonth(ws)} – {dayMonth(addDays(ws, 6))} · {ws === weekStart(today) ? "esta semana" : isPast ? "semana pasada" : "próxima semana"}</span>
           </div>
           <Link href={`/plan?semana=${addDays(ws, 7)}`} className="icon-btn" aria-label="Semana siguiente"><IconNext /></Link>
@@ -49,7 +49,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
             <div className="between">
               <div className="stack" style={{ gap: 3, minWidth: 0 }}>
                 <span className="label" style={{ color: "var(--coach-muted)" }}>Próximo objetivo</span>
-                <span className="display" style={{ fontSize: 22 }}>{nextEvent.name}</span>
+                <span className="h3 display">{nextEvent.name}</span>
                 <span className="xs" style={{ color: "var(--coach-muted)" }}>{nextEvent.distance} · {dayMonth(nextEvent.date)}{nextEvent.goal ? ` · ${nextEvent.goal}` : ""}</span>
               </div>
               {daysToRace != null && (
@@ -59,7 +59,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
             {prediction && prediction.carrera === nextEvent.name && (
               <div className="stack" style={{ gap: 2 }}>
                 <span className="xs" style={{ color: "var(--coach-muted)" }}>Estimación de tu entrenador</span>
-                <span style={{ fontWeight: 800, fontSize: 30, letterSpacing: "-0.03em" }}>{prediction.tiempo} <span style={{ fontSize: 14 }}><span style={{ fontWeight: 400, color: "var(--coach-ink)" }}>({prediction.rango})</span></span></span>
+                <span className="num-lg">{prediction.tiempo} <span className="small"><span style={{ fontWeight: 400, color: "var(--coach-ink)" }}>({prediction.rango})</span></span></span>
                 <span className="xs" style={{ color: "var(--coach-muted)" }}>{prediction.motivo}</span>
               </div>
             )}
@@ -71,7 +71,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
                   return (
                     <span key={e.id} className="small" style={{ color: "var(--coach-ink)", display: "flex", alignItems: "baseline", gap: 6, flexWrap: "wrap" }}>
                       <span>{dayMonth(e.date)} · {e.name}</span>
-                      <span style={{ fontSize: 11, fontWeight: 700, padding: "1px 6px", borderRadius: 6, background: "rgba(255,255,255,0.12)", color: "var(--coach-ink)" }}>{e.priority}</span>
+                      <span className="micro" style={{ fontWeight: 700, padding: "1px 6px", borderRadius: 6, background: "rgba(255,255,255,0.12)", color: "var(--coach-ink)" }}>{e.priority}</span>
                       <span className="xs" style={{ color: "var(--coach-muted)" }}>{d === 0 ? "hoy" : d === 1 ? "mañana" : d <= 14 ? `en ${d} días` : `en ${Math.round(d / 7)} sem.`}{e.date < (nextEvent?.date ?? "") ? " · antes de tu objetivo" : ""}</span>
                     </span>
                   );
@@ -140,9 +140,9 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
 
         {hasPlan && !isPast && (
           <details className="card tight">
-            <summary className="small" style={{ cursor: "pointer", fontWeight: 600 }}>Rehacer la semana entera</summary>
-            <p className="body small">Tu entrenador vuelve a diseñar lo que queda pendiente. Lo que ya has hecho se mantiene.</p>
-            <PlanButton week={ws} label="Rehacer semana" />
+            <summary className="small" style={{ cursor: "pointer", fontWeight: 600 }}>Regenerar el plan semanal</summary>
+            <p className="body small">Se vuelven a planificar las sesiones pendientes de la semana. Las sesiones ya realizadas no se modifican.</p>
+            <PlanButton week={ws} label="Regenerar plan" />
           </details>
         )}
       </main>

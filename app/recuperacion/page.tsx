@@ -35,14 +35,14 @@ export default async function Recuperacion() {
     <>
       <main className="screen">
         <header className="between" style={{ alignItems: "baseline" }}>
-          <h1 className="h1 display" style={{ fontSize: 34 }}>Recuperación</h1>
+          <h1 className="h1 display">Recuperación</h1>
         </header>
 
         <ReadinessCard r={readiness} checkin={checkin} header={false} />
 
         <section className="stack-md" style={{ gap: 22, marginTop: 14 }}>
           <div className="between">
-            <h2 className="h3 display" style={{ fontSize: 24 }}>Últimos 30 días</h2>
+            <h2 className="h2 display">Últimos 30 días</h2>
             <HelpLink href="/recuperacion/datos" label="Qué significa cada indicador" />
           </div>
           <TrendChart title="Sueño" unit="h" color="var(--ink)" points={sleep} band={band(prev(sleep))} fmt="1dec" />
@@ -54,7 +54,7 @@ export default async function Recuperacion() {
         <section className="stack-md" style={{ marginTop: 14 }}>
           <div className="between">
             <div className="stack" style={{ gap: 2 }}>
-              <h2 className="h3 display" style={{ fontSize: 24 }}>Carga semanal</h2>
+              <h2 className="h2 display">Carga semanal</h2>
               <span className="xs muted">Duración ponderada por la intensidad de cada sesión.</span>
             </div>
             <HelpLink href="/recuperacion/datos#carga" label="Cómo se calcula la carga" />

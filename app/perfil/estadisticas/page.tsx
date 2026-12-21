@@ -23,12 +23,12 @@ function Totals({ title, rows }: { title: string; rows: Row[] }) {
     <div className="stack" style={{ gap: 10 }}>
       <span className="label">{title}</span>
       <div className="row" style={{ alignItems: "baseline", gap: 6 }}>
-        <span style={{ fontSize: 44, fontWeight: 800, letterSpacing: "-0.04em", lineHeight: 0.9, color: "var(--accent-ink)" }}>{km(dist, 0)}</span>
-        <span className="small muted" style={{ fontWeight: 600 }}>km corriendo</span>
+        <span className="num-hero" style={{ color: "var(--accent-ink)" }}>{km(dist, 0)}</span>
+        <span className="unit">km corriendo</span>
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8 }}>
         {[[String(runs.length), "salidas"], [hoursMin(time), "tiempo"], [`${Math.round(elev).toLocaleString("es-ES")} m`, "desnivel +"]].map(([v, l]) => (
-          <div key={l} className="stack" style={{ gap: 1 }}><b style={{ fontSize: 18 }}>{v}</b><span className="xs muted">{l}</span></div>
+          <div key={l} className="stack" style={{ gap: 1 }}><b className="num-md">{v}</b><span className="xs muted">{l}</span></div>
         ))}
       </div>
     </div>
@@ -93,14 +93,14 @@ export default async function Estadisticas() {
         </section>
 
         <section className="stack-md" style={{ marginTop: 10 }}>
-          <h2 className="h3 display" style={{ fontSize: 24 }}>Mejores marcas</h2>
+          <h2 className="h2 display">Mejores marcas</h2>
           <div className="stack" style={{ gap: 0 }}>
             {bests.map((b, i) => (
               <div key={b.key} className="between" style={{ padding: "12px 0", borderTop: i ? "1px solid var(--border)" : undefined, alignItems: "center", gap: 10 }}>
                 <span className="body" style={{ color: "var(--ink)", fontWeight: 700 }}>{b.label}</span>
                 {b.best ? (
                   <Link href={b.best.r.id > 0 ? `/actividades/${b.best.r.id}` : "#"} className="stack" style={{ alignItems: "flex-end", gap: 1, color: "var(--ink)", pointerEvents: b.best.r.id > 0 ? undefined : "none" }}>
-                    <b style={{ fontSize: 20, fontVariantNumeric: "tabular-nums" }}>{clock(Math.round(b.best.t))}</b>
+                    <b className="num-md">{clock(Math.round(b.best.t))}</b>
                     <span className="xs muted">{clock(Math.round(b.best.t / (b.m / 1000)))} /km · {shortDate(b.best.r.local_date)}{b.best.r.id < 0 && b.best.r.name ? ` · ${b.best.r.name}` : ""}</span>
                   </Link>
                 ) : (
@@ -112,7 +112,7 @@ export default async function Estadisticas() {
               <div className="between" style={{ padding: "12px 0", borderTop: "1px solid var(--border)", alignItems: "center" }}>
                 <span className="body" style={{ color: "var(--ink)", fontWeight: 700 }}>Salida más larga</span>
                 <Link href={longest.id > 0 ? `/actividades/${longest.id}` : "#"} className="stack" style={{ alignItems: "flex-end", gap: 1, color: "var(--ink)", pointerEvents: longest.id > 0 ? undefined : "none" }}>
-                  <b style={{ fontSize: 20 }}>{km(longest.distance_m)} km</b>
+                  <b className="num-md">{km(longest.distance_m)} km</b>
                   <span className="xs muted">{clock(longest.duration_s)} · {shortDate(longest.local_date)}</span>
                 </Link>
               </div>
@@ -122,13 +122,13 @@ export default async function Estadisticas() {
         </section>
 
         <section className="stack-md" style={{ marginTop: 10 }}>
-          <h2 className="h3 display" style={{ fontSize: 24 }}>Kilómetros por mes</h2>
+          <h2 className="h2 display">Kilómetros por mes</h2>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(12, minmax(0, 1fr))", gap: 4, alignItems: "end", height: 130 }}>
             {months.map((m, i) => (
               <div key={m.key} className="stack" style={{ alignItems: "center", gap: 4, justifyContent: "flex-end", height: "100%" }}>
-                <span style={{ fontSize: 9, fontWeight: 600, color: "var(--muted)" }}>{m.km ? Math.round(m.km) : ""}</span>
+                <span className="micro muted">{m.km ? Math.round(m.km) : ""}</span>
                 <span style={{ width: "100%", height: Math.max(3, Math.round((m.km / maxKm) * 90)), borderRadius: 6, background: i === 11 ? "var(--accent)" : "var(--ink)", opacity: i === 11 ? 1 : 0.22 }} />
-                <span style={{ fontSize: 10, color: i === 11 ? "var(--ink)" : "var(--muted)", fontWeight: i === 11 ? 800 : 500 }}>{m.label}</span>
+                <span className="micro" style={{ color: i === 11 ? "var(--ink)" : "var(--muted)", fontWeight: i === 11 ? 800 : 500 }}>{m.label}</span>
               </div>
             ))}
           </div>
@@ -136,7 +136,7 @@ export default async function Estadisticas() {
 
         {bySport.size > 0 && (
           <section className="stack-md" style={{ marginTop: 10 }}>
-            <h2 className="h3 display" style={{ fontSize: 24 }}>Otros deportes · {year}</h2>
+            <h2 className="h2 display">Otros deportes · {year}</h2>
             <div className="stack" style={{ gap: 0 }}>
               {[...bySport.entries()].sort((a, b) => b[1].s - a[1].s).map(([k, v], i) => (
                 <div key={k} className="between" style={{ padding: "11px 0", borderTop: i ? "1px solid var(--border)" : undefined }}>

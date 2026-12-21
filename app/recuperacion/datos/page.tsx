@@ -25,7 +25,7 @@ export default function DatosPage() {
         <div className="stack" style={{ gap: 0 }}>
           {ITEMS.map((x, i) => (
             <div key={x.id} id={x.id} className="stack" style={{ gap: 4, padding: "12px 0", borderTop: i ? "1px solid var(--border)" : undefined }}>
-              <b style={{ fontSize: 16 }}>{x.k}</b>
+              <b className="h4">{x.k}</b>
               <span className="small" style={{ color: "var(--body)" }}>{x.t}</span>
             </div>
           ))}

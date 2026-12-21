@@ -14,7 +14,7 @@ export default function TrendChart({ title, unit, color, points, band, fmt = "in
   if (vals.length < 3) {
     return (
       <div className="stack" style={{ gap: 4 }}>
-        <span className="small" style={{ fontWeight: 600 }}>{title}</span>
+        <span className="h4">{title}</span>
         <span className="xs muted">Aún no hay datos suficientes.</span>
       </div>
     );
@@ -42,11 +42,11 @@ export default function TrendChart({ title, unit, color, points, band, fmt = "in
   return (
     <div className="stack" style={{ gap: 6 }}>
       <div className="between">
-        <span className="small" style={{ fontWeight: 600, display: "inline-flex", alignItems: "center", gap: 8 }}>
+        <span className="h4" style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
           <i aria-hidden="true" style={{ width: 10, height: 3, borderRadius: 2, background: color, display: "inline-block" }} />{title}
         </span>
         <span className="small" style={{ fontVariantNumeric: "tabular-nums" }}>
-          <b>{f(v)}</b> <span className="muted">{unit} · {points[shown].date.slice(8)}/{points[shown].date.slice(5, 7)}{out ? ` · ${out}` : ""}</span>
+          <b className="val">{f(v)}</b> <span className="muted">{unit} · {points[shown].date.slice(8)}/{points[shown].date.slice(5, 7)}{out ? ` · ${out}` : ""}</span>
         </span>
       </div>
       <div style={{ position: "relative", height: H, touchAction: "pan-y" }}

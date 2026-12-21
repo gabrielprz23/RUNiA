@@ -48,7 +48,7 @@ export default async function Perfil() {
       <main className="screen">
         <header className="row" style={{ gap: 8 }}>
           <Link href="/" className="icon-btn" style={{ border: 0, background: "transparent" }} aria-label="Volver"><IconBack /></Link>
-          <h1 className="h2 display">Perfil y ajustes</h1>
+          <h1 className="h1 display">Perfil y ajustes</h1>
         </header>
 
         <form action={saveAthleteData} className="card">
@@ -108,7 +108,7 @@ export default async function Perfil() {
         </form>
 
         <Link href="/perfil/estadisticas" className="card between" style={{ flexDirection: "row", alignItems: "center", color: "var(--ink)" }}>
-          <span className="stack" style={{ gap: 2 }}><b style={{ fontSize: 18 }}>Mis estadísticas</b><span className="small muted">Kilómetros, mejores marcas y más</span></span>
+          <span className="stack" style={{ gap: 2 }}><b className="h3">Mis estadísticas</b><span className="small muted">Kilómetros, mejores marcas y más</span></span>
           <IconNext />
         </Link>
 
@@ -142,11 +142,11 @@ export default async function Perfil() {
             return (
               <div key={e.id} className="row" style={{ alignItems: "flex-start", borderTop: "1px solid var(--border)", paddingTop: 12 }}>
                 <div className="stack" style={{ alignItems: "center", width: 46, flex: "none", gap: 0 }}>
-                  <b style={{ fontSize: 18 }}>{Number(e.date.slice(8))}</b>
+                  <b className="num-md">{Number(e.date.slice(8))}</b>
                   <span className="xs muted">{dayMonth(e.date).split(" ")[1]} {e.date.slice(2, 4)}</span>
                 </div>
                 <div className="stack" style={{ flex: 1, gap: 2, minWidth: 0 }}>
-                  <span style={{ fontWeight: 600 }}>{e.name} {next?.id === e.id && <span className="chip" style={{ marginLeft: 4, verticalAlign: "middle" }}>Objetivo principal</span>}</span>
+                  <span className="session-title">{e.name} {next?.id === e.id && <span className="chip" style={{ marginLeft: 4, verticalAlign: "middle" }}>Objetivo principal</span>}</span>
                   <span className="small muted">{e.distance} · prioridad {e.priority} · {days === 0 ? "¡hoy!" : `en ${days} días`}</span>
                   {e.goal && <span className="small">{e.goal}</span>}
                   {(e.place || e.start) && <span className="xs muted">{[e.place, e.start && `salida ${e.start}`].filter(Boolean).join(" · ")}</span>}
@@ -231,7 +231,7 @@ export default async function Perfil() {
                       <span className="row xs muted" style={{ gap: 10, flex: "none" }}>
                         {x.unidad}{x.peso ? " · kg" : ""}
                         {x.custom && (
-                          <form action={deleteExercise}><input type="hidden" name="corto" value={x.corto} /><button className="link-btn" style={{ fontSize: 12, color: "var(--danger)" }} aria-label={`Quitar ${x.corto}`}>Quitar</button></form>
+                          <form action={deleteExercise}><input type="hidden" name="corto" value={x.corto} /><button className="link-btn" style={{ color: "var(--danger)" }} aria-label={`Quitar ${x.corto}`}>Quitar</button></form>
                         )}
                       </span>
                     </div>
@@ -287,7 +287,7 @@ export default async function Perfil() {
                   </form>
                   <form action={toggleShoeRetired} style={{ marginTop: 8 }}>
                     <input type="hidden" name="id" value={x.id} />
-                    <button className="link-btn" style={{ fontSize: 13, color: "var(--muted)" }}>Retirar estas zapatillas</button>
+                    <button className="link-btn" style={{ color: "var(--muted)" }}>Retirar estas zapatillas</button>
                   </form>
                 </details>
               );
@@ -300,7 +300,7 @@ export default async function Perfil() {
                 <form key={x.id} action={toggleShoeRetired} className="between small" style={{ padding: "6px 0" }}>
                   <input type="hidden" name="id" value={x.id} />
                   <span className="muted">{x.name} · {Math.round(kms.get(x.id) || 0)} km</span>
-                  <button className="link-btn" style={{ fontSize: 13 }}>Recuperar</button>
+                  <button className="link-btn">Recuperar</button>
                 </form>
               ))}
             </details>

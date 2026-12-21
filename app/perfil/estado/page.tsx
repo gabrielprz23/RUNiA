@@ -16,7 +16,7 @@ export default async function Estado() {
       <main className="screen">
         <header className="row" style={{ gap: 8 }}>
           <Link href="/perfil" className="icon-btn" style={{ border: 0, background: "transparent" }} aria-label="Volver"><IconBack /></Link>
-          <h1 className="h2 display">Estado de la instalación</h1>
+          <h1 className="h1 display">Estado de la instalación</h1>
         </header>
         <section className="card" style={{ gap: 12 }}>
           {checks.map((c) => (

@@ -32,7 +32,7 @@ function Ring({ level, nota, size = 88 }: { level: Readiness["level"]; nota: num
           strokeDasharray={`${(nota / 100) * c} ${c}`} transform={`rotate(-90 ${h} ${h})`} />
       </svg>
       <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}>
-        <span style={{ fontSize: size * 0.34, fontWeight: 800, letterSpacing: "-0.04em", lineHeight: 1 }}>{nota}</span>
+        <span className={size >= 120 ? "num-hero" : "num-lg"}>{nota}</span>
         {size >= 120 && <span className="xs muted">de 100</span>}
       </div>
     </div>
@@ -51,7 +51,7 @@ export default function ReadinessCard({ r, checkin, header = true }: { r: Readin
     <section className="stack-md" style={{ gap: 12, marginTop: header ? 10 : 0 }}>
       {header && (
         <div className="between" style={{ alignItems: "baseline" }}>
-          <h2 className="h3 display" style={{ fontSize: 24 }}>Recuperación</h2>
+          <h2 className="h2 display">Recuperación</h2>
           <Link href="/recuperacion" className="small" style={{ fontWeight: 700 }}>Ver más</Link>
         </div>
       )}
@@ -60,7 +60,7 @@ export default function ReadinessCard({ r, checkin, header = true }: { r: Readin
         <div className="stack" style={{ gap: 4, minWidth: 0 }}>
           <span className="row" style={{ gap: 6 }}>
             <span className={`light ${r.level}`} aria-hidden="true" />
-            <b style={{ fontSize: 18 }}>{TITLE[r.level]}</b>
+            <b className="h4">{TITLE[r.level]}</b>
           </span>
           <span className="small" style={{ lineHeight: 1.4, color: "var(--body)" }}>{r.summary}</span>
         </div>
@@ -69,8 +69,8 @@ export default function ReadinessCard({ r, checkin, header = true }: { r: Readin
         <div style={{ display: "grid", gridTemplateColumns: `repeat(${tiles.length}, minmax(0, 1fr))`, gap: 8 }}>
           {tiles.map((t) => (
             <div key={t.l} className="stack" style={{ gap: 1 }}>
-              <span style={{ fontSize: 22, fontWeight: 800, letterSpacing: "-0.02em", fontVariantNumeric: "tabular-nums" }}>
-                {t.v}{t.u && <span style={{ fontSize: 11, fontWeight: 600, color: "var(--muted)" }}> {t.u}</span>}
+              <span className="num-md">
+                {t.v}{t.u && <span className="unit"> {t.u}</span>}
               </span>
               <span className="xs" style={{ fontWeight: 600 }}>{t.l}</span>
               {t.s && <span className="xs muted">{t.s}</span>}
@@ -79,7 +79,7 @@ export default function ReadinessCard({ r, checkin, header = true }: { r: Readin
                   <span style={{ flex: 1, height: 4, borderRadius: 2, background: "var(--track)" }}>
                     <span style={{ display: "block", width: `${t.p}%`, height: 4, borderRadius: 2, background: t.p >= 70 ? "var(--ok)" : t.p >= 45 ? "#D99A06" : "var(--danger)" }} />
                   </span>
-                  <b style={{ fontSize: 11, fontVariantNumeric: "tabular-nums" }}>{t.p}</b>
+                  <b className="micro" style={{ fontVariantNumeric: "tabular-nums" }}>{t.p}</b>
                 </span>
               )}
             </div>

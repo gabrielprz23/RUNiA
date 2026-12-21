@@ -29,7 +29,7 @@ export default async function Actividades() {
             <Link key={a.id} href={`/actividades/${a.id}`} className="list-item">
               <SportTile sport={a.sport} />
               <div className="stack" style={{ flex: 1, gap: 2 }}>
-                <span style={{ fontSize: 15, fontWeight: 600 }}>{a.name || SPORT_LABEL[a.sport]}</span>
+                <span className="session-title">{a.name || SPORT_LABEL[a.sport]}</span>
                 <span className="small muted">
                   {shortDate(a.local_date)} · {SPORT_LABEL[a.sport]}
                   {a.distance_m ? ` · ${km(a.distance_m)} km` : ""}

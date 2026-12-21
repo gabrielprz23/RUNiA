@@ -45,7 +45,7 @@ export default function SportsEditor({ sports }: { sports: SportDef[] }) {
           </span>
           <span className="row xs muted" style={{ gap: 10, flex: "none" }}>
             {s.key === "running" ? "Se planifica" : `Carga ${INTENSITY[s.intensity].toLowerCase()}`}
-            {s.custom && <button type="button" className="link-btn" style={{ fontSize: 12, color: "var(--danger)" }} disabled={busy} onClick={() => call("DELETE", { label: s.label })} aria-label={`Quitar ${s.label}`}>Quitar</button>}
+            {s.custom && <button type="button" className="link-btn" style={{ color: "var(--danger)" }} disabled={busy} onClick={() => call("DELETE", { label: s.label })} aria-label={`Quitar ${s.label}`}>Quitar</button>}
           </span>
         </div>
       ))}

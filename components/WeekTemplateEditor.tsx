@@ -41,7 +41,7 @@ export default function WeekTemplateEditor({ initial, sports, onChange }: { init
           <div className="between">
             <b className="small">{DAYS[di]}</b>
             {day.length < 3 && (
-              <button type="button" className="link-btn" style={{ fontSize: 13 }} onClick={() => update((d) => { d[di].push({ sport: "running", slot: "unico" }); })}>+ Añadir</button>
+              <button type="button" className="link-btn" onClick={() => update((d) => { d[di].push({ sport: "running", slot: "unico" }); })}>+ Añadir</button>
             )}
           </div>
           {day.length === 0 && <span className="small muted">Descanso</span>}

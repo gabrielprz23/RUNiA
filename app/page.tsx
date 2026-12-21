@@ -84,7 +84,7 @@ export default async function Hoy() {
             <Link href="/perfil" className="icon-btn" aria-label="Perfil y ajustes"><IconUser /></Link>
           </div>
         </header>
-        <h1 className="h1 display" style={{ fontSize: 34, marginTop: -6 }}>{greeting()}{profile.name ? `, ${profile.name}` : ""}</h1>
+        <h1 className="h1 display" style={{ marginTop: -6 }}>{greeting()}{profile.name ? `, ${profile.name}` : ""}</h1>
 
         <GoalBlock goal={aRace ?? nextEvent ?? null} isA={!!aRace} today={today} phase={phase}
           before={aRace && nextEvent && nextEvent.id !== aRace.id ? nextEvent : null} />
@@ -93,7 +93,7 @@ export default async function Hoy() {
           <section className="stack-md" style={{ marginTop: 8 }}>
             <span className="label" style={{ color: "var(--accent-ink)" }}>Hoy</span>
             {hasPlan ? (
-              <><h2 className="h2 display" style={{ fontSize: 34 }}>Descanso</h2><p className="body muted">Hoy toca descansar.</p></>
+              <><h2 className="h1 display">Descanso</h2><p className="body muted">Hoy toca descansar.</p></>
             ) : (
               <>
                 <p className="body">Todavía no hay plan para esta semana. Tu entrenador la prepara con tus datos y tu semana fija.</p>
@@ -108,7 +108,7 @@ export default async function Hoy() {
         <section className="stack-md" style={{ marginTop: 10 }}>
           <div className="between" style={{ alignItems: "baseline" }}>
             <span className="row" style={{ gap: 8 }}>
-              <h2 className="h3 display" style={{ fontSize: 24 }}>Esta semana</h2>
+              <h2 className="h2 display">Esta semana</h2>
               {streak.weeks > 0 && (
                 <span className="streak" title="Semanas seguidas con al menos un entreno">
                   <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2c.6 3.2 2.6 5 4.3 6.9C18 10.8 19 12.7 19 15a7 7 0 0 1-14 0c0-2.4 1.1-4.3 2.7-5.6-.1 1.6.5 3 1.8 3.8C9.2 9.5 10.3 5.4 12 2z" /></svg>
@@ -120,13 +120,13 @@ export default async function Hoy() {
           </div>
           <div className="between" style={{ alignItems: "flex-end" }}>
             <div className="row" style={{ gap: 4, alignItems: "baseline" }}>
-              <span style={{ fontSize: 40, fontWeight: 800, letterSpacing: "-0.04em", lineHeight: 0.9 }}>{km(stats.runKm * 1000)}</span>
-              <span className="small muted" style={{ fontWeight: 600 }}>{stats.plannedKm > 0 ? `/ ${Math.round(stats.plannedKm)} ` : ""}km</span>
+              <span className="num-lg">{km(stats.runKm * 1000)}</span>
+              <span className="unit">{stats.plannedKm > 0 ? `/ ${Math.round(stats.plannedKm)} ` : ""}km</span>
             </div>
             <div className="stack" style={{ gap: 1, alignItems: "flex-end" }}>
-              <b style={{ fontSize: 15 }}>{stats.done}{stats.plannedSessions > 0 ? ` / ${stats.plannedSessions}` : ""}</b>
+              <b className="val">{stats.done}{stats.plannedSessions > 0 ? ` / ${stats.plannedSessions}` : ""}</b>
               <span className="xs muted">actividades</span>
-              <b style={{ fontSize: 15, marginTop: 4 }}>{hoursMin(stats.totalSeconds)}</b>
+              <b className="val" style={{ marginTop: 4 }}>{hoursMin(stats.totalSeconds)}</b>
               <span className="xs muted">en total</span>
             </div>
           </div>
@@ -163,11 +163,11 @@ function GoalBlock({ goal, isA, today, phase, before }: { goal: Goal | null; isA
       <div className="between" style={{ alignItems: "flex-start", gap: 12 }}>
         <div className="stack" style={{ gap: 3, minWidth: 0 }}>
           <span className="label" style={{ color: "var(--accent-ink)" }}>{isA ? "Tu objetivo" : "Próxima carrera"}</span>
-          <b style={{ fontSize: 20, letterSpacing: "-0.02em", lineHeight: 1.15 }}>{goal.name}</b>
+          <b className="h3">{goal.name}</b>
           <span className="small muted">{shortDate(goal.date)}{goal.distance ? ` · ${goal.distance}` : ""}{phase ? ` · Fase ${PHASES.find((p) => p.key === phase)?.label.toLowerCase() || "puesta a punto"}` : ""}</span>
         </div>
         <div className="stack" style={{ alignItems: "flex-end", gap: 0, flex: "none" }}>
-          <span style={{ fontSize: 34, fontWeight: 800, letterSpacing: "-0.04em", lineHeight: 1, color: "var(--accent-ink)" }}>{days === 0 ? "¡Hoy!" : n}</span>
+          <span className="num-lg" style={{ color: "var(--accent-ink)" }}>{days === 0 ? "¡Hoy!" : n}</span>
           {unit && <span className="xs muted" style={{ fontWeight: 600 }}>{unit}</span>}
         </div>
       </div>
@@ -239,7 +239,7 @@ function WeekBars({ days, today }: { days: import("@/lib/queries").DayView[]; to
               : { border: `2px solid ${col}`, opacity: v.future ? 0.7 : 0.4 };
         return (
           <div key={v.d.date} style={{ display: "flex", flexDirection: "column", justifyContent: "flex-end", alignItems: "center", gap: 6, height: H + 38 }}>
-            <span style={{ fontSize: 10, fontWeight: 600, color: "var(--muted)", whiteSpace: "nowrap" }}>{v.label}</span>
+            <span className="micro muted" style={{ whiteSpace: "nowrap" }}>{v.label}</span>
             <span style={{ width: "100%", height: h, borderRadius: 8, boxSizing: "border-box", display: "flex", alignItems: "flex-start", justifyContent: "center", paddingTop: 3, ...style }}>
               {v.done && v.sport && h >= 22 && <IconCheck color="#fff" />}
             </span>
@@ -268,14 +268,14 @@ function TodayCard({ plan, activities, heat, watch }: { plan: PlannedWorkout; ac
         </span>
         {done && <span className="chip padel">Hecho ✓</span>}
       </div>
-      <h2 className="h2 display" style={{ fontSize: 38, lineHeight: 1 }}>{plan.title}</h2>
+      <h2 className="h1 display">{plan.title}</h2>
       {w && <span className="chip descanso" style={{ color: "var(--body)" }}>{FAMILY_LABEL[w.familia]} · {w.nombre}</span>}
       {(big || facts.length > 0) && (
         <div className="row" style={{ gap: 20, alignItems: "flex-end" }}>
           {big && (
             <div className="row" style={{ gap: 4, alignItems: "baseline", flex: "none" }}>
-              <span style={{ fontSize: 68, fontWeight: 800, letterSpacing: "-0.05em", lineHeight: 0.85, color: "var(--accent)" }}>{big.v}</span>
-              <span style={{ fontSize: 18, fontWeight: 700, color: "var(--muted)" }}>{big.u}</span>
+              <span className="num-hero" style={{ color: "var(--accent)" }}>{big.v}</span>
+              <span className="unit-lg">{big.u}</span>
             </div>
           )}
           {facts.length > 0 && (
@@ -283,7 +283,7 @@ function TodayCard({ plan, activities, heat, watch }: { plan: PlannedWorkout; ac
               {facts.map(([k, v], i) => (
                 <div key={k} className="between" style={{ padding: "8px 0", borderBottom: i < facts.length - 1 ? "1px solid var(--border)" : undefined, alignItems: "baseline" }}>
                   <span className="small muted">{k}</span>
-                  <b style={{ fontSize: 15, textAlign: "right" }}>{v}</b>
+                  <b className="val" style={{ textAlign: "right" }}>{v}</b>
                 </div>
               ))}
             </div>
@@ -291,7 +291,7 @@ function TodayCard({ plan, activities, heat, watch }: { plan: PlannedWorkout; ac
         </div>
       )}
       {!done && <WorkoutSteps steps={t.pasos} watch={watch} />}
-      {plan.details && <p className="body" style={{ color: "var(--ink)", fontSize: 15 }}>{plan.details}</p>}
+      {plan.details && <p className="body" style={{ color: "var(--ink)" }}>{plan.details}</p>}
       {!done && heat?.text && <div className="note">{heat.text}</div>}
       {plan.why && (
         <div className="stack" style={{ gap: 4 }}>

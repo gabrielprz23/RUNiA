@@ -24,7 +24,7 @@ export default function NotaPage() {
         <div className="stack" style={{ gap: 0 }}>
           {ITEMS.map(([k, w, t], i) => (
             <div key={k} className="stack" style={{ gap: 4, padding: "12px 0", borderTop: i ? "1px solid var(--border)" : undefined }}>
-              <div className="between"><b style={{ fontSize: 16 }}>{k}</b><span className="chip">{w}</span></div>
+              <div className="between"><b className="h4">{k}</b><span className="chip">{w}</span></div>
               <span className="small" style={{ color: "var(--body)" }}>{t}</span>
             </div>
           ))}
