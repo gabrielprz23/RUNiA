@@ -278,6 +278,9 @@ input[type="date"].input::-webkit-date-and-time-value { text-align: left; }
 /* Iconos pequeños dentro de los mensajes del chat (copiar, editar) */
 .bubble-foot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 4px; font-size: 12px; opacity: .7; }
 .bubble-act { background: transparent; border: 0; color: inherit; padding: 4px; margin: -4px; margin-right: auto; display: inline-grid; place-items: center; cursor: pointer; min-width: 28px; min-height: 28px; }
+.bubble-tools { display: flex; align-self: flex-start; margin: -10px 0 -4px 6px; color: var(--muted); opacity: .55; }
+.bubble-tools.mine { align-self: flex-end; margin: -10px 6px -4px 0; }
+.bubble-tools .bubble-act { margin: 0; }
 .bubble-btn { font: inherit; font-size: 13px; font-weight: 600; color: #fff; background: transparent; border: 1px solid rgba(255,255,255,.5); border-radius: 999px; padding: 6px 14px; cursor: pointer; }
 .bubble-btn.solid { background: #fff; color: var(--accent); border-color: #fff; }
 

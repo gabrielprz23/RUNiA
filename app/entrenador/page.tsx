@@ -59,14 +59,16 @@ export default async function Entrenador() {
               {m.role === "user" && m.id === lastUserId ? (
                 <EditableUserBubble id={m.id} content={m.content} time={localTime(m.created_at)} edited={edited}>{attNode}</EditableUserBubble>
               ) : (
+                <>
                 <div className={`bubble ${m.role === "user" ? "user-b" : "coach-b"}`}>
                   {attNode}
                   {m.role === "coach" ? rich(m.content) : m.content}
                   <div className="bubble-foot">
-                    {m.role === "coach" && <CopyButton text={m.content} />}
                     <span>{edited ? "editado · " : ""}{localTime(m.created_at)}</span>
                   </div>
                 </div>
+                {m.role === "coach" && <div className="bubble-tools"><CopyButton text={m.content} /></div>}
+                </>
               )}
               {proposal && <ProposalButtons id={m.id} status={proposal.status} hasAsked={proposal.asked.length > 0} />}
               {!proposal && changes > 0 && (
