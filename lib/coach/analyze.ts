@@ -109,12 +109,14 @@ export async function analyzeActivity(activityId: number): Promise<Analysis & { 
     ? (planned || []).map((p) => `- ${p.sport} · ${p.title}${p.details ? ` · ${p.details}` : ""}${p.why ? ` · objetivo: ${p.why}` : ""} (estado: ${p.status})`).join("\n")
     : "(nada planificado ese día)";
 
+  const pasos = run ? await planStepsFor(activity).catch(() => null) : null;
   const metrics = metricsText({
     sport: activity.sport,
     series: streams?.series ?? null,
     zones: streams?.zones ?? null,
     splits: activity.splits,
-    steps: buildSteps(streams?.laps, await planStepsFor(activity).catch(() => null)),
+    steps: buildSteps(streams?.laps, pasos),
+    pasos,
     stepsSource: streams?.laps?.source,
     similar,
     current: { pace: activity.avg_speed ? 1000 / activity.avg_speed : null, hr: activity.avg_hr },

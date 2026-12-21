@@ -144,6 +144,13 @@ export async function buildContext(opts: { focusWeek?: string; messages?: number
   const actLines = acts
     .filter((a) => !(opts.compact && a.id === opts.blindActivityId))
     .map((a) => (opts.compact && a.local_date < detailFrom ? briefLine(a) : activityLine(a, boards.get(a.id), { blind: a.id === opts.blindActivityId })));
+  // En el chat: lo que le dijiste en los análisis de los últimos días (para poder hablar de ellos y corregirlos)
+  const analysisLines = opts.compact ? [] : acts
+    .filter((a) => a.analysis && a.local_date >= addDays(today, -4))
+    .map((a) => {
+      const an = a.analysis!;
+      return `${a.local_date} · ${SPORT_LABEL[a.sport] ?? a.sport}${a.name ? ` (${a.name})` : ""}: ${[an.resumen, an.ejecucion && `frente al plan: ${an.ejecucion}`, an.claves?.length && `claves: ${an.claves.join(" / ")}`, an.mejorar && `a mejorar: ${an.mejorar}`, an.proximo && `próximos: ${an.proximo}`].filter(Boolean).join(" | ")}`;
+    });
 
   // Volumen semanal de carrera (incluye tramos de carrera del hybrid)
   const weekly = new Map<string, number>();
@@ -178,6 +185,7 @@ export async function buildContext(opts: { focusWeek?: string; messages?: number
     "## ACTIVIDADES ÚLTIMOS 28 DÍAS",
     actLines.join("\n") || "(sin actividades)",
     glossary ? `Abreviaturas de las pizarras: ${glossary}` : "",
+    ...(analysisLines.length ? ["", "## TUS ANÁLISIS RECIENTES (lo que le dijiste de cada entreno)", ...analysisLines] : []),
     "",
     "## SALUD ÚLTIMOS 7 DÍAS",
     well.map((w) => wellnessLine(w, wellAll)).join("\n") || "(sin datos)",

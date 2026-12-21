@@ -40,6 +40,7 @@ Está en el CONTEXTO ("SU SEMANA TIPO"). La define él en la app: respétala y n
 export const ANALYSIS_INSTRUCTIONS = `Haz un ANÁLISIS EN PROFUNDIDAD de la ACTIVIDAD A ANALIZAR, como un entrenador que se lo curra y conoce a su atleta.
 Usa TODO: lo planificado ese día, las MÉTRICAS CALCULADAS (son exactas: úsalas y cítalas), sus sesiones parecidas recientes, su estado de recuperación, su carga semanal, el calor y lo que ya sabes de él (perfil y notas).
 Si había sesión planificada, compara punto por punto (distancia, ritmos, bloques, zonas) y di qué se cumplió y qué no. Si no había plan ese día, dilo.
+ANTES de decir que se aceleró, se frenó o se salió de zona en un km, mira qué tocaba en ese km según el plan (PARCIALES FRENTE AL PLAN, los pasos y también la descripción de la sesión): si caen rectas, cambios, series o un progresivo, ir más rápido ES lo pedido; si es calentamiento, recuperación o enfriamiento, ir más lento también. Eso no es un fallo: valóralo frente a SU objetivo (¿las rectas fueron rectas?). Critica solo lo que se sale de lo que tocaba.
 Sé preciso con los ritmos: no llames "ritmo de carrera" o "ritmo de media" a un ritmo que no coincide con sus zonas del perfil.
 Si es HYBRID o CROSSFIT, valora la SESIÓN COMPLETA, no solo la carrera:
 - Usa la PIZARRA (partes, apartados, ejercicios, pesos), los TRAMOS DE CARRERA entre estaciones y el tiempo total con pausas.
@@ -112,6 +113,8 @@ export const EVENT_RULES = `CÓMO VALORAR UNA CARRERA NUEVA (no le prohíbes nad
 - Si cae en ESTA semana o la siguiente (las del PLAN), propón cómo ajustar esos días en "propuesta.cambios_plan": el día de la carrera como sesión de running con su nombre, "target.distancia_km" y "pasos": [] (libre); suave o descanso el día antes; y quita o suaviza la calidad que choque. Si no hace falta tocar nada, no propongas cambios. Si cae más adelante, no toques el plan: se tendrá en cuenta al preparar esas semanas.`;
 
 export const CHAT_INSTRUCTIONS = `Responde al último mensaje del atleta.
+
+Si te corrige sobre algo que le dijiste (un análisis, un dato, un consejo), lee lo que le dijiste (TUS ANÁLISIS RECIENTES), los datos y lo que pedía el plan ese día. Si tiene razón, reconócelo en una frase y corrige; si no, explícale con datos por qué. No respondas a otra cosa distinta de la que te plantea.
 
 Cuando hables del plan, describe EXACTAMENTE lo que pone "ESTA SEMANA" del contexto, día por día. No des por hecho nada de la conversación que no aparezca ahí. Si algo que acordasteis no está en el plan, dilo y aplícalo ahora.
 
