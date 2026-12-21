@@ -16,6 +16,9 @@ import { getPlanLog } from "@/lib/coach/plan-changes";
 import AskCoachButton from "@/components/AskCoachButton";
 import { getPrediction, heatForPlans } from "@/lib/insights";
 import { getEvents, pickNextEvent } from "@/lib/kvdata";
+import { estimateRace } from "@/lib/race-estimate";
+import { clockText } from "@/lib/predict";
+import HelpLink from "@/components/HelpLink";
 import type { HeatAdvice } from "@/lib/weather";
 
 export const dynamic = "force-dynamic";
@@ -26,6 +29,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
   const ws = /^\d{4}-\d{2}-\d{2}$/.test(sp.semana || "") ? weekStart(sp.semana!) : weekStart(today);
   const [watchFor, weekLog, days, prediction, events] = await Promise.all([watchInfo(), getPlanLog(ws).catch(() => []), getWeek(ws), getPrediction(), getEvents()]);
   const nextEvent = pickNextEvent(events, today);
+  const estimate = nextEvent ? await estimateRace(nextEvent).catch(() => null) : null;
   const otherEvents = events.filter((e) => e.date >= today && e.id !== nextEvent?.id).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 4);
   const heat = await heatForPlans(days.flatMap((d) => d.plans).filter((p) => p.date >= today && p.date <= addDays(today, 2)));
   const hasPlan = days.some((d) => d.plans.length);
@@ -56,13 +60,22 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
                 <span className="chip yellow" style={{ flex: "none", alignSelf: "flex-start" }}>{daysToRace === 0 ? "¡Hoy!" : daysToRace <= 14 ? `${daysToRace} días` : `${Math.ceil(daysToRace / 7)} semanas`}</span>
               )}
             </div>
-            {prediction && prediction.carrera === nextEvent.name && (
+            {estimate ? (
+              <div className="between" style={{ alignItems: "flex-end" }}>
+                <div className="stack" style={{ gap: 2 }}>
+                  <span className="xs" style={{ color: "var(--coach-muted)" }}>Estimación con tus datos</span>
+                  <span className="num-lg">{clockText(estimate.seconds)}</span>
+                  <span className="xs" style={{ color: "var(--coach-muted)" }}>Entre {clockText(estimate.low)} y {clockText(estimate.high)}</span>
+                </div>
+                <HelpLink href="/plan/estimacion" label="Cómo se calcula la estimación" />
+              </div>
+            ) : prediction && prediction.carrera === nextEvent.name ? (
               <div className="stack" style={{ gap: 2 }}>
                 <span className="xs" style={{ color: "var(--coach-muted)" }}>Estimación de tu entrenador</span>
-                <span className="num-lg">{prediction.tiempo} <span className="small"><span style={{ fontWeight: 400, color: "var(--coach-ink)" }}>({prediction.rango})</span></span></span>
-                <span className="xs" style={{ color: "var(--coach-muted)" }}>{prediction.motivo}</span>
+                <span className="num-lg">{prediction.tiempo}</span>
+                <span className="xs" style={{ color: "var(--coach-muted)" }}>{prediction.rango}</span>
               </div>
-            )}
+            ) : null}
             {otherEvents.length > 0 && (
               <div className="stack" style={{ gap: 4, borderTop: "1px solid rgba(255,255,255,0.12)", paddingTop: 10 }}>
                 <span className="xs" style={{ color: "var(--coach-muted)" }}>Próximas carreras</span>
@@ -106,7 +119,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
             const sport = main?.sport ?? unplannedActs[0]?.sport ?? "descanso";
             const col = sport === "descanso" ? "var(--rest)" : sportColor(sport);
             return (
-              <div key={d.date} className="tl-row">
+              <div key={d.date} id={isToday ? "hoy" : undefined} className="tl-row" style={{ scrollMarginTop: "calc(env(safe-area-inset-top) + 20px)" }}>
                 <div className="tl-rail">
                   <span className="tl-dot" style={{ borderColor: col, background: col, boxShadow: isToday ? "0 0 0 5px var(--accent-soft)" : undefined }} />
                   {i < days.length - 1 && <span className="tl-line" />}

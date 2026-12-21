@@ -257,6 +257,7 @@ details.session-details.today { background: var(--surface); border-radius: 20px;
   font-size: 11px; line-height: 1.2; padding: 4px; border-radius: 14px; border: 1px solid var(--border-strong); color: var(--body);
 }
 .pill input:checked + span { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.pill.use span { padding: 8px 14px; font-size: 13px; }
 .pill input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
 .light { width: 12px; height: 12px; border-radius: 50%; display: inline-block; flex: none; }
 .light.verde { background: var(--ok); }

@@ -80,7 +80,7 @@ export default async function ActividadDetalle({ params }: { params: Promise<{ i
           const hero = stats[hi], rest = stats.filter((_, i) => i !== hi);
           return (
           <section className="stack" style={{ gap: 10 }}>
-            <div className="stack" style={{ gap: 2 }}>
+            <div className="stack" style={{ gap: 10 }}>
               <span className="num-hero" style={{ color: "var(--accent)" }}>{hero[1]}</span>
               <span className="xs muted">{hero[0].toLowerCase()}</span>
             </div>
@@ -119,6 +119,15 @@ export default async function ActividadDetalle({ params }: { params: Promise<{ i
             {an.por_que && <Block label="Por qué importa" color="var(--coach-acc)" text={an.por_que} />}
             {an.proximo && <Block label="Para los próximos entrenos" color="var(--coach-acc)" text={an.proximo} />}
             {an.aprendido && <span className="xs" style={{ color: "var(--coach-muted)" }}>Apuntado sobre ti: {an.aprendido}</span>}
+          </section>
+        ) : isGym && !board ? (
+          <section className="coach" style={{ gap: 10 }}>
+            <div className="row" style={{ gap: 8 }}>
+              <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 4, background: "var(--coach-acc)" }} />
+              <span className="small" style={{ fontWeight: 700, color: "var(--coach-muted)" }}>Tu entrenador</span>
+            </div>
+            <p className="h4" style={{ color: "var(--coach-ink)" }}>¡Entreno hecho! Falta la pizarra para el análisis.</p>
+            <a href="#pizarra" className="small" style={{ color: "var(--coach-acc)", fontWeight: 700 }}>Añadir pizarra</a>
           </section>
         ) : (
           <AnalyzeButton id={a.id} />
@@ -167,7 +176,7 @@ export default async function ActividadDetalle({ params }: { params: Promise<{ i
         </section>
 
         {isGym && (
-          <section className="card">
+          <section className="card" id="pizarra" style={{ scrollMarginTop: "calc(env(safe-area-inset-top) + 20px)" }}>
             <div className="between">
               <h2 className="h3 display">Pizarra</h2>
               {board && <CopyButton text={boardToText(parts, board.notas)} />}
@@ -208,12 +217,13 @@ export default async function ActividadDetalle({ params }: { params: Promise<{ i
               </>
             ) : (
               <>
-                <p className="body small">Añade la pizarra para que tu entrenador valore la sesión completa.</p>
+                <p className="body small">El análisis se prepara al guardar la pizarra.</p>
                 <BoardUpload id={a.id} hasBoard={false} catalog={catalog} />
                 <details>
                   <summary className="link-btn" style={{ listStyle: "none" }}>Escribir a mano</summary>
                   <BoardEditor id={a.id} catalog={catalog} />
                 </details>
+                {!an && <AnalyzeButton id={a.id} label="Analizar sin pizarra" subtle />}
               </>
             )}
           </section>
@@ -232,7 +242,7 @@ export default async function ActividadDetalle({ params }: { params: Promise<{ i
         {(isRun || isGym) && <SplitsPanel splits={a.splits} steps={steps} manual={streams?.laps?.source === "manual"} />}
 
 
-        {(a.sport === "running" || isGym) && (
+        {(a.sport === "running" || a.sport === "fuerza" || isGym) && (
           <form action={assignShoe} className="card tight" style={{ flexDirection: "row", alignItems: "center" }}>
             <input type="hidden" name="id" value={a.id} />
             <label htmlFor="shoe" className="small" style={{ fontWeight: 600, flex: "none" }}>Zapatillas</label>
@@ -298,8 +308,8 @@ function EffortGap({ felt, data }: { felt: number; data: number }) {
   const pts = (n: number) => `${n} punto${n === 1 ? "" : "s"}`;
   if (Math.abs(d) <= 1) return <span className="small muted">Tus sensaciones cuadran con tus datos.</span>;
   const text = d < 0
-    ? `Te ha parecido ${pts(-d)} más fácil de lo que dicen tus datos. Puede que estés subestimando la carga: tenlo en cuenta para no pasarte en los próximos días.`
-    : `Te ha costado ${pts(d)} más de lo que dicen tus datos. Puede ser cansancio acumulado, poco sueño o alguna molestia: vigílalo.`;
+    ? `Te ha parecido ${pts(-d)} más fácil de lo que indican tus datos.`
+    : `Te ha costado ${pts(d)} más de lo que indican tus datos. Puede deberse al descanso, al calor o a la carga de los días anteriores.`;
   return (
     <div className="inset" style={{ gap: 4 }}>
       <b className="small">Tus sensaciones y tus datos no coinciden</b>

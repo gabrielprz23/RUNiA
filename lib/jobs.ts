@@ -6,6 +6,7 @@ import { onceADay, sendPush } from "./push";
 import { weeklyReview } from "./coach/review";
 import { generateWeek } from "./coach/plan";
 import { analyzeActivity } from "./coach/analyze";
+import { waitForBoard } from "./coach/board-wait";
 import { ensureStreams } from "./streams";
 import { kvGet, kvSet } from "./db";
 import { dedupeNotesOnce } from "./coach/notes";
@@ -45,8 +46,9 @@ export async function runScheduledJobs(now = new Date()): Promise<string[]> {
   // ---- Reintentar análisis que fallaron (p. ej. Gemini saturado o sin cupo) ----
   // Los 3 primeros intentos seguidos; después, uno cada 3 horas (así entra cuando se renueva el cupo a las 9:00)
   {
-    const { data } = await db().from("activities").select("id").is("analysis", null).gte("local_date", addDays(today, -3)).not("sport", "in", "(other,descanso)").order("start_time", { ascending: false }).limit(3);
+    const { data } = await db().from("activities").select("id").is("analysis", null).gte("local_date", addDays(today, -3)).not("sport", "in", "(other,descanso)").order("start_time", { ascending: false }).limit(8);
     for (const row of data || []) {
+      if (await waitForBoard(row.id).catch(() => false)) continue; // espera a la pizarra
       const key = `analysis_retry:${row.id}`;
       const raw = await kvGet<number | { tries: number; last: string }>(key);
       const st = typeof raw === "number" ? { tries: raw, last: new Date(0).toISOString() } : raw ?? { tries: 0, last: new Date(0).toISOString() };
@@ -73,13 +75,13 @@ export async function runScheduledJobs(now = new Date()): Promise<string[]> {
     if (plans.length && ready && (await onceADay("morning", today))) {
       const heat = await heatForPlans(plans);
       const what = plans.map((p) => p.title).join(" + ");
-      const estado = { verde: "estado verde", ambar: "estado ámbar", rojo: "estado rojo", sin_datos: "sin datos de recuperación" }[readiness.level];
-      let body = `Hoy: ${what} · ${estado}.`;
+      let body = `Hoy: ${what}${readiness.nota != null ? ` · recuperación ${readiness.nota}/100` : ""}.`;
       const hot = [...heat.values()].find((h) => h.text);
       if (hot) body += ` ${hot.text}`;
       const quality = plans.find(isQuality);
-      if (quality && (readiness.level === "rojo" || (readiness.level === "ambar" && readiness.streakBad >= 2))) {
-        const msg = `Buenos días. Hoy tocaba ${quality.title}, pero ${readiness.reasons.slice(0, 2).join(" y ").toLowerCase()}${readiness.streakBad >= 2 ? `, y no es el primer día` : ""}. Mi propuesta: cambiarlo por un rodaje suave de 40-45 min en Z2 y mover la calidad. ¿Te lo cambio? Contéstame aquí.`;
+      // Solo si lleva 3 días o más con la recuperación baja de verdad. Una mala noche no se comenta.
+      if (quality && readiness.level === "rojo" && readiness.streakBad >= 3) {
+        const msg = `Buenos días. Hoy toca ${quality.title}. Llevas ${readiness.streakBad} días con la recuperación baja, así que tú decides: si te notas bien, adelante con el plan. Si prefieres moverlo, dímelo y te lo cambio.`;
         await db().from("messages").insert({ role: "coach", kind: "morning", content: msg });
         body = msg;
       }

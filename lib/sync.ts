@@ -5,7 +5,9 @@ import { normalizeActivity, PlanHint } from "./activity-map";
 import { getCustomSports, getShoes, getSportOverrides, getWeekTemplate, saveShoes } from "./kvdata";
 import { addDays, localDate } from "./dates";
 import { analyzeActivity } from "./coach/analyze";
+import { waitForBoard } from "./coach/board-wait";
 import { ensureStreams } from "./streams";
+import { refreshVo2 } from "./race-estimate";
 import { sendPush } from "./push";
 import { icuActivities, icuWellness, usingIntervals } from "./intervals-source";
 
@@ -97,6 +99,8 @@ export async function syncGarmin(opts: { analyze?: boolean | "later" } = {}): Pr
   } catch (e) {
     result.errores.push(`salud: ${(e as Error).message}`);
   }
+
+  await refreshVo2().catch(() => null); // para la estimación de carrera (una vez al día)
 
   await kvSet("last_sync", { at: new Date().toISOString(), result });
 
@@ -198,10 +202,15 @@ function int(v: number | null): number | null {
 export async function runAnalyses(newIds: number[]): Promise<{ analizadas: number; errores: string[] }> {
   const out = { analizadas: 0, errores: [] as string[] };
   const today = localDate();
-  const { data: pending } = await db().from("activities").select("id").is("analysis", null).gte("local_date", addDays(today, -3)).order("start_time", { ascending: false }).limit(3);
+  const { data: pending } = await db().from("activities").select("id").is("analysis", null).gte("local_date", addDays(today, -3)).order("start_time", { ascending: false }).limit(8);
   const retry = ((pending || []) as { id: number }[]).map((r) => Number(r.id)).filter((id) => !newIds.includes(id));
-  for (const id of [...newIds.slice(-3), ...retry].slice(0, 3)) {
+  let done = 0;
+  for (const id of [...newIds.slice(-3), ...retry]) {
+    if (done >= 3) break;
     try {
+      // Hybrid y CrossFit: el análisis espera a la pizarra
+      if (await waitForBoard(id)) continue;
+      done++;
       await ensureStreams(id); // parciales por km para el análisis
       const a = await analyzeActivity(id);
       out.analizadas++;

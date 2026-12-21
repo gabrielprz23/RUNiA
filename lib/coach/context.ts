@@ -8,9 +8,11 @@ import { boardToText, normalizeParts } from "../board";
 import { glossaryFor } from "../exercises";
 import { sportCatalog, weekTemplateText } from "../sports";
 import { getPlanLog } from "./plan-changes";
+import { ailmentsText, getAilments } from "./ailments";
 import { hrvTrend } from "../readiness";
-import { shoeTypeLabel } from "../shoe-types";
+import { shoeUsesLabel } from "../shoe-types";
 import { getWeekTemplate, getCustomSports, getCatalog, getBoards, getShoes, shoeKms, getCheckin, getAthlete, getEvents, ageOn, pickNextEvent } from "../kvdata";
+import { estimateRace, estimateText } from "../race-estimate";
 import { getLoads, getPrediction, getReadiness, getWellness, heatForPlans } from "../insights";
 
 export interface CoachContext {
@@ -36,7 +38,7 @@ export function activityLine(a: Activity, board?: Parameters<typeof normalizePar
   if (a.rpe && !opts.blind) parts.push(`RPE ${a.rpe}/10`);
   if (a.feel && !opts.blind) parts.push(`sensación ${a.feel}`);
   if (a.user_note) parts.push(`nota: "${a.user_note}"`);
-  if ((a.sport === "hybrid" || a.sport === "crossfit") && !board) parts.push("SIN PIZARRA (solo hay datos de los tramos de carrera)");
+  if ((a.sport === "hybrid" || a.sport === "crossfit") && !board) parts.push("pizarra aún sin subir (ya se la ha pedido la app: no insistas)");
   if (board) parts.push(`PIZARRA (sesión completa): ${boardToText(normalizeParts(board), board.notas).replace(/\n+/g, " | ")}`);
   if (a.splits?.length) {
     if (a.splits[0].kind === "tramo") {
@@ -113,6 +115,7 @@ export async function buildContext(opts: { focusWeek?: string; messages?: number
   ]);
   const glossary = glossaryFor([...boards.values()].map((b) => normalizeParts(b)), catalog);
   const nextEvent = pickNextEvent(events, today);
+  const estimate = nextEvent ? await estimateRace(nextEvent, today).catch(() => null) : null;
   const age = ageOn(athlete.birth_date, today);
   const [readiness, loadInfo, heat, kms] = await Promise.all([
     getReadiness(today, wellAll),
@@ -121,7 +124,7 @@ export async function buildContext(opts: { focusWeek?: string; messages?: number
     shoeKms(shoes),
   ]);
 
-  const weekLog = await getPlanLog(today).catch(() => []);
+  const [weekLog, ailments] = await Promise.all([getPlanLog(today).catch(() => []), getAilments()]);
   const refs = new Map<string, string>();
   const lineOf = new Map<string, string>();
   plan.forEach((p, i) => {
@@ -190,7 +193,10 @@ export async function buildContext(opts: { focusWeek?: string; messages?: number
     "## SALUD ÚLTIMOS 7 DÍAS",
     well.map((w) => wellnessLine(w, wellAll)).join("\n") || "(sin datos)",
     "",
-    "## ESTADO DE HOY",
+    "## MOLESTIAS ABIERTAS (la única lista que vale)",
+    ailmentsText(ailments, today),
+    "",
+    "## ESTADO DE HOY (informativo)",
     readiness.level === "sin_datos"
       ? "Sin datos suficientes todavía."
       : `${readiness.nota != null ? `Nota de recuperación ${readiness.nota}/100 (${readiness.notaParts.map((p) => `${p.label} ${p.value}`).join(", ")}). ` : ""}${readiness.level.toUpperCase()}${readiness.streakBad >= 2 ? ` (${readiness.streakBad} días seguidos por debajo)` : ""}. ${[...readiness.reasons, ...readiness.positives].join("; ")}`,
@@ -207,8 +213,8 @@ export async function buildContext(opts: { focusWeek?: string; messages?: number
     }).join("\n") || "(sin datos)",
     "",
     "## ZAPATILLAS",
-    shoes.shoes.filter((x) => !x.retired).map((x) => `${x.name} — ${shoeTypeLabel(x.tipo) ?? "tipo sin indicar (dedúcelo por el modelo)"}: ${Math.round(kms.get(x.id) || 0)} km`).join("\n") || "(no tiene zapatillas apuntadas en la app: no recomiendes ninguna; si sale el tema, dile que las añada en Perfil → Zapatillas)",
-    prediction ? `\n## TU ÚLTIMA ESTIMACIÓN\n${prediction.carrera}: ${prediction.tiempo} (${prediction.rango}), ${localDate(prediction.at)}` : "",
+    shoes.shoes.filter((x) => !x.retired).map((x) => `${x.name} — ${shoeUsesLabel(x) ?? "uso sin indicar (dedúcelo por el modelo)"}: ${Math.round(kms.get(x.id) || 0)} km`).join("\n") || "(no tiene zapatillas apuntadas en la app: no recomiendes ninguna; si sale el tema, dile que las añada en Perfil → Zapatillas)",
+    estimate && nextEvent ? `\n## ESTIMACIÓN DE CARRERA (calculada por la app con sus datos; es la que ve él: úsala tal cual, no des otra cifra)\n${estimateText(nextEvent.name, estimate)}` : prediction && prediction.carrera === nextEvent?.name ? `\n## TU ÚLTIMA ESTIMACIÓN\n${prediction.carrera}: ${prediction.tiempo} (${prediction.rango}), ${localDate(prediction.at)}` : "",
     "",
     "## ESTA SEMANA — lo que hay AHORA MISMO en el plan (esto es la verdad; si en la conversación se habló de otra cosa que no aparece aquí, NO se aplicó)",
     thisWeekLines.join("\n"),

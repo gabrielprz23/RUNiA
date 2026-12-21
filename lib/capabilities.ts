@@ -120,7 +120,7 @@ export function computeFromRows(rows: Row[], today: string, maxHr: number | null
   };
 }
 
-async function latestVo2(): Promise<number | null> {
+export async function latestVo2(): Promise<number | null> {
   if (usingIntervals()) return icuVo2().catch(() => null);
   try {
     const today = localDate();

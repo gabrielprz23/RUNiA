@@ -10,7 +10,7 @@ import { isKnownSport } from "@/lib/sports";
 import { rawTypeKey } from "@/lib/activity-map";
 import { syncPlanToIntervals } from "@/lib/intervals";
 import { geocode } from "@/lib/weather";
-import { SHOE_TYPES } from "@/lib/shoe-types";
+import { cleanUses } from "@/lib/shoe-types";
 import { after } from "next/server";
 import { reviewEvent } from "@/lib/coach/event-review";
 
@@ -138,7 +138,7 @@ export async function addShoe(formData: FormData) {
     id: `s${Date.now().toString(36)}`,
     name,
     uso: "",
-    tipo: SHOE_TYPES.some((t) => t.key === formData.get("tipo")) ? String(formData.get("tipo")) : undefined,
+    usos: cleanUses(formData.getAll("usos")),
     start_km: Math.max(0, Number(formData.get("start_km")) || 0),
     since: String(formData.get("since") || "") || localDate(),
   });
@@ -170,14 +170,14 @@ export async function importHistory(formData: FormData) {
   revalidatePath("/perfil/estadisticas");
 }
 
-/** Cambiar el tipo de unas zapatillas. */
-export async function setShoeType(formData: FormData) {
+/** Para qué se usan unas zapatillas (una o varias cosas). */
+export async function setShoeUses(formData: FormData) {
   const id = String(formData.get("id") || "");
-  const tipo = String(formData.get("tipo") || "");
   const d = await getShoes();
   const s = d.shoes.find((x) => x.id === id);
   if (!s) return;
-  s.tipo = SHOE_TYPES.some((t) => t.key === tipo) ? tipo : undefined;
+  s.usos = cleanUses(formData.getAll("usos"));
+  s.tipo = undefined;
   await saveShoes(d);
   revalidatePath("/perfil");
 }

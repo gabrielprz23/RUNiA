@@ -142,7 +142,7 @@ export default function BoardEditor({ id, initial, notas: notasIni, catalog: cat
       </div>
       {!review && (
         <label className="row small" style={{ gap: 8 }}>
-          <input type="checkbox" checked={reanalyze} onChange={(e) => setReanalyze(e.target.checked)} /> Volver a analizar
+          <input type="checkbox" checked={reanalyze} onChange={(e) => setReanalyze(e.target.checked)} /> {initial?.length ? "Volver a analizar" : "Analizar al guardar"}
         </label>
       )}
       <button type="button" className="btn" onClick={save} disabled={busy}>

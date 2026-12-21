@@ -6,6 +6,7 @@ import { CHAT_INSTRUCTIONS, COACH_SYSTEM } from "./prompts";
 import { buildContext } from "./context";
 import { getEvents, saveEvents } from "../kvdata";
 import { localDate } from "../dates";
+import { reportAilment, type AilmentReport } from "./ailments";
 
 interface ChatResponse {
   evento_nuevo?: { nombre?: string; fecha?: string; distancia?: string; prioridad?: string; objetivo?: string | null } | null;
@@ -13,6 +14,7 @@ interface ChatResponse {
   cambios_plan?: PlanChange[];
   propuesta?: { cambios_plan?: PlanChange[]; lo_que_pides?: PlanChange[] } | null;
   recordar?: string | null;
+  molestia?: AilmentReport | null;
   adjunto_resumen?: string | null;
 }
 
@@ -83,6 +85,8 @@ export async function chatWithCoach(userText: string, attachment: ChatAttachment
       }], localDate());
     }
   }
+
+  await reportAilment(res.molestia).catch(() => null);
 
   if (res.recordar && res.recordar.trim()) {
     const { data: p } = await db().from("profile").select("coach_notes").eq("id", 1).single();

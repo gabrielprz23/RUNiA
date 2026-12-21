@@ -43,6 +43,23 @@ function flat(steps: Step[]): Step[] {
   return steps.flatMap((s) => ((s.tipo || "").toLowerCase() === "repetir" && Array.isArray(s.pasos) ? Array.from({ length: Math.min(s.veces || 1, 30) }, () => s.pasos!).flat() : [s]));
 }
 
+const LEVEL: Record<string, number> = { calentamiento: 0.5, enfriamiento: 0.45, recuperacion: 0.28, descanso: 0.2, rodaje: 0.62, carrera: 1, intervalo: 1 };
+
+/** La sesión de un vistazo: el ancho es lo que dura cada parte y la altura, su intensidad. */
+export function WorkoutGraph({ steps, height = 56 }: { steps?: Step[] | null; height?: number }) {
+  if (!Array.isArray(steps) || !steps.length) return null;
+  const bars = flat(normalizeSteps(steps));
+  const many = bars.length > 14;
+  return (
+    <div role="img" aria-label="Estructura del entreno" style={{ display: "flex", alignItems: "flex-end", gap: many ? 2 : 3, height }}>
+      {bars.map((s, i) => {
+        const t = (s.tipo || "").toLowerCase();
+        return <span key={i} style={{ flex: weight(s), minWidth: 3, height: `${(LEVEL[t] ?? 0.7) * 100}%`, borderRadius: many ? 3 : 6, background: COLOR[t] ?? "var(--accent)" }} />;
+      })}
+    </div>
+  );
+}
+
 /** La sesión paso a paso, tal cual se mete en Garmin Connect. */
 export default function WorkoutSteps({ steps, watch }: { steps?: Step[] | null; watch?: { id: string; sentAt: string | null; failed?: boolean } | null }) {
   if (!Array.isArray(steps) || !steps.length) return null;

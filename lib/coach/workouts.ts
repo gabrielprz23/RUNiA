@@ -94,7 +94,7 @@ export const WORKOUT_RULES = `CÓMO ELEGIR LAS SESIONES DE RUNNING (eres un entr
 - VARIEDAD CON SENTIDO: mira su HISTORIAL. No repitas el mismo tipo de calidad dos semanas seguidas salvo en un bloque de 2-3 semanas en el que progresa a propósito (más series, pausa más corta, algo más rápido): dilo en "why" ("semana 2 del bloque: 5 × 1000 en vez de 4"). Después de un bloque, rota a otra cualidad o a otro tipo de la misma familia.
 - Progresión: cada semana un poco más que la anterior en la sesión clave (no todo a la vez), y cada 3-4 semanas una semana de descarga (−20-30 % de volumen).
 - En "why" explica qué cualidad trabaja y por qué ahora (fase, lo que hizo las semanas anteriores, lo que viene).
-- Respeta las advertencias ("Ojo") y sus molestias: si tiene la rodilla tocada, evita bajadas, cuestas medias y volumen alto de intensidad; prioriza umbral y aeróbico.`;
+- Respeta las advertencias ("Ojo"). Solo si hay una MOLESTIA ABIERTA en el contexto, evita el tipo de sesión que la agrave (p. ej. rodilla: bajadas y cuestas medias); el resto, normal.`;
 
 /** Deja target.tipo solo si es un id de la biblioteca (y solo en running). */
 export function cleanTipo<T extends Record<string, unknown> | null | undefined>(target: T, sport: string | undefined): T {

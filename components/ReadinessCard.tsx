@@ -4,10 +4,12 @@ import type { Readiness } from "@/lib/readiness";
 import type { Checkin } from "@/lib/readiness";
 import CheckinCard from "./CheckinCard";
 
-const TITLE = { verde: "Listo para entrenar", ambar: "Precaución", rojo: "Toca recuperar", sin_datos: "Estado de hoy" } as const;
+const TITLE = { verde: "Recuperado", ambar: "Recuperación parcial", rojo: "Recuperación baja", sin_datos: "Estado de hoy" } as const;
 
 const LEVELS = ["rojo", "ambar", "verde"] as const;
 const LEVEL_COLOR = { rojo: "var(--danger)", ambar: "#D99A06", verde: "var(--ok)", sin_datos: "var(--rest)" } as const;
+
+const partColor = (p: number) => (p >= 70 ? "var(--ok)" : p >= 45 ? "#D99A06" : "var(--danger)");
 
 /** Anillo con la nota 0-100, del color del semáforo. Sin nota, el semáforo en tres arcos. */
 function Ring({ level, nota, size = 88 }: { level: Readiness["level"]; nota: number | null; size?: number }) {
@@ -39,7 +41,8 @@ function Ring({ level, nota, size = 88 }: { level: Readiness["level"]; nota: num
   );
 }
 
-export default function ReadinessCard({ r, checkin, header = true }: { r: Readiness; checkin: Checkin | null; header?: boolean }) {
+/** Tarjeta completa (pantalla de Recuperación). */
+export default function ReadinessCard({ r, checkin }: { r: Readiness; checkin: Checkin | null }) {
   const m = r.metrics;
   const part = (l: string) => r.notaParts.find((p) => p.label === l)?.value;
   const tiles: { v: string; u: string; l: string; s?: string; p?: number }[] = [];
@@ -48,15 +51,9 @@ export default function ReadinessCard({ r, checkin, header = true }: { r: Readin
   if (m.rhr != null) tiles.push({ v: String(m.rhr), u: "ppm", l: "FC reposo", p: part("FC en reposo"), s: m.rhrBase ? `${m.rhr - Math.round(m.rhrBase) > 0 ? "+" : ""}${m.rhr - Math.round(m.rhrBase)} vs media` : undefined });
   if (m.bb != null) tiles.push({ v: String(m.bb), u: "", l: "Body Battery", s: "máx. del día", p: part("Body Battery") });
   return (
-    <section className="stack-md" style={{ gap: 12, marginTop: header ? 10 : 0 }}>
-      {header && (
-        <div className="between" style={{ alignItems: "baseline" }}>
-          <h2 className="h2 display">Recuperación</h2>
-          <Link href="/recuperacion" className="small" style={{ fontWeight: 700 }}>Ver más</Link>
-        </div>
-      )}
+    <section className="stack-md" style={{ gap: 12 }}>
       <div className="row" style={{ gap: 16 }}>
-        <Ring level={r.level} nota={r.nota} size={header ? 88 : 140} />
+        <Ring level={r.level} nota={r.nota} size={140} />
         <div className="stack" style={{ gap: 4, minWidth: 0 }}>
           <span className="row" style={{ gap: 6 }}>
             <span className={`light ${r.level}`} aria-hidden="true" />
@@ -77,7 +74,7 @@ export default function ReadinessCard({ r, checkin, header = true }: { r: Readin
               {t.p != null && (
                 <span className="row" style={{ gap: 6, marginTop: "auto", paddingTop: 4 }} aria-label={`Puntúa ${t.p} de 100`}>
                   <span style={{ flex: 1, height: 4, borderRadius: 2, background: "var(--track)" }}>
-                    <span style={{ display: "block", width: `${t.p}%`, height: 4, borderRadius: 2, background: t.p >= 70 ? "var(--ok)" : t.p >= 45 ? "#D99A06" : "var(--danger)" }} />
+                    <span style={{ display: "block", width: `${t.p}%`, height: 4, borderRadius: 2, background: partColor(t.p) }} />
                   </span>
                   <b className="micro" style={{ fontVariantNumeric: "tabular-nums" }}>{t.p}</b>
                 </span>
@@ -100,6 +97,46 @@ export default function ReadinessCard({ r, checkin, header = true }: { r: Readin
       ) : (
         <CheckinCard />
       )}
+    </section>
+  );
+}
+
+/** Resumen para la pantalla de Hoy: la nota y una barra por indicador. El detalle está en Recuperación. */
+export function ReadinessSummary({ r }: { r: Readiness }) {
+  const m = r.metrics;
+  const part = (l: string) => r.notaParts.find((p) => p.label === l)?.value ?? null;
+  const rows = [
+    { l: "VFC", v: m.hrv != null ? `${m.hrv} ms` : null, p: part("VFC") },
+    { l: "Sueño", v: m.sleepH != null ? `${m.sleepH.toString().replace(".", ",")} h` : null, p: part("Sueño") },
+    { l: "FC reposo", v: m.rhr != null ? `${m.rhr} ppm` : null, p: part("FC en reposo") },
+    { l: "Body Battery", v: m.bb != null ? String(m.bb) : null, p: part("Body Battery") },
+  ].filter((x) => x.v != null);
+  return (
+    <section className="stack-md" style={{ gap: 12, marginTop: 10 }}>
+      <div className="between" style={{ alignItems: "baseline" }}>
+        <h2 className="h2 display">Recuperación</h2>
+        <Link href="/recuperacion" className="small" style={{ fontWeight: 700 }}>Ver más</Link>
+      </div>
+      <Link href="/recuperacion" className="row" style={{ gap: 20, color: "var(--ink)" }}>
+        <div className="stack" style={{ gap: 6, alignItems: "center", flex: "none" }}>
+          <Ring level={r.level} nota={r.nota} size={112} />
+          <span className="xs" style={{ fontWeight: 700 }}>{TITLE[r.level]}</span>
+        </div>
+        {rows.length > 0 ? (
+          <div className="stack" style={{ gap: 10, flex: 1, minWidth: 0 }}>
+            {rows.map((x) => (
+              <div key={x.l} className="stack" style={{ gap: 4 }}>
+                <span className="between" style={{ alignItems: "baseline" }}>
+                  <span className="xs muted">{x.l}</span><b className="small" style={{ fontVariantNumeric: "tabular-nums" }}>{x.v}</b>
+                </span>
+                <span style={{ height: 5, borderRadius: 3, background: "var(--track)" }}>
+                  {x.p != null && <span style={{ display: "block", width: `${x.p}%`, height: 5, borderRadius: 3, background: partColor(x.p) }} />}
+                </span>
+              </div>
+            ))}
+          </div>
+        ) : <span className="small muted">{r.summary}</span>}
+      </Link>
     </section>
   );
 }

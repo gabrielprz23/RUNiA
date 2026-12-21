@@ -38,7 +38,7 @@ export default async function Recuperacion() {
           <h1 className="h1 display">Recuperación</h1>
         </header>
 
-        <ReadinessCard r={readiness} checkin={checkin} header={false} />
+        <ReadinessCard r={readiness} checkin={checkin} />
 
         <section className="stack-md" style={{ gap: 22, marginTop: 14 }}>
           <div className="between">

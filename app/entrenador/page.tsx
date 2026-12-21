@@ -39,7 +39,7 @@ export default async function Entrenador() {
       </div>
       <main className="screen" style={{ paddingTop: 14, gap: 12, paddingBottom: "calc(env(safe-area-inset-bottom) + 170px)" }}>
         {msgs.length === 0 && (
-          <div className="bubble coach-b">¡Hola! Soy tu entrenador. Cuéntame cómo estás, o pídeme que prepare tu semana. Si me cuentas algo que deba recordar (una molestia, un cambio de horario…), me lo apunto.</div>
+          <div className="bubble coach-b">¡Hola! Soy tu entrenador. Cuéntame cómo estás, o pídeme que prepare tu semana. Si me cuentas algo que deba recordar (un cambio de horario, un objetivo nuevo…), me lo apunto.</div>
         )}
         {msgs.map((m) => {
           const day = localDate(m.created_at);

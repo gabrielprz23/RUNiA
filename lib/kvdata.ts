@@ -2,6 +2,7 @@ import "server-only";
 import { db, kvGet, kvSet } from "./db";
 import type { Checkin } from "./readiness";
 import { mergeCatalog, type Exercise } from "./exercises";
+import { shoeRank, shoeUses } from "./shoe-types";
 import { DEFAULT_WEEK, type CustomSport, type WeekTemplate } from "./sports";
 
 // ---------- Check-in "¿cómo vienes?" ----------
@@ -30,7 +31,7 @@ export async function getBoards(ids: number[]): Promise<Map<number, Board>> {
 }
 
 // ---------- Zapatillas ----------
-export interface Shoe { id: string; name: string; uso: string; start_km: number; since: string; retired?: boolean; retired_at?: string; tipo?: string }
+export interface Shoe { id: string; name: string; uso: string; start_km: number; since: string; retired?: boolean; retired_at?: string; /** Antiguo (un solo tipo); ahora se usa usos. */ tipo?: string; usos?: string[] }
 export interface ShoeData { shoes: Shoe[]; defaults: Record<string, string>; assign: Record<string, string>; version?: number }
 
 const EMPTY_SHOES: ShoeData = { shoes: [], defaults: {}, assign: {}, version: 2 };
@@ -43,34 +44,27 @@ export const saveShoes = (d: ShoeData) => kvSet("shoes", d);
 /**
  * Con qué zapatillas se hizo una actividad:
  * 1) las que eligió él a mano o recomendó el entrenador para esa sesión;
- * 2) si no, las que tocan por su tipo (rodaje para correr, gimnasio para hybrid/CrossFit…);
+ * 2) si no, las que tocan por su uso (rodaje para correr, las de hybrid para el hybrid…);
  * 3) si no tienen tipo, las que tenía "por defecto" (ajuste antiguo).
  */
 export function shoeFor(d: ShoeData, activity: { id: number; sport: string; local_date: string }): Shoe | null {
   const manual = d.assign[String(activity.id)];
   if (manual) return d.shoes.find((s) => s.id === manual) ?? null;
   const usable = d.shoes.filter((s) => s.since <= activity.local_date && (!s.retired || activity.local_date < (s.retired_at ?? "0000")));
-  const order = SHOE_DEFAULT_ORDER[activity.sport];
   // Lo de antes de existir los tipos se queda como estaba (no cambian los km ya contados)
-  if (order && activity.local_date >= SHOE_TYPES_SINCE) {
-    for (const tipo of order) {
-      const hit = usable.filter((s) => s.tipo === tipo).sort((a, b) => (a.since < b.since ? 1 : -1))[0];
-      if (hit) return hit;
-    }
+  if (activity.local_date >= SHOE_TYPES_SINCE) {
+    const hit = usable
+      .map((s) => ({ s, r: shoeRank(s, activity.sport) }))
+      .filter((x): x is { s: Shoe; r: number } => x.r != null)
+      .sort((a, b) => a.r - b.r || (a.s.since < b.s.since ? 1 : -1))[0];
+    if (hit) return hit.s;
   }
   const legacy = d.shoes.find((s) => s.id === d.defaults[activity.sport]);
   if (!legacy || activity.local_date < legacy.since) return null;
-  return activity.local_date < SHOE_TYPES_SINCE || !legacy.tipo ? legacy : null;
+  return activity.local_date < SHOE_TYPES_SINCE || !shoeUses(legacy).length ? legacy : null;
 }
 
 const SHOE_TYPES_SINCE = "2026-12-14";
-
-// Qué tipo de zapatilla se da por hecho en cada deporte, por orden de preferencia
-const SHOE_DEFAULT_ORDER: Record<string, string[]> = {
-  running: ["diario", "mixta", "ritmo", "trail"],
-  hybrid: ["gym", "mixta", "diario"],
-  crossfit: ["gym", "mixta", "diario"],
-};
 
 export async function shoeKms(d: ShoeData): Promise<Map<string, number>> {
   const since = d.shoes.reduce((m, s) => (s.since < m ? s.since : m), "9999");

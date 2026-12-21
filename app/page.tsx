@@ -1,4 +1,4 @@
-import { FAMILY_LABEL, trainingPhase, workoutById } from "@/lib/coach/workouts";
+import { trainingPhase } from "@/lib/coach/workouts";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { isOnboarded } from "@/lib/onboarding";
@@ -13,15 +13,17 @@ const ORDER = BASE_SPORTS.map((s) => s.key);
 import { IconCheck, IconUser } from "@/components/icons";
 import { db } from "@/lib/db";
 import { DAY_SHORT, daysBetween, greeting, localDate, longDate, shortDate, weekStart } from "@/lib/dates";
-import { hoursMin, km } from "@/lib/format";
+import { hoursMin, km, pace } from "@/lib/format";
 import { getProfile, getWeek, weekStats } from "@/lib/queries";
 import { SPORT_LABEL, type Activity, type PlannedWorkout } from "@/lib/types";
-import ReadinessCard from "@/components/ReadinessCard";
-import WorkoutSteps from "@/components/WorkoutSteps";
+import { ReadinessSummary } from "@/components/ReadinessCard";
+import { WorkoutGraph } from "@/components/WorkoutSteps";
+import SendToWatch from "@/components/SendToWatch";
+import { needsBoard } from "@/lib/coach/board-wait";
 import { watchInfo } from "@/lib/watch";
 import { heatForPlans, getWellness } from "@/lib/insights";
 import { computeReadiness } from "@/lib/readiness";
-import { getCheckin, getEvents, pickNextEvent } from "@/lib/kvdata";
+import { getBoards, getCheckin, getEvents, pickNextEvent } from "@/lib/kvdata";
 import { activityStreak, type StreakBase } from "@/lib/streak";
 import { kvGet, kvSet } from "@/lib/db";
 import { addDays } from "@/lib/dates";
@@ -58,7 +60,7 @@ export default async function Hoy() {
   const readiness = computeReadiness(wellness.filter((x) => x.date <= today), today, checkin);
   const streak = { weeks: activityStreak(((actDates || []) as { local_date: string }[]).map((r) => r.local_date), today, streakBase) };
   const todayView = days.find((d) => d.date === today)!;
-  const heat = await heatForPlans(todayView.plans);
+  const [heat, boards] = await Promise.all([heatForPlans(todayView.plans), getBoards(todayView.activities.map((x) => x.id))]);
   const stats = weekStats(days);
   // Leyenda: solo los deportes de esta semana y de las últimas semanas
   const recent = new Set<string>([
@@ -88,22 +90,6 @@ export default async function Hoy() {
 
         <GoalBlock goal={aRace ?? nextEvent ?? null} isA={!!aRace} today={today} phase={phase}
           before={aRace && nextEvent && nextEvent.id !== aRace.id ? nextEvent : null} />
-
-        {todayView.plans.length === 0 ? (
-          <section className="stack-md" style={{ marginTop: 8 }}>
-            <span className="label" style={{ color: "var(--accent-ink)" }}>Hoy</span>
-            {hasPlan ? (
-              <><h2 className="h1 display">Descanso</h2><p className="body muted">Hoy toca descansar.</p></>
-            ) : (
-              <>
-                <p className="body">Todavía no hay plan para esta semana. Tu entrenador la prepara con tus datos y tu semana fija.</p>
-                <PlanButton week={ws} />
-              </>
-            )}
-          </section>
-        ) : (
-          todayView.plans.map((p) => <TodayCard key={p.id} plan={p} activities={todayView.activities} heat={heat.get(p.id)} watch={watchFor(p)} />)
-        )}
 
         <section className="stack-md" style={{ marginTop: 10 }}>
           <div className="between" style={{ alignItems: "baseline" }}>
@@ -140,7 +126,32 @@ export default async function Hoy() {
           </div>
         </section>
 
-        <ReadinessCard r={readiness} checkin={checkin} />
+        {todayView.plans.length === 0 ? (
+          <section className="stack-md" style={{ marginTop: 10 }}>
+            <h2 className="h2 display">Hoy</h2>
+            {hasPlan ? (
+              <div className="card tight"><b className="h3">Descanso</b></div>
+            ) : (
+              <>
+                <p className="body">Esta semana todavía no tiene plan.</p>
+                <PlanButton week={ws} />
+              </>
+            )}
+          </section>
+        ) : (
+          <section className="stack-md" style={{ gap: 10, marginTop: 10 }}>
+            <div className="between" style={{ alignItems: "baseline" }}>
+              <h2 className="h2 display">Hoy</h2>
+              <Link href="/plan#hoy" className="small" style={{ fontWeight: 700 }}>Ver entreno</Link>
+            </div>
+            {todayView.plans.map((p) => {
+              const act = todayView.activities.find((x) => x.id === p.activity_id);
+              return <TodaySummary key={p.id} plan={p} activity={act} heat={heat.get(p.id)} watch={watchFor(p)} missingBoard={!!act && needsBoard(act.sport) && !boards.has(act.id)} />;
+            })}
+          </section>
+        )}
+
+        <ReadinessSummary r={readiness} />
       </main>
       <TabBar />
     </>
@@ -164,7 +175,7 @@ function GoalBlock({ goal, isA, today, phase, before }: { goal: Goal | null; isA
         <div className="stack" style={{ gap: 3, minWidth: 0 }}>
           <span className="label" style={{ color: "var(--accent-ink)" }}>{isA ? "Tu objetivo" : "Próxima carrera"}</span>
           <b className="h3">{goal.name}</b>
-          <span className="small muted">{shortDate(goal.date)}{goal.distance ? ` · ${goal.distance}` : ""}{phase ? ` · Fase ${PHASES.find((p) => p.key === phase)?.label.toLowerCase() || "puesta a punto"}` : ""}</span>
+          <span className="small muted">{shortDate(goal.date)}{goal.distance ? ` · ${goal.distance}` : ""}{phase ? ` · ${({ base: "Fase base", desarrollo: "Fase de desarrollo", especifico: "Fase específica" } as Record<string, string>)[phase] ?? "Puesta a punto"}` : ""}</span>
         </div>
         <div className="stack" style={{ alignItems: "flex-end", gap: 0, flex: "none" }}>
           <span className="num-lg" style={{ color: "var(--accent-ink)" }}>{days === 0 ? "¡Hoy!" : n}</span>
@@ -251,71 +262,52 @@ function WeekBars({ days, today }: { days: import("@/lib/queries").DayView[]; to
   );
 }
 
-function TodayCard({ plan, activities, heat, watch }: { plan: PlannedWorkout; activities: Activity[]; heat?: HeatAdvice; watch?: { id: string; sentAt: string | null; failed?: boolean } | null }) {
-  const t = (plan.target || {}) as { distancia_km?: number; duracion_min?: number; ritmo?: string; zona?: string; pasos?: never[]; zapatilla?: string; tipo?: string };
-  const done = plan.status === "done" || activities.some((a) => a.id === plan.activity_id);
-  const w = workoutById(t.tipo);
-  const big = t.distancia_km ? { v: String(t.distancia_km).replace(".", ","), u: "km" } : t.duracion_min ? { v: String(t.duracion_min), u: "min" } : null;
-  const facts: [string, string][] = [];
-  if (t.distancia_km && t.duracion_min) facts.push(["Duración", `~${t.duracion_min} min`]);
-  if (t.ritmo) facts.push(["Ritmo", t.ritmo]);
-  if (t.zona) facts.push(["Intensidad", t.zona]);
+/** El entreno de hoy de un vistazo. La explicación completa está en Plan. */
+function TodaySummary({ plan, activity, heat, watch, missingBoard }: { plan: PlannedWorkout; activity?: Activity; heat?: HeatAdvice; watch?: { id: string; sentAt: string | null; failed?: boolean } | null; missingBoard?: boolean }) {
+  const t = (plan.target || {}) as { distancia_km?: number; duracion_min?: number; ritmo?: string; zona?: string; pasos?: never[] };
+  const done = plan.status === "done" || !!activity;
+  const rest = plan.sport === "descanso";
+  const color = rest ? "var(--rest)" : sportColor(plan.sport);
+  // Hecho: lo que ha salido. Pendiente: lo que toca.
+  const facts: { v: string; u: string; l: string }[] = [];
+  if (activity) {
+    if (activity.distance_m && activity.sport === "running") facts.push({ v: km(activity.distance_m), u: "km", l: "distancia" });
+    if (activity.duration_s) facts.push({ v: hoursMin(Number(activity.sport === "running" ? activity.duration_s : activity.elapsed_s || activity.duration_s)), u: "", l: "tiempo" });
+    if (activity.sport === "running" && activity.avg_speed) facts.push({ v: pace(activity.avg_speed), u: "/km", l: "ritmo" });
+    else if (activity.avg_hr) facts.push({ v: String(activity.avg_hr), u: "ppm", l: "FC media" });
+  } else {
+    if (t.distancia_km) facts.push({ v: String(t.distancia_km).replace(".", ","), u: "km", l: "distancia" });
+    const pc = String(t.ritmo ?? "").match(/\d{1,2}:\d{2}(?:\s*[-–]\s*\d{1,2}:\d{2})?/)?.[0];
+    if (pc) facts.push({ v: pc.replace(/\s*[-–]\s*/, "–"), u: "/km", l: "ritmo" });
+    if (t.duracion_min && facts.length < 2) facts.push({ v: String(t.duracion_min), u: "min", l: "duración" });
+    const z = String(t.zona ?? "").match(/Z\d(?:\s*[-–]\s*Z?\d)?/i)?.[0];
+    if (z) facts.push({ v: z.toUpperCase().replace(/\s/g, ""), u: "", l: "zona" });
+  }
   return (
-    <section className="stack-md" style={{ gap: 12, marginTop: 8 }}>
-      <div className="between">
-        <span className="label" style={{ color: "var(--accent-ink)" }}>
-          {plan.slot === "manana" ? "Hoy por la mañana" : plan.slot === "tarde" ? "Hoy por la tarde" : "Hoy"} · {SPORT_LABEL[plan.sport] ?? plan.sport}
-        </span>
-        {done && <span className="chip padel">Hecho ✓</span>}
+    <div className="card" style={{ gap: 14 }}>
+      <div className="between" style={{ alignItems: "flex-start", gap: 12 }}>
+        <Link href={activity ? `/actividades/${activity.id}` : "/plan#hoy"} className="stack" style={{ gap: 4, minWidth: 0, color: "var(--ink)" }}>
+          <span className="label" style={{ color }}>
+            {[plan.slot === "manana" ? "Mañana" : plan.slot === "tarde" ? "Tarde" : null, SPORT_LABEL[plan.sport] ?? plan.sport].filter(Boolean).join(" · ")}
+          </span>
+          <b className="h3">{plan.title}</b>
+        </Link>
+        {done ? <span aria-label="Hecho" style={{ width: 28, height: 28, borderRadius: 14, background: "var(--ok)", display: "inline-flex", alignItems: "center", justifyContent: "center", flex: "none" }}><IconCheck color="#fff" /></span>
+          : watch ? <span style={{ flex: "none", margin: "-6px -8px 0 0" }}><SendToWatch id={watch.id} sentAt={watch.sentAt} failed={watch.failed} /></span> : null}
       </div>
-      <h2 className="h1 display">{plan.title}</h2>
-      {w && <span className="chip descanso" style={{ color: "var(--body)" }}>{FAMILY_LABEL[w.familia]} · {w.nombre}</span>}
-      {(big || facts.length > 0) && (
-        <div className="row" style={{ gap: 20, alignItems: "flex-end" }}>
-          {big && (
-            <div className="row" style={{ gap: 4, alignItems: "baseline", flex: "none" }}>
-              <span className="num-hero" style={{ color: "var(--accent)" }}>{big.v}</span>
-              <span className="unit-lg">{big.u}</span>
+      {facts.length > 0 && (
+        <div className="row" style={{ gap: 22, alignItems: "flex-end", flexWrap: "wrap", rowGap: 8 }}>
+          {facts.map((f, i) => (
+            <div key={f.l} className="stack" style={{ gap: 2 }}>
+              <span className={i ? "num-md" : "num-lg"} style={i ? undefined : { color: "var(--accent-ink)" }}>{f.v}{f.u && <span className="unit"> {f.u}</span>}</span>
+              <span className="xs muted">{f.l}</span>
             </div>
-          )}
-          {facts.length > 0 && (
-            <div className="stack" style={{ gap: 0, flex: 1, minWidth: 0 }}>
-              {facts.map(([k, v], i) => (
-                <div key={k} className="between" style={{ padding: "8px 0", borderBottom: i < facts.length - 1 ? "1px solid var(--border)" : undefined, alignItems: "baseline" }}>
-                  <span className="small muted">{k}</span>
-                  <b className="val" style={{ textAlign: "right" }}>{v}</b>
-                </div>
-              ))}
-            </div>
-          )}
+          ))}
         </div>
       )}
-      {!done && <WorkoutSteps steps={t.pasos} watch={watch} />}
-      {plan.details && <p className="body" style={{ color: "var(--ink)" }}>{plan.details}</p>}
-      {!done && heat?.text && <div className="note">{heat.text}</div>}
-      {plan.why && (
-        <div className="stack" style={{ gap: 4 }}>
-          <span className="label" style={{ color: "var(--accent-ink)" }}>Por qué hoy</span>
-          <p className="body">{plan.why}</p>
-        </div>
-      )}
-      {t.zapatilla && <ShoeLine name={t.zapatilla} />}
-      <div className="row" style={{ gap: 10 }}>
-        <Link href="/plan" className="btn">Ver la semana</Link>
-        <Link href="/entrenador" className="btn secondary">Cambiar entreno</Link>
-      </div>
-    </section>
-  );
-}
-
-/** La zapatilla que recomienda el entrenador para esta sesión. */
-function ShoeLine({ name }: { name: string }) {
-  return (
-    <div className="row small" style={{ gap: 8, color: "var(--muted)" }}>
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d="M3 17h18v-2.5c0-1.2-.9-2.2-2.1-2.4l-4.4-.7-3.2-4.2A1.5 1.5 0 0 0 10.1 6.6L9 9 6.5 7.5 3 10z" /><path d="M3 17v2h18v-2" />
-      </svg>
-      <span>Con las <b style={{ color: "var(--ink)" }}>{name}</b></span>
+      {!done && <WorkoutGraph steps={t.pasos} />}
+      {!done && heat?.text && heat.level !== "frio" && <span className="xs muted">Calor previsto: {Math.round(heat.feels)}° a las {heat.hour}:00</span>}
+      {missingBoard && activity && <Link href={`/actividades/${activity.id}#pizarra`} className="small" style={{ fontWeight: 700 }}>Añadir la pizarra para el análisis</Link>}
     </div>
   );
 }

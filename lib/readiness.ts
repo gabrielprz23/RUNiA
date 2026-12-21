@@ -223,11 +223,11 @@ export function computeReadiness(wellness: Wellness[], today: string, checkin: C
       ? "Todo en orden: entrena según el plan."
       : level === "ambar"
         ? streakBad >= 2
-          ? "Llevas varios días por debajo de lo tuyo. Si hoy toca calidad, mejor bájala a rodaje suave."
-          : "Algún indicador flojo, pero es un solo día. Haz el entreno y escucha a tus sensaciones."
+          ? "Varios días algo por debajo de tus valores habituales. Puedes seguir el plan; si el entreno se hace cuesta arriba, ya sabes por qué."
+          : "Algún indicador por debajo de lo habitual. No cambia nada: entrena según el plan."
         : streakBad >= 2
-          ? "Tu cuerpo lleva días pidiendo descanso. Hoy, suave o descanso."
-          : "Hoy vienes tocado. Si toca calidad, cámbiala por algo suave; si toca suave, acórtalo.";
+          ? "Varios días con la recuperación baja. Si te notas bien, sigue el plan; si no, es buen momento para mover la sesión exigente."
+          : "Recuperación baja, pero es un solo día. Puedes entrenar según el plan: quizá las sensaciones no sean las mejores.";
 
   // no tocar siglas como VFC o FC
   const lower = (x: string) => (/^[A-ZÁÉÍÓÚ][a-záéíóúñ]/.test(x) && !/^Body Battery/.test(x) ? x.charAt(0).toLowerCase() + x.slice(1) : x);
@@ -235,9 +235,9 @@ export function computeReadiness(wellness: Wellness[], today: string, checkin: C
   const summary =
     level === "verde"
       ? s.positives.length
-        ? `Estás bien: ${list(s.positives.slice(0, 3).map(lower))}.${s.reasons.length ? ` Solo ojo con: ${lower(s.reasons[0])}.` : ""}`
+        ? `Estás bien: ${list(s.positives.slice(0, 3).map(lower))}.${s.reasons.length ? ` Por debajo de lo habitual: ${lower(s.reasons[0])}.` : ""}`
         : "No veo nada raro en tus datos."
-      : `${level === "rojo" ? "Hoy vienes tocado" : "Hoy no estás al 100%"} porque ${list(s.reasons.slice(0, 3).map(lower))}.${s.positives.length ? ` A favor: ${lower(s.positives[0])}.` : ""}`;
+      : `${level === "rojo" ? "Recuperación baja" : "Recuperación parcial"}: ${list(s.reasons.slice(0, 3).map(lower))}.${s.positives.length ? ` A favor: ${lower(s.positives[0])}.` : ""}`;
 
   // La nota y el semáforo no se pueden contradecir: cada color tiene su franja
   const rs = recoveryScore(s.metrics, checkin);

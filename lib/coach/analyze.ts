@@ -14,11 +14,12 @@ import { addDays } from "../dates";
 import { upsertLearned } from "./notes";
 import { sportLabel } from "../sports";
 import { effortRules } from "./effort";
+import { reportAilment, type AilmentReport } from "./ailments";
 
 // Deportes con análisis completo; el resto, análisis corto centrado en carga y en el plan de running
 const DEEP = new Set(["running", "hybrid", "crossfit"]);
 
-interface AnalysisResponse extends Analysis { mensaje: string }
+interface AnalysisResponse extends Analysis { mensaje: string; molestia?: AilmentReport | null }
 
 /** Últimas sesiones del mismo tipo y distancia parecida, para comparar. */
 async function similarSessions(a: Activity): Promise<Similar[]> {
@@ -127,7 +128,7 @@ export async function analyzeActivity(activityId: number): Promise<Analysis & { 
     messages: [
       {
         role: "user",
-        content: `CONTEXTO:\n${ctx.text}\n\n## ACTIVIDAD A ANALIZAR\n${activityLine(activity, board, { blind: true })}\n\n## MÉTRICAS CALCULADAS (exactas)\n${metrics}${history ? `\n\n## SUS ÚLTIMAS SESIONES DE ${sportLabel(activity.sport).toUpperCase()} (para comparar)\n${history}` : ""}\n\n## PLANIFICADO ESE DÍA\n${plannedText}\n\n${effortRules(activity.sport, sportLabel(activity.sport))}\n\n${ANALYSIS_INSTRUCTIONS}${DEEP.has(activity.sport) ? "" : `\n\nOJO: esta actividad es de ${sportLabel(activity.sport)}, no de running. Haz un análisis CORTO (cada campo en 1-2 frases, "claves" con 2-3 puntos como mucho): intensidad y carga por la FC y la duración, y sobre todo cómo afecta a su plan de running y a su recuperación de los próximos días. No analices técnica ni ritmos de ese deporte.`}`,
+        content: `CONTEXTO:\n${ctx.text}\n\n## ACTIVIDAD A ANALIZAR\n${activityLine(activity, board, { blind: true })}\n\n## MÉTRICAS CALCULADAS (exactas)\n${metrics}${history ? `\n\n## SUS ÚLTIMAS SESIONES DE ${sportLabel(activity.sport).toUpperCase()} (para comparar)\n${history}` : ""}\n\n## PLANIFICADO ESE DÍA\n${plannedText}\n\n${effortRules(activity.sport, sportLabel(activity.sport))}\n\n${ANALYSIS_INSTRUCTIONS}${DEEP.has(activity.sport) ? "" : `\n\nOJO: esta actividad es de ${sportLabel(activity.sport)}, no de running. Haz un análisis CORTO (cada campo en 1-2 frases, "claves" con 2-3 puntos como mucho): intensidad y carga por la FC y la duración, y qué le aporta. No propongas suavizar los próximos entrenos por esto salvo que haya un choque claro. No analices técnica ni ritmos de ese deporte.`}`,
       },
     ],
     maxTokens: 3500,
@@ -150,6 +151,9 @@ export async function analyzeActivity(activityId: number): Promise<Analysis & { 
   };
 
   await db().from("activities").update({ analysis, analyzed_at: new Date().toISOString() }).eq("id", activityId);
+
+  // Si en la nota del entreno cuenta una molestia (o que ya se le ha pasado), se apunta
+  if (activity.user_note) await reportAilment(result.molestia).catch(() => null);
 
   // Lo que aprende de ti: una nota por actividad (si se reanaliza, se actualiza en su sitio)
   if (analysis.aprendido) await upsertLearned(activityId, activity.local_date, analysis.aprendido).catch(() => null);

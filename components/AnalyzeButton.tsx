@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 
-export default function AnalyzeButton({ id, label = "Analizar" }: { id: number; label?: string }) {
+export default function AnalyzeButton({ id, label = "Analizar", subtle = false }: { id: number; label?: string; subtle?: boolean }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const run = async () => {
@@ -21,7 +21,7 @@ export default function AnalyzeButton({ id, label = "Analizar" }: { id: number; 
   };
   return (
     <div className="stack">
-      <button className="btn secondary" onClick={run} disabled={busy}>{busy ? "Analizando…" : label}</button>
+      <button className={subtle ? "link-btn xs" : "btn secondary"} style={subtle ? { color: "var(--muted)", fontWeight: 500, alignSelf: "center" } : undefined} onClick={run} disabled={busy}>{busy ? "Analizando…" : label}</button>
       {busy && <span className="xs muted" style={{ textAlign: "center" }}>Un análisis completo puede tardar 1-2 minutos. No cierres la app.</span>}
       {err && <span className="error">{err}</span>}
     </div>
