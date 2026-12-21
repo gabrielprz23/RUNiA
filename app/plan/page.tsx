@@ -139,11 +139,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
         )}
 
         {hasPlan && !isPast && (
-          <details className="card tight">
-            <summary className="small" style={{ cursor: "pointer", fontWeight: 600 }}>Regenerar el plan semanal</summary>
-            <p className="body small">Se vuelven a planificar las sesiones pendientes de la semana. Las sesiones ya realizadas no se modifican.</p>
-            <PlanButton week={ws} label="Regenerar plan" />
-          </details>
+          <PlanButton week={ws} label="Regenerar el plan de la semana" subtle />
         )}
       </main>
       <Composer placeholder="¿Has cambiado algo? Cuéntaselo…" goToChat />

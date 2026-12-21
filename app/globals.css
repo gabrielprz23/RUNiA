@@ -172,6 +172,7 @@ button, input, textarea, select { font: inherit; color: inherit; }
   display: inline-flex; align-items: center; justify-content: center; cursor: pointer; color: var(--ink); flex: none;
 }
 .link-btn { background: none; border: 0; padding: 0; color: var(--accent-ink); font-weight: 600; font-size: 13px; cursor: pointer; min-height: 28px; }
+.link-btn.xs { font-size: 12px; }
 
 .field { display: flex; flex-direction: column; gap: 6px; }
 .field label { font-size: 13px; font-weight: 600; color: var(--body); }
