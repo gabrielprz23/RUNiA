@@ -4,7 +4,7 @@ import type { Checkin } from "./readiness";
 import { mergeCatalog, type Exercise } from "./exercises";
 import { shoeRank, shoeUses } from "./shoe-types";
 import { addDays, localDate } from "./dates";
-import { DEFAULT_STRENGTH, type SportPause, type StrengthPrefs } from "./strength";
+import type { SportPause } from "./strength";
 import { DEFAULT_WEEK, type CustomSport, type WeekTemplate } from "./sports";
 
 // ---------- Check-in "¿cómo vienes?" ----------
@@ -138,8 +138,6 @@ export const getCustomSports = async () => (await kvGet<CustomSport[]>("sports_c
 export const saveCustomSports = (list: CustomSport[]) => kvSet("sports_custom", list);
 export const getWeekTemplate = async () => (await kvGet<WeekTemplate>("week_template")) ?? DEFAULT_WEEK;
 export const saveWeekTemplate = (t: WeekTemplate) => kvSet("week_template", t);
-/** Fuerza y movilidad: cuántas sesiones quiere y qué material tiene. */
-export const getStrengthPrefs = async (): Promise<StrengthPrefs> => ({ ...DEFAULT_STRENGTH, ...((await kvGet<Partial<StrengthPrefs>>("strength_prefs").catch(() => null)) ?? {}) });
 /** Deportes en pausa (vacaciones, box cerrado…). Las que ya han terminado no cuentan. */
 export const getPauses = async (): Promise<SportPause[]> => ((await kvGet<SportPause[]>("sport_pauses").catch(() => null)) ?? []).filter((p) => p.hasta >= addDays(localDate(), -7));
 /** Pone o cambia la pausa de un deporte (y quita del plan lo pendiente de esas fechas); sin fecha de vuelta, la termina. */

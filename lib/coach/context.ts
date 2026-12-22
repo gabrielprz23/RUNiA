@@ -9,11 +9,11 @@ import { glossaryFor } from "../exercises";
 import { sportCatalog, weekTemplateText } from "../sports";
 import { getPlanLog } from "./plan-changes";
 import { ailmentsText, getAilments } from "./ailments";
-import { materialText, pauseText } from "./strength-planning";
+import { pauseText } from "./strength-planning";
 import { blocksText, cleanBlocks, pausesBetween, strengthCatalogForPrompt } from "../strength";
 import { hrvTrend } from "../readiness";
 import { shoeUsesLabel } from "../shoe-types";
-import { getWeekTemplate, getStrengthPrefs, getPauses, getCustomSports, getCatalog, getBoards, getShoes, shoeKms, getCheckin, getAthlete, getEvents, ageOn, pickNextEvent } from "../kvdata";
+import { getWeekTemplate, getPauses, getCustomSports, getCatalog, getBoards, getShoes, shoeKms, getCheckin, getAthlete, getEvents, ageOn, pickNextEvent } from "../kvdata";
 import { estimateRace, estimateText } from "../race-estimate";
 import { getLoads, getPrediction, getReadiness, getWellness, heatForPlans } from "../insights";
 
@@ -126,7 +126,7 @@ export async function buildContext(opts: { focusWeek?: string; messages?: number
     shoeKms(shoes),
   ]);
 
-  const [weekLog, ailments, strengthPrefs, allPauses] = await Promise.all([getPlanLog(today).catch(() => []), getAilments(), getStrengthPrefs(), getPauses()]);
+  const [weekLog, ailments, allPauses] = await Promise.all([getPlanLog(today).catch(() => []), getAilments(), getPauses()]);
   const pauses = pausesBetween(allPauses, today, addDays(today, 60));
   const refs = new Map<string, string>();
   const lineOf = new Map<string, string>();
@@ -179,7 +179,7 @@ export async function buildContext(opts: { focusWeek?: string; messages?: number
     "## SU SEMANA TIPO (la define él en la app)",
     weekTemplateText(weekTpl, customSports),
     pauses.length ? pauseText(pauses) : "",
-    ...(opts.compact || opts.focusWeek ? [] : ["", "## FUERZA Y MOVILIDAD (para cuando te pida una sesión)", `Material que tiene: ${materialText(strengthPrefs.material)}.`, strengthCatalogForPrompt(strengthPrefs.material)]),
+    ...(opts.compact || opts.focusWeek ? [] : ["", "## FUERZA Y MOVILIDAD (para cuando te pida una sesión)", "Material: solo peso corporal salvo que sepas que tiene otra cosa.", strengthCatalogForPrompt()]),
     "",
     "## DEPORTES (clave = nombre · carga)",
     sportCatalog(customSports).map((sp) => `${sp.key} = ${sp.label} · ${sp.intensity}`).join("; "),

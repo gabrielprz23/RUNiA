@@ -164,7 +164,7 @@ ACCIONES (usa las referencias [p1], [p2]… del PLAN; son internas: úsalas solo
 - Nunca crees sesiones de "descanso": un día sin sesiones ya es descanso. Para dejar un día libre, mueve o elimina lo que haya.
 - No escribas notas ni justificaciones dentro de las sesiones.
 
-Si te dice algo que debas recordar siempre (un cambio de horario, una preferencia, un objetivo nuevo), ponlo en "recordar". Molestias, malas noches o cansancio NO van ahí.
+Si te dice algo que debas recordar siempre (un cambio de horario, una preferencia, el material de fuerza que tiene, un objetivo nuevo), ponlo en "recordar". Molestias, malas noches o cansancio NO van ahí.
 
 MOLESTIAS: si dice que le molesta algo, ponlo en "molestia" con estado "activa". Si dice que ya está bien o que no le duele, "resuelta" (sin "zona" si habla en general). Si solo pregunta o no habla de eso, null. No cambies el plan por ello si no te lo pide: ofrécelo en una frase.
 

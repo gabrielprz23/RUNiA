@@ -1,13 +1,8 @@
 // Biblioteca de fuerza y movilidad para corredores. El entrenador monta las sesiones con estos ejercicios
-// (solo los que se pueden hacer con el material que tiene) y la app enseña cómo se hace cada uno.
+// y la app enseña cómo se hace cada uno.
 
 export type Material = "cuerpo" | "goma" | "mancuernas" | "kettlebell" | "gimnasio";
-export const MATERIALS: { key: Material; label: string }[] = [
-  { key: "goma", label: "Gomas" },
-  { key: "mancuernas", label: "Mancuernas" },
-  { key: "kettlebell", label: "Kettlebell" },
-  { key: "gimnasio", label: "Gimnasio completo" },
-];
+const MAT_LABEL: Record<Material, string> = { cuerpo: "", goma: "goma", mancuernas: "mancuernas", kettlebell: "kettlebell", gimnasio: "gimnasio" };
 
 export type StrengthZone = "rodilla" | "cadera" | "gemelo" | "gluteo" | "core" | "empuje" | "traccion" | "salto" | "movilidad";
 const ZONE_LABEL: Record<StrengthZone, string> = {
@@ -117,38 +112,34 @@ export const doseText = (e: StrengthItem, vueltas?: number | null) => [!vueltas 
 /** Los bloques en una línea, para el entrenador. */
 export const blocksText = (b: StrengthBlock[]) => b.map((x) => `${x.titulo}${x.vueltas ? ` (${x.vueltas} vueltas)` : ""}: ${x.ejercicios.map((e) => `${e.nombre} ${doseText(e, x.vueltas)}${e.peso ? ` (${e.peso})` : ""}`.trim()).join(", ")}`).join(" | ");
 
-/** Ejercicios que puede hacer con su material (el peso corporal siempre). */
-export const availableStrength = (mat: Material[]) => STRENGTH.filter((x) => x.mat.some((m) => m === "cuerpo" || mat.includes(m) || mat.includes("gimnasio")));
-
-export function strengthCatalogForPrompt(mat: Material[]): string {
-  const list = availableStrength(mat);
+/** La biblioteca para el entrenador. Los que no se pueden hacer solo con el cuerpo llevan entre paréntesis lo que necesitan. */
+export function strengthCatalogForPrompt(): string {
+  const need = (x: StrengthExercise) => (x.mat.includes("cuerpo") ? "" : ` (${x.mat.map((m) => MAT_LABEL[m]).join(" o ")})`);
   return (Object.keys(ZONE_LABEL) as StrengthZone[])
-    .map((z) => { const xs = list.filter((x) => x.zona === z); return xs.length ? `- ${ZONE_LABEL[z]}: ${xs.map((x) => `[${x.id}] ${x.nombre}`).join(", ")}` : ""; })
-    .filter(Boolean).join("\n");
+    .map((z) => `- ${ZONE_LABEL[z]}: ${STRENGTH.filter((x) => x.zona === z).map((x) => `[${x.id}] ${x.nombre}${need(x)}`).join(", ")}`)
+    .join("\n");
 }
 
-// ---- Preferencias y pausas ----
-export interface StrengthPrefs { sesiones: "auto" | 0 | 1 | 2 | 3; material: Material[] }
-export const DEFAULT_STRENGTH: StrengthPrefs = { sesiones: "auto", material: [] };
+// ---- Pausas y sesiones recomendadas ----
 export interface SportPause { sport: string; desde: string; hasta: string }
 
 /** Pausas que tocan algún día entre dos fechas. */
 export const pausesBetween = (ps: SportPause[], from: string, to: string) => ps.filter((p) => p.desde <= to && p.hasta >= from);
 
-/** Cuántas sesiones de fuerza conviene poner esa semana, y por qué. */
-export function strengthTarget(o: { prefs: StrengthPrefs; box: number; own: number; runs: number; daysToRace: number | null }): { n: number; why: string } {
-  const { prefs, box, own, runs, daysToRace } = o;
+/** Hasta cuántas sesiones de fuerza tienen sentido esa semana, y por qué. La decisión final es del entrenador. */
+export function strengthTarget(o: { box: number; own: number; runs: number; daysToRace: number | null }): { n: number; why: string } {
+  const { box, own, runs, daysToRace } = o;
   // Los días de fuerza de su semana tipo se respetan siempre
-  if (prefs.sesiones !== "auto") return { n: Math.max(prefs.sesiones, own), why: prefs.sesiones === 0 && !own ? "no quiere sesiones de fuerza" : "es lo que ha elegido él" };
-  if (daysToRace != null && daysToRace <= 7) return { n: own, why: "semana de carrera: sin fuerza añadida; si hay un hueco, movilidad suave de 15-20 min" };
   if (own) return { n: own, why: "los días de fuerza de su semana tipo" };
+  if (daysToRace != null && daysToRace <= 7) return { n: 0, why: "semana de carrera" };
   if (box >= 2) return { n: 0, why: "ya trabaja la fuerza en el hybrid/CrossFit" };
-  if (box === 1) return { n: 1, why: "solo un día de hybrid/CrossFit esta semana: una sesión corta (25-35 min) de lo que ahí no se trabaja" };
+  if (box === 1) return { n: 1, why: "solo un día de hybrid/CrossFit: como mucho una sesión corta (25-35 min) de lo que ahí no se trabaja" };
   return { n: runs >= 5 ? 1 : 2, why: "esta semana no hace fuerza en ningún otro sitio" };
 }
 
 export const STRENGTH_RULES = `CÓMO MONTAR LAS SESIONES DE FUERZA Y MOVILIDAD (sport "fuerza"; estas SÍ las diseñas tú enteras):
-- Son para ayudarle en su objetivo, no para culturismo: piernas a una y dos piernas, cadera, gemelo y sóleo, glúteo medio y core; algo de tren superior. Elige los ejercicios de la BIBLIOTECA con su "id" exacto (ya está filtrada por SU material).
+- Son para ayudarle en su objetivo, no para culturismo: piernas a una y dos piernas, cadera, gemelo y sóleo, glúteo medio y core; algo de tren superior. Elige los ejercicios de la BIBLIOTECA con su "id" exacto.
+- Material: por defecto, solo peso corporal y lo que hay en una casa (silla, escalón, pared, toalla). Usa los que piden gomas, pesas o gimnasio SOLO si por su perfil, tus notas o la conversación sabes que los tiene a mano ahora.
 - Estructura en "target.bloques": 1) Activación (3-5 min, movilidad), 2) Principal (3-5 ejercicios), 3) Core o estabilidad (2-3), y si toca, 4) Movilidad final. Entre 5 y 9 ejercicios en total y 25-50 min ("duracion_min").
 - "series" es un número y "reps" un texto corto ("8 por pierna", "10", "30 s"). Si un bloque va en circuito, pon "vueltas" y deja "series" en null.
 - Carga: no conoces sus pesos, así que NO inventes kilos. En "peso" di cómo elegirlo ("que te sobren 2-3 repeticiones") o null si es con el peso del cuerpo. Si en el historial o en la conversación ha dicho qué peso mueve, úsalo.
