@@ -3,14 +3,15 @@ import { after } from "next/server";
 import TabBar from "@/components/TabBar";
 import ThemeToggle from "@/components/ThemeToggle";
 import { IconBack, IconNext } from "@/components/icons";
-import { saveAthleteData, addEvent, deleteEvent, updateEventDetails, addShoe, toggleShoeRetired, setShoeUses, addExercise, deleteExercise } from "@/app/actions";
+import { saveAthleteData, addEvent, deleteEvent, updateEventDetails, addShoe, toggleShoeRetired, setShoeUses, saveStrength, pauseSport, addExercise, deleteExercise } from "@/app/actions";
 import NotificationsToggle from "@/components/NotificationsToggle";
 import { claudeMonthlyLimit, claudeSpendThisMonth } from "@/lib/ai";
-import { getShoes, shoeKms, getAthlete, getEvents, ageOn, pickNextEvent, getCatalog, getWeekTemplate, getCustomSports } from "@/lib/kvdata";
+import { getShoes, shoeKms, getAthlete, getEvents, ageOn, pickNextEvent, getCatalog, getWeekTemplate, getCustomSports, getStrengthPrefs, getPauses } from "@/lib/kvdata";
 import { GROUP_LABEL } from "@/lib/exercises";
 import { sportCatalog, sportColor } from "@/lib/sports";
 import { shoeUses, shoeUsesLabel } from "@/lib/shoe-types";
 import ShoeUses from "@/components/ShoeUses";
+import { MATERIALS } from "@/lib/strength";
 import { SPORT_LABEL } from "@/lib/types";
 import WeekTemplateEditor from "@/components/WeekTemplateEditor";
 import SportsEditor from "@/components/SportsEditor";
@@ -30,14 +31,16 @@ export default async function Perfil() {
   after(() => syncGarminHr().catch(() => false));
   const watchOn = intervalsEnabled();
   const hasClaude = !!process.env.ANTHROPIC_API_KEY?.trim();
-  const [p, last, shoes, athlete, events, catalog, weekTpl, customSports, watchErr, claudeSpent] = await Promise.all([
+  const [p, last, shoes, athlete, events, catalog, weekTpl, customSports, watchErr, claudeSpent, strength, allPauses] = await Promise.all([
     getProfile(), kvGet<{ at: string; result?: { errores?: string[] } }>("last_sync"), getShoes(), getAthlete(), getEvents(), getCatalog(),
     getWeekTemplate(), getCustomSports(),
     watchOn ? kvGet<{ at: string; error: string }>("intervals_last_error") : Promise.resolve(null),
     hasClaude ? claudeSpendThisMonth().catch(() => 0) : Promise.resolve(0),
+    getStrengthPrefs(), getPauses(),
   ]);
   const sports = sportCatalog(customSports);
   const today = localDate();
+  const pauses = allPauses.filter((x) => x.hasta >= today);
   const age = ageOn(athlete.birth_date, today);
   const upcoming = events.filter((e) => e.date >= today);
   const past = events.filter((e) => e.date < today).reverse();
@@ -133,6 +136,50 @@ export default async function Perfil() {
             <summary className="small" style={{ cursor: "pointer", fontWeight: 600 }}>Editar</summary>
             <WeekTemplateEditor initial={weekTpl} sports={sports} />
           </details>
+          {pauses.map((x) => (
+            <form key={x.sport} action={pauseSport} className="between small">
+              <input type="hidden" name="sport" value={x.sport} />
+              <span><b>{SPORT_LABEL[x.sport] ?? sports.find((s) => s.key === x.sport)?.label ?? x.sport}</b> <span className="muted">en pausa hasta el {dayMonth(x.hasta)}</span></span>
+              <button className="link-btn" style={{ color: "var(--muted)" }}>Reanudar</button>
+            </form>
+          ))}
+          <details>
+            <summary className="small" style={{ cursor: "pointer", fontWeight: 600 }}>Pausar un deporte</summary>
+            <form action={pauseSport} className="stack-md" style={{ gap: 10, marginTop: 10 }}>
+              <div className="grid-2">
+                <div className="field"><label htmlFor="pa_sport">Deporte</label>
+                  <select id="pa_sport" name="sport" className="select" defaultValue="hybrid">{sports.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}</select></div>
+                <div className="field"><label htmlFor="pa_hasta">Hasta (incluido)</label><input id="pa_hasta" name="hasta" type="date" min={today} required className="input" /></div>
+              </div>
+              <span className="xs muted">Se quitan del plan las sesiones pendientes de esas fechas.</span>
+              <button className="btn secondary small" style={{ alignSelf: "flex-start" }}>Pausar</button>
+            </form>
+          </details>
+        </section>
+
+        <section className="card">
+          <div className="stack" style={{ gap: 2 }}>
+            <h2 className="h3 display">Fuerza y movilidad</h2>
+            <span className="xs muted">Sesiones diseñadas por tu entrenador, con sus ejercicios.</span>
+          </div>
+          <form key={`${strength.sesiones}-${strength.material.join()}`} action={saveStrength} className="stack-md" style={{ gap: 12 }}>
+            <div className="field"><label htmlFor="st_n">Sesiones por semana</label>
+              <select id="st_n" name="sesiones" className="select" defaultValue={String(strength.sesiones)}>
+                <option value="auto">Según la semana</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="0">Ninguna</option>
+              </select></div>
+            <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
+              <legend className="small" style={{ marginBottom: 6, fontWeight: 600 }}>Material disponible</legend>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                {MATERIALS.map((m) => (
+                  <label key={m.key} className="pill use" htmlFor={`mat_${m.key}`}>
+                    <input id={`mat_${m.key}`} type="checkbox" name="material" value={m.key} defaultChecked={strength.material.includes(m.key)} className="sr-only" />
+                    <span>{m.label}</span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            <button className="btn secondary small" style={{ alignSelf: "flex-start" }}>Guardar</button>
+          </form>
         </section>
 
         <section className="card">

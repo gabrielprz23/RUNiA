@@ -3,6 +3,8 @@ import { db, kvGet, kvSet } from "./db";
 import type { Checkin } from "./readiness";
 import { mergeCatalog, type Exercise } from "./exercises";
 import { shoeRank, shoeUses } from "./shoe-types";
+import { addDays, localDate } from "./dates";
+import { DEFAULT_STRENGTH, type SportPause, type StrengthPrefs } from "./strength";
 import { DEFAULT_WEEK, type CustomSport, type WeekTemplate } from "./sports";
 
 // ---------- Check-in "¿cómo vienes?" ----------
@@ -136,6 +138,17 @@ export const getCustomSports = async () => (await kvGet<CustomSport[]>("sports_c
 export const saveCustomSports = (list: CustomSport[]) => kvSet("sports_custom", list);
 export const getWeekTemplate = async () => (await kvGet<WeekTemplate>("week_template")) ?? DEFAULT_WEEK;
 export const saveWeekTemplate = (t: WeekTemplate) => kvSet("week_template", t);
+/** Fuerza y movilidad: cuántas sesiones quiere y qué material tiene. */
+export const getStrengthPrefs = async (): Promise<StrengthPrefs> => ({ ...DEFAULT_STRENGTH, ...((await kvGet<Partial<StrengthPrefs>>("strength_prefs").catch(() => null)) ?? {}) });
+/** Deportes en pausa (vacaciones, box cerrado…). Las que ya han terminado no cuentan. */
+export const getPauses = async (): Promise<SportPause[]> => ((await kvGet<SportPause[]>("sport_pauses").catch(() => null)) ?? []).filter((p) => p.hasta >= addDays(localDate(), -7));
+/** Pone o cambia la pausa de un deporte (y quita del plan lo pendiente de esas fechas); sin fecha de vuelta, la termina. */
+export async function setPause(sport: string, desde: string, hasta: string | null): Promise<void> {
+  const rest = (await getPauses()).filter((p) => p.sport !== sport);
+  const on = !!hasta && hasta >= desde;
+  await kvSet("sport_pauses", on ? [...rest, { sport, desde, hasta }] : rest);
+  if (on) await db().from("planned_workouts").delete().eq("sport", sport).eq("status", "planned").is("activity_id", null).gte("date", desde < localDate() ? localDate() : desde).lte("date", hasta);
+}
 /** Tipo de Garmin → deporte que eligió él con "Cambiar tipo" (para reconocerlo solo la próxima vez). */
 export const getSportOverrides = async () => (await kvGet<Record<string, string>>("sport_overrides")) ?? {};
 export const saveSportOverrides = (o: Record<string, string>) => kvSet("sport_overrides", o);

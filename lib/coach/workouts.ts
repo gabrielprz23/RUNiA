@@ -3,6 +3,8 @@
 // ritmo específico, fuerza y velocidad, puesta a punto). El entrenador elige de aquí al planificar
 // y adapta ritmos, volumen y recuperaciones al atleta.
 
+import { cleanStrength } from "../strength";
+
 export type WorkoutFamily = "suave" | "aerobico" | "largo" | "umbral" | "vo2" | "especifico" | "fuerza_velocidad" | "control" | "afinamiento";
 
 export interface WorkoutType {
@@ -96,10 +98,10 @@ export const WORKOUT_RULES = `CÓMO ELEGIR LAS SESIONES DE RUNNING (eres un entr
 - En "why" explica qué cualidad trabaja y por qué ahora (fase, lo que hizo las semanas anteriores, lo que viene).
 - Respeta las advertencias ("Ojo"). Solo si hay una MOLESTIA ABIERTA en el contexto, evita el tipo de sesión que la agrave (p. ej. rodilla: bajadas y cuestas medias); el resto, normal.`;
 
-/** Deja target.tipo solo si es un id de la biblioteca (y solo en running). */
+/** Limpia el target: el tipo solo si es de la biblioteca de running, y los bloques de ejercicios solo en fuerza. */
 export function cleanTipo<T extends Record<string, unknown> | null | undefined>(target: T, sport: string | undefined): T {
   if (!target || typeof target !== "object") return target;
-  const { tipo, ...rest } = target as Record<string, unknown>;
+  const { tipo, ...rest } = cleanStrength(target, sport) as Record<string, unknown>;
   const w = sport === "running" ? workoutById(tipo) : undefined;
   return (w ? { ...rest, tipo: w.id } : rest) as T;
 }

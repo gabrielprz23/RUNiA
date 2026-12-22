@@ -4,7 +4,8 @@ import { db } from "../db";
 import { generateJson } from "../ai";
 import { CHAT_INSTRUCTIONS, COACH_SYSTEM } from "./prompts";
 import { buildContext } from "./context";
-import { getEvents, saveEvents } from "../kvdata";
+import { getCustomSports, getEvents, saveEvents, setPause } from "../kvdata";
+import { isKnownSport } from "../sports";
 import { localDate } from "../dates";
 import { reportAilment, type AilmentReport } from "./ailments";
 
@@ -15,6 +16,7 @@ interface ChatResponse {
   propuesta?: { cambios_plan?: PlanChange[]; lo_que_pides?: PlanChange[] } | null;
   recordar?: string | null;
   molestia?: AilmentReport | null;
+  pausa?: { deporte?: string; desde?: string; hasta?: string | null } | null;
   adjunto_resumen?: string | null;
 }
 
@@ -58,7 +60,7 @@ export async function chatWithCoach(userText: string, attachment: ChatAttachment
   const res = await generateJson<ChatResponse>({
     system: COACH_SYSTEM,
     messages: [{ role: "user", content: `CONTEXTO:\n${ctx.text}\n\n${CHAT_INSTRUCTIONS}${attNote}${editNote}` }],
-    maxTokens: 3500,
+    maxTokens: 5000,
     images: attachment ? [{ mimeType: attachment.mimeType, base64: attachment.base64 }] : undefined,
   });
   if (att && userMsg?.id && res.adjunto_resumen) {
@@ -87,6 +89,13 @@ export async function chatWithCoach(userText: string, attachment: ChatAttachment
   }
 
   await reportAilment(res.molestia).catch(() => null);
+
+  // "El box cierra hasta el 7": ese deporte no se planifica en esas fechas
+  const pa = res.pausa;
+  if (pa?.deporte && pa.deporte !== "descanso" && isKnownSport(pa.deporte, await getCustomSports())) {
+    const isDay = (d?: string | null): d is string => /^\d{4}-\d{2}-\d{2}$/.test(d || "");
+    if (pa.hasta === null || isDay(pa.hasta)) await setPause(pa.deporte, isDay(pa.desde) ? pa.desde : localDate(), pa.hasta).catch(() => null);
+  }
 
   if (res.recordar && res.recordar.trim()) {
     const { data: p } = await db().from("profile").select("coach_notes").eq("id", 1).single();

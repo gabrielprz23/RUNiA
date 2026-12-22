@@ -21,7 +21,7 @@ export default async function Actividades() {
         </header>
         {acts.length === 0 && (
           <section className="card">
-            <p className="body">Aún no hay actividades. Dale al botón de sincronizar para traerlas de Garmin.</p>
+            <p className="body">Aún no hay actividades. Dale al botón de sincronizar para traerlas de tu reloj.</p>
           </section>
         )}
         <section className="stack-md">

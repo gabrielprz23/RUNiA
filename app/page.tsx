@@ -19,6 +19,7 @@ import { SPORT_LABEL, type Activity, type PlannedWorkout } from "@/lib/types";
 import { ReadinessSummary } from "@/components/ReadinessCard";
 import { WorkoutGraph } from "@/components/WorkoutSteps";
 import SendToWatch from "@/components/SendToWatch";
+import { cleanBlocks } from "@/lib/strength";
 import { needsBoard } from "@/lib/coach/board-wait";
 import { watchInfo } from "@/lib/watch";
 import { heatForPlans, getWellness } from "@/lib/insights";
@@ -267,6 +268,8 @@ function TodaySummary({ plan, activity, heat, watch, missingBoard }: { plan: Pla
   const t = (plan.target || {}) as { distancia_km?: number; duracion_min?: number; ritmo?: string; zona?: string; pasos?: never[] };
   const done = plan.status === "done" || !!activity;
   const rest = plan.sport === "descanso";
+  const blocks = plan.sport === "fuerza" ? cleanBlocks((plan.target as { bloques?: unknown } | null)?.bloques) : null;
+  const exercises = blocks?.flatMap((b) => b.ejercicios) ?? [];
   const color = rest ? "var(--rest)" : sportColor(plan.sport);
   // Hecho: lo que ha salido. Pendiente: lo que toca.
   const facts: { v: string; u: string; l: string }[] = [];
@@ -280,6 +283,7 @@ function TodaySummary({ plan, activity, heat, watch, missingBoard }: { plan: Pla
     const pc = String(t.ritmo ?? "").match(/\d{1,2}:\d{2}(?:\s*[-–]\s*\d{1,2}:\d{2})?/)?.[0];
     if (pc) facts.push({ v: pc.replace(/\s*[-–]\s*/, "–"), u: "/km", l: "ritmo" });
     if (t.duracion_min && facts.length < 2) facts.push({ v: String(t.duracion_min), u: "min", l: "duración" });
+    if (exercises.length) facts.push({ v: String(exercises.length), u: "", l: "ejercicios" });
     const z = String(t.zona ?? "").match(/Z\d(?:\s*[-–]\s*Z?\d)?/i)?.[0];
     if (z) facts.push({ v: z.toUpperCase().replace(/\s/g, ""), u: "", l: "zona" });
   }
@@ -306,6 +310,14 @@ function TodaySummary({ plan, activity, heat, watch, missingBoard }: { plan: Pla
         </div>
       )}
       {!done && <WorkoutGraph steps={t.pasos} />}
+      {!done && blocks && (
+        <div className="stack" style={{ gap: 8 }}>
+          <div aria-hidden="true" style={{ display: "flex", gap: 3 }}>
+            {blocks.map((b, i) => <span key={i} style={{ flex: b.ejercicios.reduce((n, e) => n + (e.series ?? b.vueltas ?? 1), 0), height: 10, borderRadius: 5, background: color, opacity: /principal|fuerza|potencia/i.test(b.titulo) ? 1 : 0.4 }} />)}
+          </div>
+          <span className="xs muted">{blocks.map((b) => b.titulo).join(" · ")}</span>
+        </div>
+      )}
       {!done && heat?.text && heat.level !== "frio" && <span className="xs muted">Calor previsto: {Math.round(heat.feels)}° a las {heat.hour}:00</span>}
       {missingBoard && activity && <Link href={`/actividades/${activity.id}#pizarra`} className="small" style={{ fontWeight: 700 }}>Añadir la pizarra para el análisis</Link>}
     </div>

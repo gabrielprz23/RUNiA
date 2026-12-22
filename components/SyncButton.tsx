@@ -36,7 +36,7 @@ export default function SyncButton() {
   };
   return (
     <div style={{ position: "relative" }}>
-      <button className="icon-btn" onClick={run} disabled={busy} aria-label="Sincronizar con Garmin">
+      <button className="icon-btn" onClick={run} disabled={busy} aria-label="Sincronizar">
         <IconSync className={busy ? "spin" : undefined} />
       </button>
       {msg && (

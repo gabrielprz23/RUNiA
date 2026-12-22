@@ -81,8 +81,10 @@ Devuelve SOLO este JSON (en español de España, tuteando, directo y concreto, s
 export const PLAN_INSTRUCTIONS = `Diseña la semana indicada (de lunes a domingo) respetando SU SEMANA TIPO del contexto.
 - Incluye TODOS los días, también los de descanso (sport "descanso").
 - Los días con dos sesiones usan slot "manana" y "tarde"; el resto, slot "unico".
-- Lo que no es running (hybrid, pádel, fútbol, etc.) no lo diseñas tú (lo marca su box o su entrenador, el partido…): pon un título claro y en "details" un consejo concreto para esa sesión según cómo viene la semana.
+- Lo que no es running ni fuerza (hybrid, CrossFit, pádel, fútbol, etc.) no lo diseñas tú (lo marca su box o su entrenador, el partido…): pon un título claro y en "details" un consejo concreto para esa sesión según cómo viene la semana.
 - Running (los días de running de su semana tipo): sesiones completas y concretas con ritmos basados en sus datos, elegidas de la BIBLIOTECA DE SESIONES con su id en "target.tipo" (ver CÓMO ELEGIR LAS SESIONES).
+- Fuerza y movilidad: las diseñas tú con ejercicios concretos en "target.bloques" (ver FUERZA Y MOVILIDAD ESTA SEMANA y CÓMO MONTAR LAS SESIONES). Pueden ir en días que su semana tipo deja libres.
+- Los deportes EN PAUSA no se ponen, aunque estén en su semana tipo.
 - "why": por qué esa sesión, esa semana, en 1-2 frases.
 - ZAPATILLAS: en cada sesión de running, hybrid, CrossFit o gimnasio (fuerza) elige en "target.zapatilla" cuál de sus ZAPATILLAS le va mejor (copia el nombre tal cual). Guíate por los USOS que ha marcado él en cada una (puede haber varios): series y ritmo → "Ritmo y series"; carreras y test → "Competición" (y no las gastes en el día a día); rodajes, tiradas largas y recuperación → "Rodaje"; tierra o montaña → "Trail"; hybrid → "Hybrid"; CrossFit → "CrossFit"; fuerza → "Gimnasio". No mezcles: unas de CrossFit no valen para hybrid si no lo tienen marcado. Nunca recomiendes las de pádel, tenis o fútbol para correr. Reparte el uso para no gastar siempre las mismas y evita las que pasen de ~700 km. Si no tiene ninguna adecuada, null. No lo repitas en "details".
 - En running, "target.pasos" es la sesión paso a paso que se manda a su reloj Garmin (Calentamiento, Carrera, Recuperación, Enfriamiento, Repetir N veces; las repeticiones no se anidan). Cada paso por tiempo ("15 min", "90 s") O por distancia ("800 m", "2 km"). El reloj solo admite UNA métrica por sesión: pon en cada paso un RITMO en formato "m:ss-m:ss/km" (del más lento al más rápido), también en calentamiento, recuperaciones y enfriamiento; si quieres vigilar la FC, añádela después del ritmo ("6:20-6:35/km · <145 ppm"). En descanso, hybrid y pádel, "pasos": [].
@@ -113,6 +115,11 @@ Devuelve SOLO este JSON:
             { "tipo": "recuperacion", "duracion": "2 min", "distancia": null, "objetivo": "6:30-7:00/km (trote suave)" }
           ] },
           { "tipo": "enfriamiento", "duracion": "10 min", "distancia": null, "objetivo": "6:20-6:45/km" }
+        ],
+        "foco": "solo en fuerza: fuerza | general | potencia | core | movilidad",
+        "bloques": [ SOLO en fuerza (en lo demás, no lo pongas)
+          { "titulo": "Activación", "vueltas": null, "ejercicios": [ { "id": "mov_tobillo", "nombre": "Movilidad de tobillo en pared", "series": 1, "reps": "10 por lado", "peso": null, "descanso": null } ] },
+          { "titulo": "Principal", "vueltas": null, "ejercicios": [ { "id": "zancada_atras", "nombre": "Zancada hacia atrás", "series": 3, "reps": "8 por pierna", "peso": "que te sobren 2-3 repeticiones", "descanso": "90 s" } ] }
         ]
       }
     }
@@ -150,6 +157,7 @@ ACCIONES (usa las referencias [p1], [p2]… del PLAN; son internas: úsalas solo
 - "crear": un entreno nuevo. Si es de running, "target" con "tipo", "distancia_km", "ritmo" y "pasos" completos (cada paso por distancia o tiempo y con ritmo "m:ss-m:ss/km"), igual que en el plan semanal.
 - En running, "target.tipo" es el tipo de sesión de la biblioteca: ${WORKOUTS.map((w) => `${w.id} (${w.nombre})`).join(", ")}. Si cambias una sesión de calidad, elige otra con sentido (misma cualidad si solo hay que suavizar; otra si toca variar) y explícalo.
 - En running, hybrid y CrossFit, pon también "target.zapatilla" con el nombre exacto de la que mejor le va de sus ZAPATILLAS según sus usos (como en el plan semanal). Si te pregunta qué zapatillas usar, respóndele con las suyas y por qué.
+- FUERZA Y MOVILIDAD (sport "fuerza"): si pide un día de fuerza, gimnasio, core o movilidad, créala tú entera con "target": { "duracion_min": 40, "foco": "fuerza | general | potencia | core | movilidad", "bloques": [ { "titulo": "Principal", "vueltas": null, "ejercicios": [ { "id": "...", "nombre": "...", "series": 3, "reps": "8 por pierna", "peso": "que te sobren 2-3 repeticiones" o null, "descanso": "90 s" } ] } ] }. Activación, principal y core; 5-9 ejercicios de los de "FUERZA Y MOVILIDAD" del contexto, con su "id". No inventes kilos. En "respuesta" no los enumeres: ya los ve en el Plan.
 - "eliminar": quitar una sesión que aún no ha pasado (cancelar el hybrid, el pádel…).
 - "marcar": SOLO para hoy o días pasados: "done" si lo hizo, "skipped" si no lo hizo.
 - Sesiones LIBRES: si él quiere una sesión sin ritmos ni pasos (un evento de una marca, un rodaje con amigos, "a sensaciones"), respétalo: "target" con "distancia_km" si la sabes y "pasos": []. Así no se manda al reloj y la corre libre. No le pongas ritmos que no ha pedido.
@@ -159,6 +167,8 @@ ACCIONES (usa las referencias [p1], [p2]… del PLAN; son internas: úsalas solo
 Si te dice algo que debas recordar siempre (un cambio de horario, una preferencia, un objetivo nuevo), ponlo en "recordar". Molestias, malas noches o cansancio NO van ahí.
 
 MOLESTIAS: si dice que le molesta algo, ponlo en "molestia" con estado "activa". Si dice que ya está bien o que no le duele, "resuelta" (sin "zona" si habla en general). Si solo pregunta o no habla de eso, null. No cambies el plan por ello si no te lo pide: ofrécelo en una frase.
+
+PAUSAS: si dice que durante un tiempo no puede hacer un deporte (cierra el box o el polideportivo, se va de viaje…), ponlo en "pausa" con las fechas (si no dice hasta cuándo, pregúntaselo y deja "pausa": null). Quita de las semanas ya planificadas lo que caiga dentro y, si ese deporte era su fuerza, ofrécele a cambio una sesión de fuerza en uno de esos huecos (créala si te lo pide). Si dice que vuelve antes, "pausa" con "hasta": null.
 
 CARRERAS NUEVAS: si te dice que se ha apuntado (o quiere apuntarse) a una carrera que no está en PRÓXIMOS EVENTOS, apúntala en "evento_nuevo" (pregúntale la prioridad si no la dice y no la puedes deducir; por defecto C) y valórala en "respuesta" así:
 ${EVENT_RULES}
@@ -177,6 +187,7 @@ Devuelve SOLO este JSON:
   "propuesta": null o { "cambios_plan": [ ...tu alternativa... ], "lo_que_pides": [ ...lo que pidió él... ] },
   "recordar": "texto o null",
   "molestia": null o { "zona": "rodilla derecha", "estado": "activa" | "resuelta", "detalle": "en pocas palabras o null" },
+  "pausa": null o { "deporte": "clave del deporte, p. ej. hybrid", "desde": "YYYY-MM-DD", "hasta": "YYYY-MM-DD" o null para quitarla },
   "adjunto_resumen": "solo si te ha mandado una foto o un PDF: qué es y sus datos clave; si no, null"
 }
 Si no hay cambios, "cambios_plan": [] y "propuesta": null. Nunca rellenes "cambios_plan" y "propuesta" a la vez.`;

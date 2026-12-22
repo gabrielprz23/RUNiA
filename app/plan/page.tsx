@@ -19,6 +19,8 @@ import { getEvents, pickNextEvent } from "@/lib/kvdata";
 import { estimateRace } from "@/lib/race-estimate";
 import { clockText } from "@/lib/predict";
 import HelpLink from "@/components/HelpLink";
+import StrengthSession from "@/components/StrengthSession";
+import { FOCOS, cleanBlocks } from "@/lib/strength";
 import type { HeatAdvice } from "@/lib/weather";
 
 export const dynamic = "force-dynamic";
@@ -173,6 +175,8 @@ function actSummary(a: Activity): string {
 function PlanItem({ plan, activity, heat, watch, open }: { plan: PlannedWorkout; activity?: Activity; heat?: HeatAdvice; watch?: { id: string; sentAt: string | null; failed?: boolean } | null; open?: boolean }) {
   const color = sportColor(plan.sport);
   const status = plan.status;
+  const blocks = plan.sport === "fuerza" ? cleanBlocks((plan.target as { bloques?: unknown } | null)?.bloques) : null;
+  const foco = FOCOS[(plan.target as { foco?: string } | null)?.foco ?? ""];
   return (
     <div className="stack" style={{ gap: 6 }}>
       <div className="row" style={{ alignItems: "flex-start" }}>
@@ -183,13 +187,14 @@ function PlanItem({ plan, activity, heat, watch, open }: { plan: PlannedWorkout;
               {plan.title}
             </span>
             <span className="small muted">
-              {activity ? `Hecho: ${actSummary(activity)}` : status === "skipped" ? "No realizado" : plan.sport === "descanso" ? "Descanso" : SPORT_LABEL[plan.sport] ?? "Otro"}
+              {activity ? `Hecho: ${actSummary(activity)}` : status === "skipped" ? "No realizado" : plan.sport === "descanso" ? "Descanso" : blocks && foco && foco !== plan.title ? foco : SPORT_LABEL[plan.sport] ?? "Otro"}
             </span>
           </summary>
           <div className="stack-md" style={{ marginTop: 8 }}>
             {plan.details && <p className="body small">{plan.details}</p>}
             {!activity && (plan.target as { zapatilla?: string } | null)?.zapatilla && <p className="small muted" style={{ margin: 0 }}>Zapatillas: <b style={{ color: "var(--ink)" }}>{(plan.target as { zapatilla?: string }).zapatilla}</b></p>}
             {!activity && <WorkoutSteps steps={(plan.target as { pasos?: never[] } | null)?.pasos} watch={watch} />}
+            {blocks && <StrengthSession blocks={blocks} />}
             {!activity && heat?.text && <div className="note">{heat.text}</div>}
             {(() => { const w = workoutById((plan.target as { tipo?: string } | null)?.tipo); return w ? <span className="xs muted">Trabaja: <b style={{ color: "var(--ink)" }}>{FAMILY_LABEL[w.familia]}</b> · {w.nombre}</span> : null; })()}
             {plan.why && <p className="body small"><b>Por qué:</b> {plan.why}</p>}

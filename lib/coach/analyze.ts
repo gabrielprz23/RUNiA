@@ -14,6 +14,7 @@ import { addDays } from "../dates";
 import { upsertLearned } from "./notes";
 import { sportLabel } from "../sports";
 import { effortRules } from "./effort";
+import { blocksText, cleanBlocks } from "../strength";
 import { reportAilment, type AilmentReport } from "./ailments";
 
 // Deportes con análisis completo; el resto, análisis corto centrado en carga y en el plan de running
@@ -107,7 +108,7 @@ export async function analyzeActivity(activityId: number): Promise<Analysis & { 
 
   const { data: planned } = await db().from("planned_workouts").select("*").eq("date", activity.local_date);
   const plannedText = (planned || []).length
-    ? (planned || []).map((p) => `- ${p.sport} · ${p.title}${p.details ? ` · ${p.details}` : ""}${p.why ? ` · objetivo: ${p.why}` : ""} (estado: ${p.status})`).join("\n")
+    ? (planned || []).map((p) => `- ${p.sport} · ${p.title}${p.details ? ` · ${p.details}` : ""}${p.sport === "fuerza" && cleanBlocks(p.target?.bloques) ? ` · ejercicios: ${blocksText(cleanBlocks(p.target.bloques)!)}` : ""}${p.why ? ` · objetivo: ${p.why}` : ""} (estado: ${p.status})`).join("\n")
     : "(nada planificado ese día)";
 
   const pasos = run ? await planStepsFor(activity).catch(() => null) : null;

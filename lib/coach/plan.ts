@@ -1,6 +1,7 @@
 import "server-only";
 import { getCustomSports, getEvents, getShoes, pickNextEvent } from "../kvdata";
 import { FAMILY_LABEL, WORKOUT_RULES, cleanTipo, trainingPhase, workoutById, workoutCatalogForPrompt } from "./workouts";
+import { strengthPlanning } from "./strength-planning";
 import { cleanShoePick } from "../shoe-pick";
 import { isKnownSport } from "../sports";
 import { syncPlanToIntervals } from "../intervals";
@@ -57,18 +58,19 @@ async function runningPlanning(weekStartDate: string): Promise<string> {
 /** Genera (o regenera) la semana que empieza en weekStart (lunes). Respeta lo ya hecho. */
 export async function generateWeek(weekStartDate: string, fromDate?: string): Promise<string> {
   const weekEnd = addDays(weekStartDate, 6);
-  const [ctx, custom, shoes, running] = await Promise.all([buildContext({ focusWeek: weekStartDate }), getCustomSports(), getShoes(), runningPlanning(weekStartDate)]);
+  const [ctx, custom, shoes, running, strength] = await Promise.all([buildContext({ focusWeek: weekStartDate }), getCustomSports(), getShoes(), runningPlanning(weekStartDate), strengthPlanning(weekStartDate)]);
 
   const plan = await generateJson<PlanResponse>({
     system: COACH_SYSTEM,
     messages: [
       {
         role: "user",
-        content: `CONTEXTO:\n${ctx.text}\n\nSEMANA A DISEÑAR: del ${weekStartDate} (lunes) al ${weekEnd} (domingo).${fromDate && fromDate > weekStartDate ? ` Acaba de empezar con la app: planifica SOLO desde el ${fromDate} (incluido); los días anteriores no los pongas. Si es su primera semana, empieza prudente y sin sesiones muy exigentes hasta ver cómo responde.` : ""}\n\n${running}\n\n${PLAN_INSTRUCTIONS}`,
+        content: `CONTEXTO:\n${ctx.text}\n\nSEMANA A DISEÑAR: del ${weekStartDate} (lunes) al ${weekEnd} (domingo).${fromDate && fromDate > weekStartDate ? ` Acaba de empezar con la app: planifica SOLO desde el ${fromDate} (incluido); los días anteriores no los pongas. Si es su primera semana, empieza prudente y sin sesiones muy exigentes hasta ver cómo responde.` : ""}\n\n${running}\n\n${strength}\n\n${PLAN_INSTRUCTIONS}`,
       },
     ],
-    maxTokens: 6000,
+    maxTokens: 10000,
     thinking: "medium",
+    slow: true,
   });
 
   const sessions = (plan.sesiones || []).filter(

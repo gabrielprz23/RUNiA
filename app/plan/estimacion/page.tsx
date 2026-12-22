@@ -13,7 +13,6 @@ export default async function Estimacion() {
   const next = pickNextEvent(await getEvents(), localDate());
   const p = next ? await estimateRace(next).catch(() => null) : null;
   const total = p?.sources.reduce((s, x) => s + x.weight, 0) ?? 1;
-  const watch = p?.sources.some((s) => s.key === "reloj");
   return (
     <>
       <main className="screen">
@@ -62,11 +61,9 @@ export default async function Estimacion() {
             {p ? ` Ahora: ${Math.round(p.kmWeek)} km por semana y tirada más larga de ${Math.round(p.longestKm)} km${p.volumePenalty > 0.005 ? `, lo que añade un ${(p.volumePenalty * 100).toFixed(0)} %` : ", sin ajuste para esta prueba"}.` : ""}
           </p>
         </section>
-        <section className="stack" style={{ gap: 10, marginTop: 8 }}>
-          <h2 className="h2 display">Diferencia con Garmin</h2>
-          <p className="body">La predicción de Garmin se basa en su estimación del VO2máx y en el historial de entrenamiento. {watch ? "Aquí ese VO2máx se utiliza corregido y con menor peso que las carreras reales, por lo que el resultado puede ser más conservador." : "Aquí tienen más peso las carreras reales, por lo que el resultado puede ser más conservador."} La conexión con Garmin no incluye su predicción, por lo que no puede mostrarse aquí.</p>
-          <p className="body">La estimación se actualiza con cada entreno. No tiene en cuenta el perfil del recorrido ni el tiempo del día de la carrera.</p>
-        </section>
+        <p className="xs muted" style={{ margin: 0, lineHeight: 1.5 }}>
+          Se actualiza con cada entreno y no tiene en cuenta el perfil del recorrido ni el tiempo del día de la carrera. Puede no coincidir con la predicción de tu reloj, porque cada una se calcula de forma distinta.
+        </p>
       </main>
       <TabBar />
     </>

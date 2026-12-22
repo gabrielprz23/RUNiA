@@ -4,13 +4,14 @@ import { db } from "@/lib/db";
 import { localDate, weekStart } from "@/lib/dates";
 import { kvSet } from "@/lib/db";
 import { cleanHistory } from "@/lib/stats";
-import { getShoes, saveCheckin, saveShoes, getAthlete, saveAthlete, getEvents, saveEvents, RaceEvent, getCustomExercises, saveCustomExercises, getCustomSports, getSportOverrides, saveSportOverrides } from "@/lib/kvdata";
+import { getShoes, saveCheckin, saveShoes, getAthlete, saveAthlete, getEvents, saveEvents, RaceEvent, getCustomExercises, saveCustomExercises, getCustomSports, getSportOverrides, saveSportOverrides, setPause } from "@/lib/kvdata";
 import { norm, sanitizeExercise } from "@/lib/exercises";
 import { isKnownSport } from "@/lib/sports";
 import { rawTypeKey } from "@/lib/activity-map";
 import { syncPlanToIntervals } from "@/lib/intervals";
 import { geocode } from "@/lib/weather";
 import { cleanUses } from "@/lib/shoe-types";
+import { MATERIALS } from "@/lib/strength";
 import { after } from "next/server";
 import { reviewEvent } from "@/lib/coach/event-review";
 
@@ -220,5 +221,24 @@ export async function addExercise(formData: FormData) {
 export async function deleteExercise(formData: FormData) {
   const corto = String(formData.get("corto") ?? "");
   await saveCustomExercises((await getCustomExercises()).filter((x) => norm(x.corto) !== norm(corto)));
+  revalidatePath("/perfil");
+}
+
+/** Fuerza y movilidad: sesiones por semana y material. */
+export async function saveStrength(formData: FormData) {
+  const n = String(formData.get("sesiones") || "auto");
+  await kvSet("strength_prefs", {
+    sesiones: ["0", "1", "2", "3"].includes(n) ? Number(n) : "auto",
+    material: MATERIALS.map((m) => m.key).filter((k) => formData.getAll("material").includes(k)),
+  });
+  revalidatePath("/perfil");
+}
+
+/** Pausar un deporte hasta una fecha (vacaciones, box cerrado…). Sin fecha, se reanuda. */
+export async function pauseSport(formData: FormData) {
+  const sport = String(formData.get("sport") || "");
+  const hasta = String(formData.get("hasta") || "");
+  if (sport === "descanso" || !isKnownSport(sport, await getCustomSports())) return;
+  await setPause(sport, localDate(), /^\d{4}-\d{2}-\d{2}$/.test(hasta) ? hasta : null);
   revalidatePath("/perfil");
 }
