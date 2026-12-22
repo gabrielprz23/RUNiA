@@ -5,6 +5,7 @@ import { generateJson } from "../ai";
 import { COACH_SYSTEM, REVIEW_INSTRUCTIONS } from "./prompts";
 import { buildContext } from "./context";
 import { estimateRace } from "../race-estimate";
+import { hybridFormat } from "../hybrid-race";
 import { getEvents, pickNextEvent } from "../kvdata";
 
 interface ReviewResponse {
@@ -31,7 +32,7 @@ export async function weeklyReview(): Promise<string> {
   // En carreras de asfalto la estimación se calcula (lib/predict.ts); la de la IA solo vale para el resto (trail, HYROX…)
   const next = pickNextEvent(await getEvents(), localDate());
   const calculated = next ? await estimateRace(next).catch(() => null) : null;
-  if (r.prediccion?.tiempo && !calculated) await kvSet("prediction", { ...r.prediccion, at: new Date().toISOString() });
+  if (r.prediccion?.tiempo && !calculated && !(next && hybridFormat(next.distance, next.name))) await kvSet("prediction", { ...r.prediccion, at: new Date().toISOString() });
   // Cada domingo reordena y resume lo que sabe de ti (para que no crezca sin control)
   const notas = (r.notas_entrenador || "").trim();
   if (notas.length > 20 && notas.split("\n").filter((l) => l.trim().startsWith("-")).length >= 2) {

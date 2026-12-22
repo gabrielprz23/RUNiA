@@ -16,7 +16,8 @@ import { getPlanLog } from "@/lib/coach/plan-changes";
 import AskCoachButton from "@/components/AskCoachButton";
 import { getPrediction, heatForPlans } from "@/lib/insights";
 import { getEvents, pickNextEvent } from "@/lib/kvdata";
-import { estimateRace } from "@/lib/race-estimate";
+import { estimateHybrid, estimateRace } from "@/lib/race-estimate";
+import { hybridFormat } from "@/lib/hybrid-race";
 import { clockText } from "@/lib/predict";
 import HelpLink from "@/components/HelpLink";
 import StrengthSession from "@/components/StrengthSession";
@@ -31,7 +32,8 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
   const ws = /^\d{4}-\d{2}-\d{2}$/.test(sp.semana || "") ? weekStart(sp.semana!) : weekStart(today);
   const [watchFor, weekLog, days, prediction, events] = await Promise.all([watchInfo(), getPlanLog(ws).catch(() => []), getWeek(ws), getPrediction(), getEvents()]);
   const nextEvent = pickNextEvent(events, today);
-  const estimate = nextEvent ? await estimateRace(nextEvent).catch(() => null) : null;
+  const [estimate, hybridEst] = nextEvent ? await Promise.all([estimateRace(nextEvent).catch(() => null), estimateHybrid(nextEvent).catch(() => null)]) : [null, null];
+  const isHybrid = !!nextEvent && !!hybridFormat(nextEvent.distance, nextEvent.name);
   const otherEvents = events.filter((e) => e.date >= today && e.id !== nextEvent?.id).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 4);
   const heat = await heatForPlans(days.flatMap((d) => d.plans).filter((p) => p.date >= today && p.date <= addDays(today, 2)));
   const hasPlan = days.some((d) => d.plans.length);
@@ -71,7 +73,16 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
                 </div>
                 <HelpLink href="/plan/estimacion" label="Cómo se calcula la estimación" />
               </div>
-            ) : prediction && prediction.carrera === nextEvent.name ? (
+            ) : hybridEst ? (
+              <div className="between" style={{ alignItems: "flex-end" }}>
+                <div className="stack" style={{ gap: 2 }}>
+                  <span className="xs" style={{ color: "var(--coach-muted)" }}>Ritmo de carrera · {hybridEst.format.label}</span>
+                  <span className="num-lg">{clockText((hybridEst.fast + hybridEst.slow) / 2)} <span className="small" style={{ letterSpacing: 0 }}>/km</span></span>
+                  <span className="xs" style={{ color: "var(--coach-muted)" }}>Entre {clockText(hybridEst.fast)} y {clockText(hybridEst.slow)}</span>
+                </div>
+                <HelpLink href="/plan/estimacion" label="Cómo se calcula el ritmo" />
+              </div>
+            ) : !isHybrid && prediction && prediction.carrera === nextEvent.name ? (
               <div className="stack" style={{ gap: 2 }}>
                 <span className="xs" style={{ color: "var(--coach-muted)" }}>Estimación de tu entrenador</span>
                 <span className="num-lg">{prediction.tiempo}</span>
@@ -94,7 +105,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
               </div>
             )}
             <div className="row" style={{ flexWrap: "wrap", gap: 8 }}>
-              <AskCoachButton label="Plan de carrera km a km" message={`Prepárame el plan de carrera para ${nextEvent.name} (${nextEvent.distance}, ${nextEvent.date}): ritmo objetivo por kilómetros o tramos, cuándo tomar geles si hacen falta, calentamiento previo y cómo gestionar si voy mejor o peor de lo previsto.`} />
+              <AskCoachButton label={isHybrid ? "Plan de carrera por tramos" : "Plan de carrera km a km"} message={isHybrid ? `Prepárame el plan de carrera para ${nextEvent.name} (${nextEvent.distance}, ${nextEvent.date}): a qué ritmo correr cada tramo, cómo salir de cada estación, calentamiento previo y cómo gestionar si voy mejor o peor de lo previsto.` : `Prepárame el plan de carrera para ${nextEvent.name} (${nextEvent.distance}, ${nextEvent.date}): ritmo objetivo por kilómetros o tramos, cuándo tomar geles si hacen falta, calentamiento previo y cómo gestionar si voy mejor o peor de lo previsto.`} />
               <Link href="/perfil" className="small" style={{ color: "var(--coach-acc)", fontWeight: 600, alignSelf: "center" }}>Gestionar eventos</Link>
             </div>
           </section>

@@ -21,7 +21,7 @@ interface Caps {
 const STORE = "runia_bienvenida_v1";
 const F = 16; // por debajo, el iPhone hace zoom al escribir
 const STEPS = ["Hola", "Cómo funciona", "Conexiones", "Tú", "Tu semana", "Tus datos", "Tu experiencia", "Tu objetivo", "Listo"];
-const DISTANCES = ["5K", "10K", "Media maratón", "Maratón", "Trail", "HYROX", "Otra"];
+const DISTANCES = ["5K", "10K", "Media maratón", "Maratón", "Trail", "HYROX", "DEKA FIT", "DEKA MILE", "Otra"];
 
 const hms = (s: number) => {
   const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = Math.round(s % 60);

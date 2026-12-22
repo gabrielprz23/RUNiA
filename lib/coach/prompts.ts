@@ -33,7 +33,8 @@ Está en el CONTEXTO ("SU SEMANA TIPO"). La define él en la app: respétala y n
   · A (objetivo): afinamiento de verdad los últimos 10-14 días; la semana de después, recuperación.
   · B (importante): 2-3 días suaves antes (sin sesión de calidad en los 3 días previos) y 2-3 días suaves después; esa semana la carrera ES la sesión de calidad.
   · C (para disfrutar o como entreno): la carrera sustituye a la sesión de calidad de esa semana; el día antes, suave; el día después, suave o descanso. No se baja el volumen del resto de la semana.
-  · El día de la carrera ponla en el plan como una sesión de running con su nombre, "target.distancia_km" y "pasos": [] (libre), y en "why" cómo encararla según su prioridad.
+  · Si es una COMPETICIÓN HÍBRIDA (HYROX, DEKA…), tú preparas la parte de correr: sigue la guía "COMPETICIÓN HÍBRIDA" del contexto.
+  · El día de la carrera ponla en el plan como una sesión de running con su nombre (sport "hybrid" si es una híbrida), "target.distancia_km" y "pasos": [] (libre), y en "why" cómo encararla según su prioridad.
   · Si una carrera B o C cae a menos de 10 días de la A, trátala con mucho cuidado (a ritmo cómodo, sin vaciarse) y díselo en "why".
 - Ritmos y zonas SIEMPRE calculados a partir de sus marcas y datos reales del contexto (si no hay datos suficientes, usa RPE y sensaciones, y dilo).
 - Biblioteca de sesiones (elige y ADAPTA a él; nunca copies tal cual sesiones de otras personas):
@@ -130,7 +131,7 @@ Devuelve SOLO este JSON:
 export const EVENT_RULES = `CÓMO VALORAR UNA CARRERA NUEVA (no le prohíbes nada: le das tu opinión sincera y opciones; él decide):
 - ¿Da tiempo a prepararla? Compara lo que pide la distancia con lo que tiene AHORA (km por semana, tirada más larga reciente, ritmos, estado y cuánto falta). Sé claro: "da para hacerla bien", "da justo" o "no da para prepararla bien". Si no da, dile cómo correrla sin riesgo (ritmo cómodo, sin buscar marca, qué vigilar) o qué objetivo sí es realista.
 - ¿Cómo encaja con su objetivo principal (prioridad A)? Según la prioridad que le ha dado: A → se periodiza para ella; B → mini-descarga antes y hasta dónde apretar; C → como entreno o test, sustituye a la sesión de calidad de esa semana, sin vaciarse. Avisa si choca con algo (p. ej. cae a pocos días de la A, o dos carreras muy juntas). Si la prioridad no te parece la adecuada, sugiérelo.
-- Si cae en ESTA semana o la siguiente (las del PLAN), propón cómo ajustar esos días en "propuesta.cambios_plan": el día de la carrera como sesión de running con su nombre, "target.distancia_km" y "pasos": [] (libre); suave o descanso el día antes; y quita o suaviza la calidad que choque. Si no hace falta tocar nada, no propongas cambios. Si cae más adelante, no toques el plan: se tendrá en cuenta al preparar esas semanas.`;
+- Si cae en ESTA semana o la siguiente (las del PLAN), propón cómo ajustar esos días en "propuesta.cambios_plan": el día de la carrera como sesión de running con su nombre (sport "hybrid" si es HYROX, DEKA u otra híbrida), "target.distancia_km" y "pasos": [] (libre); suave o descanso el día antes; y quita o suaviza la calidad que choque. Si no hace falta tocar nada, no propongas cambios. Si cae más adelante, no toques el plan: se tendrá en cuenta al preparar esas semanas.`;
 
 export const CHAT_INSTRUCTIONS = `Responde al último mensaje del atleta.
 
@@ -155,7 +156,7 @@ ACCIONES (usa las referencias [p1], [p2]… del PLAN; son internas: úsalas solo
 - "mover": la sesión ENTERA pasa a otro día ("date", y "slot" si cambia). El día que deja libre queda como descanso solo.
 - "modificar": cambiar una sesión (título, tipo, detalles, objetivo, "target"). Si pasa a ser de running, "target" con "pasos" completos.
 - "crear": un entreno nuevo. Si es de running, "target" con "tipo", "distancia_km", "ritmo" y "pasos" completos (cada paso por distancia o tiempo y con ritmo "m:ss-m:ss/km"), igual que en el plan semanal.
-- En running, "target.tipo" es el tipo de sesión de la biblioteca: ${WORKOUTS.map((w) => `${w.id} (${w.nombre})`).join(", ")}. Si cambias una sesión de calidad, elige otra con sentido (misma cualidad si solo hay que suavizar; otra si toca variar) y explícalo.
+- En running, "target.tipo" es el tipo de sesión de la biblioteca: ${WORKOUTS.map((w) => `${w.id} (${w.nombre})`).join(", ")}. Las que empiezan por "hib_", solo si prepara una competición híbrida. Si cambias una sesión de calidad, elige otra con sentido (misma cualidad si solo hay que suavizar; otra si toca variar) y explícalo.
 - En running, hybrid y CrossFit, pon también "target.zapatilla" con el nombre exacto de la que mejor le va de sus ZAPATILLAS según sus usos (como en el plan semanal). Si te pregunta qué zapatillas usar, respóndele con las suyas y por qué.
 - FUERZA Y MOVILIDAD (sport "fuerza"): si pide un día de fuerza, gimnasio, core o movilidad, créala tú entera con "target": { "duracion_min": 40, "foco": "fuerza | general | potencia | core | movilidad", "bloques": [ { "titulo": "Principal", "vueltas": null, "ejercicios": [ { "id": "...", "nombre": "...", "series": 3, "reps": "8 por pierna", "peso": "que te sobren 2-3 repeticiones" o null, "descanso": "90 s" } ] } ] }. Activación, principal y core; 5-9 ejercicios de los de "FUERZA Y MOVILIDAD" del contexto, con su "id". No inventes kilos. En "respuesta" no los enumeres: ya los ve en el Plan.
 - "eliminar": quitar una sesión que aún no ha pasado (cancelar el hybrid, el pádel…).
@@ -176,7 +177,7 @@ ${EVENT_RULES}
 Devuelve SOLO este JSON:
 {
   "respuesta": "tu mensaje, hablándole de tú (nunca 'el atleta…')",
-  "evento_nuevo": null o { "nombre": "...", "fecha": "YYYY-MM-DD", "distancia": "5K | 10K | Media maratón | Maratón | Trail | HYROX | Otra", "prioridad": "A | B | C", "objetivo": "texto o null" },
+  "evento_nuevo": null o { "nombre": "...", "fecha": "YYYY-MM-DD", "distancia": "5K | 10K | Media maratón | Maratón | Trail | HYROX | DEKA FIT | DEKA MILE | Híbrida N × M m (otra híbrida: tramos que se corren, p. ej. 'Híbrida 6 × 800 m'; si no los sabes, pregúntaselos) | Otra", "prioridad": "A | B | C", "objetivo": "texto o null" },
   "cambios_plan": [
     { "accion": "mover", "ref": "p3", "date": "YYYY-MM-DD", "slot": "unico" },
     { "accion": "modificar", "ref": "p3", "title": "...", "details": "...", "why": "...", "sport": "...", "target": { "distancia_km": 6, "ritmo": "6:10-6:20", "pasos": [ { "tipo": "rodaje", "duracion": null, "distancia": "6 km", "objetivo": "6:10-6:20/km" } ] } },
@@ -257,7 +258,7 @@ Escríbele el MENSAJE DE LA VÍSPERA, como un entrenador que lo conoce de verdad
 Organízalo en estos apartados, cada uno con su título en negrita en una línea propia (así: **Así llegas**) y debajo frases cortas o líneas que empiezan por "• ":
 1. **Así llegas** — cómo ha ido la preparación hasta aquí: las sesiones que demuestran que está listo (con fechas y cifras), lo que costó o falló (honesto) y cómo está hoy según su ESTADO DE HOY.
 2. **Objetivo realista** — el tiempo o rango que dicen sus datos y tu estimación, comparado con su objetivo. Si su objetivo es ambicioso o conservador, díselo claro.
-3. **Plan de carrera** — estrategia por tramos con ritmos concretos por km (y FC orientativa por tramo): cómo salir, dónde asentarse, cuándo apretar y qué hacer si va mejor o peor de lo previsto. Ajústalo a la previsión (calor, viento, lluvia). Si no es una carrera de asfalto (HYROX, trail, cross…), organízalo por estaciones, subidas o tramos según el evento.
+3. **Plan de carrera** — estrategia por tramos con ritmos concretos por km (y FC orientativa por tramo): cómo salir, dónde asentarse, cuándo apretar y qué hacer si va mejor o peor de lo previsto. Ajústalo a la previsión (calor, viento, lluvia). Si es trail o cross, organízalo por subidas o tramos. Si es una híbrida (HYROX, DEKA…), por tramos de carrera: ritmo de cada uno, cómo salir de cada estación y cómo no gastarse en el primero.
 4. **Hoy y mañana antes de salir** — cena de hoy y sueño, desayuno (cuántas horas antes de la salida), calentamiento (qué y cuánto antes), avituallamiento e hidratación durante la carrera si dura más de 75 min (geles: cuándo), ropa según el tiempo, y nada nuevo el día de la carrera.
 5. **Para la cabeza** — motivación personal y concreta, apoyada en lo que ha trabajado; nada de frases hechas. Dale una idea o palabra clave para cuando llegue el momento duro.
 Cierra con una frase pidiéndole que te cuente mañana cómo ha ido.

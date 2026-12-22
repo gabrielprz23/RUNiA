@@ -14,7 +14,9 @@ import { blocksText, cleanBlocks, pausesBetween, strengthCatalogForPrompt } from
 import { hrvTrend } from "../readiness";
 import { shoeUsesLabel } from "../shoe-types";
 import { getWeekTemplate, getPauses, getCustomSports, getCatalog, getBoards, getShoes, shoeKms, getCheckin, getAthlete, getEvents, ageOn, pickNextEvent } from "../kvdata";
-import { estimateRace, estimateText } from "../race-estimate";
+import { estimateHybrid, estimateRace, estimateText, hybridText } from "../race-estimate";
+import { hybridFormat } from "../hybrid-race";
+import { hybridGuide } from "./workouts";
 import { getLoads, getPrediction, getReadiness, getWellness, heatForPlans } from "../insights";
 
 export interface CoachContext {
@@ -118,6 +120,10 @@ export async function buildContext(opts: { focusWeek?: string; messages?: number
   const glossary = glossaryFor([...boards.values()].map((b) => normalizeParts(b)), catalog);
   const nextEvent = pickNextEvent(events, today);
   const estimate = nextEvent ? await estimateRace(nextEvent, today).catch(() => null) : null;
+  // La próxima competición híbrida (HYROX, DEKA…), sea o no su objetivo principal
+  const hybridEv = (nextEvent && hybridFormat(nextEvent.distance, nextEvent.name) ? nextEvent : null) ?? events.find((e) => e.date >= today && hybridFormat(e.distance, e.name)) ?? null;
+  const hybridFmt = hybridEv ? hybridFormat(hybridEv.distance, hybridEv.name) : null;
+  const hybridEst = hybridEv ? await estimateHybrid(hybridEv, today).catch(() => null) : null;
   const age = ageOn(athlete.birth_date, today);
   const [readiness, loadInfo, heat, kms] = await Promise.all([
     getReadiness(today, wellAll),
@@ -186,6 +192,7 @@ export async function buildContext(opts: { focusWeek?: string; messages?: number
     "",
     "## PRÓXIMOS EVENTOS (prioridad A = carrera objetivo: el plan se periodiza para ella)",
     events.filter((e) => e.date >= today).map((e) => `${e.date} · ${e.name} · ${e.distance} · prioridad ${e.priority}${e.goal ? ` · objetivo: ${e.goal}` : ""}${e.place ? ` · ${e.place}` : ""}${e.start ? ` · salida ${e.start}` : ""}${nextEvent?.id === e.id ? " ← OBJETIVO ACTUAL" : ""}`).join("\n") || "(ninguno)",
+    hybridEv && hybridFmt ? `\n## COMPETICIÓN HÍBRIDA: ${hybridEv.name} (${hybridEv.date}, prioridad ${hybridEv.priority})\n${hybridGuide(hybridFmt.label, String(hybridFmt.total / 1000).replace(".", ","))}\n${hybridEst ? hybridText(hybridEst) : ""}\n` : "",
     profile.coach_notes ? `Cosas que debes recordar:\n${profile.coach_notes}` : "",
     "",
     "## VOLUMEN DE CARRERA POR SEMANA (últimas 8)",

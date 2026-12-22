@@ -74,7 +74,7 @@ export default async function Hoy() {
 
   const aRace = events.filter((e) => e.priority === "A" && e.date >= today).sort((a, b) => a.date.localeCompare(b.date))[0];
   const aWeeks = aRace ? Math.ceil(daysBetween(today, aRace.date) / 7) : null;
-  const phase = aRace ? trainingPhase(aWeeks).fase : null;
+  const phase = aRace ? trainingPhase(aWeeks).fase : null; // las fases son las mismas en carrera y en híbrida
 
   return (
     <>

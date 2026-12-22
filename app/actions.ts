@@ -10,6 +10,7 @@ import { isKnownSport } from "@/lib/sports";
 import { rawTypeKey } from "@/lib/activity-map";
 import { syncPlanToIntervals } from "@/lib/intervals";
 import { geocode } from "@/lib/weather";
+import { customHybrid } from "@/lib/hybrid-race";
 import { cleanUses } from "@/lib/shoe-types";
 import { after } from "next/server";
 import { reviewEvent } from "@/lib/coach/event-review";
@@ -74,11 +75,12 @@ export async function addEvent(formData: FormData) {
   const date = String(formData.get("date") || "");
   if (!name || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
   const pr = String(formData.get("priority") || "A");
+  const dist = String(formData.get("distance") || "Otra");
   const ev: RaceEvent = {
     id: `e${Date.now().toString(36)}`,
     name,
     date,
-    distance: String(formData.get("distance") || "Otra"),
+    distance: dist === "Híbrida" ? customHybrid(Number(formData.get("tramos")), Number(formData.get("metros"))) ?? "Otra" : dist,
     goal: String(formData.get("goal") || "").trim() || null,
     priority: (["A", "B", "C"].includes(pr) ? pr : "A") as RaceEvent["priority"],
     ...eventExtras(formData),

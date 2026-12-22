@@ -2,7 +2,8 @@ import TabBar from "@/components/TabBar";
 import BackButton from "@/components/BackButton";
 import { localDate } from "@/lib/dates";
 import { getEvents, pickNextEvent } from "@/lib/kvdata";
-import { estimateRace } from "@/lib/race-estimate";
+import { estimateHybrid, estimateRace } from "@/lib/race-estimate";
+import type { HybridEstimate } from "@/lib/race-estimate";
 import { clockText } from "@/lib/predict";
 
 export const dynamic = "force-dynamic";
@@ -12,6 +13,8 @@ const pct = (x: number) => `${Math.round(x * 100)} %`;
 export default async function Estimacion() {
   const next = pickNextEvent(await getEvents(), localDate());
   const p = next ? await estimateRace(next).catch(() => null) : null;
+  const h = next && !p ? await estimateHybrid(next).catch(() => null) : null;
+  if (next && h) return <HybridPage name={next.name} h={h} />;
   const total = p?.sources.reduce((s, x) => s + x.weight, 0) ?? 1;
   return (
     <>
@@ -64,6 +67,47 @@ export default async function Estimacion() {
         <p className="xs muted" style={{ margin: 0, lineHeight: 1.5 }}>
           Se actualiza con cada entreno y no tiene en cuenta el perfil del recorrido ni el tiempo del día de la carrera. Puede no coincidir con la predicción de tu reloj, porque cada una se calcula de forma distinta.
         </p>
+      </main>
+      <TabBar />
+    </>
+  );
+}
+
+/** Competición híbrida: ritmo de los tramos en lugar de un tiempo final. */
+function HybridPage({ name, h }: { name: string; h: HybridEstimate }) {
+  const mid = (h.fast + h.slow) / 2;
+  const totalKm = h.format.total / 1000;
+  const rows: [string, string][] = [
+    ["Tramos de la prueba", h.format.label],
+    ["Tiempo por tramo", `${clockText((h.fast * h.format.m) / 1000)}–${clockText((h.slow * h.format.m) / 1000)}`],
+    ["Total corriendo", `${clockText(h.fast * totalKm)}–${clockText(h.slow * totalKm)}`],
+    ...(h.box ? [["Tus tramos en el box", `${clockText(h.box.pace)} /km`] as [string, string]] : []),
+  ];
+  return (
+    <>
+      <main className="screen">
+        <header className="between"><BackButton fallback="/plan" /></header>
+        <div className="stack" style={{ gap: 4 }}>
+          <h1 className="h1 display">Ritmo de carrera</h1>
+          <span className="small muted">{name}</span>
+        </div>
+        <div className="stack" style={{ gap: 6 }}>
+          <span className="num-hero" style={{ color: "var(--accent)" }}>{clockText(mid)} <span className="unit-lg">/km</span></span>
+          <span className="small muted">Entre {clockText(h.fast)} y {clockText(h.slow)} /km</span>
+        </div>
+        <div className="stack" style={{ gap: 0 }}>
+          {rows.map(([k, v], i) => (
+            <div key={k} className="between" style={{ padding: "12px 0", borderTop: i ? "1px solid var(--border)" : undefined }}>
+              <span className="small muted">{k}</span><b className="val">{v}</b>
+            </div>
+          ))}
+        </div>
+        <section className="stack" style={{ gap: 10, marginTop: 8 }}>
+          <h2 className="h2 display">Cómo se calcula</h2>
+          <p className="body">Se parte del ritmo que se podría sostener corriendo de forma continua en un esfuerzo parecido, según las carreras y los entrenos registrados. A ese ritmo se le añade un margen de hasta un 8 % por la fatiga de las estaciones.</p>
+          {h.box && <p className="body">El ritmo en el box es la mediana de los tramos de carrera de {h.box.sessions} sesiones de los últimos 90 días. Sirve de referencia de cómo se corre con fatiga.</p>}
+        </section>
+        <p className="xs muted" style={{ margin: 0, lineHeight: 1.5 }}>Es un ritmo orientativo y se actualiza con cada entreno. No se estima el tiempo final de la prueba, porque depende de las estaciones.</p>
       </main>
       <TabBar />
     </>

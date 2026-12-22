@@ -2,6 +2,7 @@ import "server-only";
 import { getCustomSports, getEvents, getShoes, pickNextEvent } from "../kvdata";
 import { FAMILY_LABEL, WORKOUT_RULES, cleanTipo, trainingPhase, workoutById, workoutCatalogForPrompt } from "./workouts";
 import { strengthPlanning } from "./strength-planning";
+import { hybridFormat } from "../hybrid-race";
 import { cleanShoePick } from "../shoe-pick";
 import { isKnownSport } from "../sports";
 import { syncPlanToIntervals } from "../intervals";
@@ -34,7 +35,8 @@ async function runningPlanning(weekStartDate: string): Promise<string> {
   ]);
   const race = pickNextEvent(events, weekStartDate);
   const weeks = race ? Math.ceil((Date.parse(race.date) - Date.parse(weekStartDate)) / (7 * 864e5)) : null;
-  const phase = trainingPhase(race?.priority === "A" ? weeks : null);
+  const hybrid = race ? hybridFormat(race.distance, race.name) : null;
+  const phase = trainingPhase(race?.priority === "A" ? weeks : null, !!hybrid);
   const rows = (hist.data || []) as { date: string; title: string; status: string; target: { tipo?: string } | null }[];
   const lines = rows.map((r) => {
     const w = workoutById(r.target?.tipo);
@@ -49,7 +51,7 @@ async function runningPlanning(weekStartDate: string): Promise<string> {
     lines.join("\n") || "(sin historial todavía)",
     "",
     "## BIBLIOTECA DE SESIONES DE RUNNING",
-    workoutCatalogForPrompt(),
+    workoutCatalogForPrompt(!!hybrid),
     "",
     WORKOUT_RULES,
   ].join("\n");

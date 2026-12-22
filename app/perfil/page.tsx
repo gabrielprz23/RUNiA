@@ -12,6 +12,7 @@ import { sportCatalog, sportColor } from "@/lib/sports";
 import { shoeUses, shoeUsesLabel } from "@/lib/shoe-types";
 import ShoeUses from "@/components/ShoeUses";
 import { SPORT_LABEL } from "@/lib/types";
+import EventDistance from "@/components/EventDistance";
 import WeekTemplateEditor from "@/components/WeekTemplateEditor";
 import SportsEditor from "@/components/SportsEditor";
 import { intervalsEnabled } from "@/lib/intervals";
@@ -175,15 +176,8 @@ export default async function Perfil() {
             <summary className="link-btn" style={{ listStyle: "none" }}>+ Añadir evento</summary>
             <form action={addEvent} className="stack-md" style={{ marginTop: 10 }}>
               <div className="field"><label htmlFor="ev_name">Nombre</label><input id="ev_name" name="name" className="input" required placeholder="10K de Huelva" /></div>
-              <div className="grid2">
-                <div className="field"><label htmlFor="ev_date">Fecha</label><input id="ev_date" name="date" type="date" className="input" required /></div>
-                <div className="field">
-                  <label htmlFor="ev_dist">Distancia</label>
-                  <select id="ev_dist" name="distance" className="select" defaultValue="10K">
-                    {["5K", "10K", "15K", "Media maratón", "Maratón", "Trail", "HYROX", "Cross", "Otra"].map((d) => <option key={d}>{d}</option>)}
-                  </select>
-                </div>
-              </div>
+              <div className="field"><label htmlFor="ev_date">Fecha</label><input id="ev_date" name="date" type="date" className="input" required /></div>
+              <EventDistance />
               <div className="field"><label htmlFor="ev_goal">Objetivo (opcional)</label><input id="ev_goal" name="goal" className="input" placeholder="Bajar de 50 minutos" /></div>
               <div className="grid2">
                 <div className="field"><label htmlFor="ev_place">Lugar (opcional)</label><input id="ev_place" name="place" className="input" placeholder="Huelva" /></div>

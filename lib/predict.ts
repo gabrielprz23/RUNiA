@@ -59,7 +59,7 @@ export function timeFor(meters: number, vdot: number): number {
 /** Metros de la carrera a partir de lo que pone en el evento. null si no es una carrera de asfalto estimable. */
 export function raceMeters(distance: string | null | undefined, name = ""): number | null {
   const s = `${distance ?? ""}`.toLowerCase().replace(",", ".");
-  if (/trail|hyrox|cross|ultra|monta/.test(`${s} ${name.toLowerCase()}`)) return null;
+  if (/trail|hyrox|deka|h[ií]brid|cross|ultra|monta/.test(`${s} ${name.toLowerCase()}`)) return null;
   if (/media/.test(s)) return 21097.5;
   if (/marat/.test(s)) return 42195;
   const m = s.match(/([\d.]+)\s*(?:km|k)\b/);
