@@ -19,6 +19,7 @@ import { getEvents, pickNextEvent } from "@/lib/kvdata";
 import { estimateHybrid, estimateRace } from "@/lib/race-estimate";
 import { hybridFormat } from "@/lib/hybrid-race";
 import { clockText } from "@/lib/predict";
+import { kmText, minText, workoutSize } from "@/lib/workout-size";
 import HelpLink from "@/components/HelpLink";
 import StrengthSession from "@/components/StrengthSession";
 import { FOCOS, cleanBlocks } from "@/lib/strength";
@@ -187,6 +188,10 @@ function PlanItem({ plan, activity, heat, watch, open }: { plan: PlannedWorkout;
   const color = sportColor(plan.sport);
   const status = plan.status;
   const blocks = plan.sport === "fuerza" ? cleanBlocks((plan.target as { bloques?: unknown } | null)?.bloques) : null;
+  // Kilómetros (solo corriendo) y tiempo aproximados
+  const size = plan.sport === "descanso" ? null : workoutSize(plan.target);
+  const kms = size && plan.sport === "running" ? kmText(size) : null;
+  const mins = size ? minText(size) : null;
   const foco = FOCOS[(plan.target as { foco?: string } | null)?.foco ?? ""];
   return (
     <div className="stack" style={{ gap: 6 }}>
@@ -199,6 +204,9 @@ function PlanItem({ plan, activity, heat, watch, open }: { plan: PlannedWorkout;
             </span>
             <span className="small muted">
               {activity ? `Hecho: ${actSummary(activity)}` : status === "skipped" ? "No realizado" : plan.sport === "descanso" ? "Descanso" : blocks && foco && foco !== plan.title ? foco : SPORT_LABEL[plan.sport] ?? "Otro"}
+              {!activity && status !== "skipped" && (kms || mins) && (
+                <b style={{ color: "var(--ink)", fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>{kms && ` · ${size!.kmApprox ? "≈ " : ""}${kms} km`}{mins && ` · ≈ ${mins}`}</b>
+              )}
             </span>
           </summary>
           <div className="stack-md" style={{ marginTop: 8 }}>
@@ -244,13 +252,13 @@ function WeekMix({ days }: { days: import("@/lib/queries").DayView[] }) {
     const plans = d.plans.filter((p) => p.sport !== "descanso");
     if (!plans.length && !d.activities.length) { rest++; continue; }
     for (const p of plans) {
-      const t = (p.target || {}) as { duracion_min?: number; distancia_km?: number };
-      mins.set(p.sport, (mins.get(p.sport) || 0) + (t.duracion_min || (t.distancia_km ? t.distancia_km * 6 : 45)));
+      const z = workoutSize(p.target);
+      mins.set(p.sport, (mins.get(p.sport) || 0) + (z.min || (z.km ? z.km * 6 : 45)));
     }
   }
   const total = [...mins.values()].reduce((a, b) => a + b, 0) + rest * 20;
   if (!total) return null;
-  const runKm = days.flatMap((d) => d.plans).filter((p) => p.sport === "running").reduce((s, p) => s + Number((p.target as { distancia_km?: number } | null)?.distancia_km || 0), 0);
+  const runKm = days.flatMap((d) => d.plans).filter((p) => p.sport === "running").reduce((s, p) => s + (workoutSize(p.target).km ?? 0), 0);
   const parts = [...mins.entries()].map(([k, v]) => ({ k, v, label: k === "running" && runKm ? `${SPORT_LABEL[k]} · ${Math.round(runKm)} km` : `${SPORT_LABEL[k] ?? k} · ${Math.round(v)}′` }));
   return (
     <section className="stack" style={{ gap: 8 }}>

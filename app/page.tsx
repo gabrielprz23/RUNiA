@@ -20,6 +20,7 @@ import { ReadinessSummary } from "@/components/ReadinessCard";
 import { WorkoutGraph } from "@/components/WorkoutSteps";
 import SendToWatch from "@/components/SendToWatch";
 import { cleanBlocks } from "@/lib/strength";
+import { kmText, minText, workoutSize } from "@/lib/workout-size";
 import { needsBoard } from "@/lib/coach/board-wait";
 import { watchInfo } from "@/lib/watch";
 import { heatForPlans, getWellness } from "@/lib/insights";
@@ -230,9 +231,9 @@ function WeekBars({ days, today }: { days: import("@/lib/queries").DayView[]; to
     const sport = (done ? acts[0].sport : plans[0]?.sport) || null;
     const min = done
       ? acts.reduce((s, a) => s + Number(a.duration_s || 0), 0) / 60
-      : plans.reduce((s, p) => { const t = (p.target || {}) as { duracion_min?: number; distancia_km?: number }; return s + (t.duracion_min || (t.distancia_km ? t.distancia_km * 6 : 45)); }, 0);
+      : plans.reduce((s, p) => { const z = workoutSize(p.target); return s + (z.min || (z.km ? z.km * 6 : 45)); }, 0);
     const runKm = (done ? acts : []).filter((a) => a.sport === "running").reduce((s, a) => s + Number(a.distance_m || 0), 0) / 1000;
-    const planKm = plans.filter((p) => p.sport === "running").reduce((s, p) => s + Number((p.target as { distancia_km?: number } | null)?.distancia_km || 0), 0);
+    const planKm = plans.filter((p) => p.sport === "running").reduce((s, p) => s + (workoutSize(p.target).km ?? 0), 0);
     const label = !sport ? "" : sport === "running" ? `${km((done ? runKm : planKm) * 1000)} km` : `${Math.round(min)}′`;
     return { d, done, sport, min, label, isToday: d.date === today, future: d.date > today };
   });
@@ -273,19 +274,22 @@ function TodaySummary({ plan, activity, heat, watch, missingBoard }: { plan: Pla
   const color = rest ? "var(--rest)" : sportColor(plan.sport);
   // Hecho: lo que ha salido. Pendiente: lo que toca.
   const facts: { v: string; u: string; l: string }[] = [];
+  let paceLine: string | null = null;
   if (activity) {
     if (activity.distance_m && activity.sport === "running") facts.push({ v: km(activity.distance_m), u: "km", l: "distancia" });
     if (activity.duration_s) facts.push({ v: hoursMin(Number(activity.sport === "running" ? activity.duration_s : activity.elapsed_s || activity.duration_s)), u: "", l: "tiempo" });
     if (activity.sport === "running" && activity.avg_speed) facts.push({ v: pace(activity.avg_speed), u: "/km", l: "ritmo" });
     else if (activity.avg_hr) facts.push({ v: String(activity.avg_hr), u: "ppm", l: "FC media" });
   } else {
-    if (t.distancia_km) facts.push({ v: String(t.distancia_km).replace(".", ","), u: "km", l: "distancia" });
+    const size = workoutSize(plan.target), kms = plan.sport === "running" ? kmText(size) : null, mins = minText(size);
+    if (kms) facts.push({ v: kms, u: "km", l: size.kmApprox ? "distancia aprox." : "distancia" });
+    if (mins && !rest) facts.push({ v: mins.replace(" min", ""), u: mins.includes("min") ? "min" : "", l: "tiempo aprox." });
     const pc = String(t.ritmo ?? "").match(/\d{1,2}:\d{2}(?:\s*[-–]\s*\d{1,2}:\d{2})?/)?.[0];
-    if (pc) facts.push({ v: pc.replace(/\s*[-–]\s*/, "–"), u: "/km", l: "ritmo" });
-    if (t.duracion_min && facts.length < 2) facts.push({ v: String(t.duracion_min), u: "min", l: "duración" });
+    // Con distancia y tiempo ya no cabe en la fila: el ritmo va en una línea debajo
+    if (pc) paceLine = `${pc.replace(/\s*[-–]\s*/, "–")} /km`;
     if (exercises.length) facts.push({ v: String(exercises.length), u: "", l: "ejercicios" });
     const z = String(t.zona ?? "").match(/Z\d(?:\s*[-–]\s*Z?\d)?/i)?.[0];
-    if (z) facts.push({ v: z.toUpperCase().replace(/\s/g, ""), u: "", l: "zona" });
+    if (z && facts.length < 3) facts.push({ v: z.toUpperCase().replace(/\s/g, ""), u: "", l: "zona" });
   }
   return (
     <div className="card" style={{ gap: 14 }}>
@@ -309,6 +313,7 @@ function TodaySummary({ plan, activity, heat, watch, missingBoard }: { plan: Pla
           ))}
         </div>
       )}
+      {!done && paceLine && <span className="small muted" style={{ marginTop: -4 }}>Ritmo <b style={{ color: "var(--ink)", fontVariantNumeric: "tabular-nums" }}>{paceLine}</b></span>}
       {!done && <WorkoutGraph steps={t.pasos} />}
       {!done && blocks && (
         <div className="stack" style={{ gap: 8 }}>

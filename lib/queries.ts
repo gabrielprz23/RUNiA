@@ -1,4 +1,5 @@
 import "server-only";
+import { workoutSize } from "./workout-size";
 import { db } from "./db";
 import { addDays } from "./dates";
 import type { Activity, Message, PlannedWorkout, Profile } from "./types";
@@ -48,7 +49,7 @@ export function weekStats(days: DayView[]) {
   const plannedKm = days
     .flatMap((d) => d.plans)
     .filter((p) => p.sport === "running")
-    .reduce((s, p) => s + Number((p.target as { distancia_km?: number } | null)?.distancia_km || 0), 0);
+    .reduce((s, p) => s + (workoutSize(p.target).km ?? 0), 0);
   const plannedSessions = days.flatMap((d) => d.plans).filter((p) => p.sport !== "descanso").length;
   const totalSeconds = acts.reduce((s, a) => s + Number(a.elapsed_s || a.duration_s || 0), 0);
   return { runKm, plannedKm, done: acts.length, plannedSessions, totalSeconds };
