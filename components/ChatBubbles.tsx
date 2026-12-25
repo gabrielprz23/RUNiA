@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import AutoTextarea from "./AutoTextarea";
 
 const EDIT_EVENT = "runia:editing";
 
@@ -74,12 +75,12 @@ export function EditableUserBubble({ id, content, time, edited, children }: { id
   if (editing) {
     return (
       <div className="bubble user-b" style={{ width: "85%", display: "flex", flexDirection: "column", gap: 8 }}>
-        <textarea
+        <AutoTextarea
           value={text}
+          max={360}
           onChange={(e) => setText(e.target.value)}
           autoFocus
-          rows={Math.min(8, Math.max(2, Math.ceil(text.length / 34)))}
-          style={{ font: "inherit", fontSize: 16, lineHeight: 1.45, color: "inherit", background: "rgba(255,255,255,.14)", border: 0, borderRadius: 10, padding: "8px 10px", resize: "none", width: "100%", outline: "none" }}
+          style={{ font: "inherit", fontSize: 16, lineHeight: 1.45, color: "inherit", background: "rgba(255,255,255,.14)", border: 0, borderRadius: 10, padding: "8px 10px", width: "100%", outline: "none" }}
         />
         <div className="row" style={{ justifyContent: "flex-end", gap: 8 }}>
           <button type="button" className="bubble-btn" onClick={() => { setEditing(false); setText(content); }}>Cancelar</button>

@@ -43,7 +43,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
 
   return (
     <>
-      <main className="screen" style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 170px)" }}>
+      <main className="screen" style={{ paddingBottom: "calc(env(safe-area-inset-bottom) + 170px + var(--composer-extra, 0px))" }}>
         <header className="between">
           <Link href={`/plan?semana=${addDays(ws, -7)}`} className="icon-btn" aria-label="Semana anterior"><IconBack size={18} /></Link>
           <div className="stack" style={{ alignItems: "center", gap: 1 }}>

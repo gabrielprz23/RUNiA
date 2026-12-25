@@ -233,11 +233,15 @@ details.session-details.today { background: var(--surface); border-radius: 20px;
 .composer {
   position: fixed; left: 50%; transform: translateX(-50%); width: calc(100% - 32px); max-width: 448px;
   bottom: calc(env(safe-area-inset-bottom) + 88px); z-index: 15;
-  display: flex; gap: 8px; align-items: center; background: var(--glass); border: 1px solid var(--glass-border);
+  display: flex; gap: 8px; align-items: flex-end; background: var(--glass); border: 1px solid var(--glass-border);
   -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%);
   border-radius: 28px; padding: 6px 6px 6px 8px; box-shadow: var(--glass-shadow);
 }
-.composer input { flex: 1; border: 0; outline: none; background: transparent; font-size: 16px; min-width: 0; }
+.composer textarea { flex: 1; border: 0; outline: none; background: transparent; color: inherit; font: inherit; font-size: 16px; line-height: 22px; padding: 11px 0; margin: 0; min-width: 0; display: block; }
+.composer .attach { margin-bottom: 3px; }
+.composer .round { width: 38px; height: 38px; margin-bottom: 3px; border-radius: 50%; border: 0; background: var(--track); color: var(--ink); display: inline-flex; align-items: center; justify-content: center; flex: none; cursor: pointer; }
+.voice-bars { flex: 1; min-width: 0; height: 26px; display: flex; align-items: center; justify-content: flex-end; gap: 2px; overflow: hidden; }
+.voice-bars i { flex: none; width: 3px; border-radius: 2px; background: var(--accent-ink); }
 .send { width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--accent); color: #fff; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex: none; }
 .send:disabled { opacity: 0.5; }
 

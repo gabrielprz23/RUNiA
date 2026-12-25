@@ -1,14 +1,18 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
-import { IconSend } from "./icons";
+import { useCallback, useEffect, useRef, useState } from "react";
+import AutoTextarea from "./AutoTextarea";
+import { MAX_VOICE_S, useVoice } from "./useVoice";
+import { IconCheck, IconMic, IconSend, IconX } from "./icons";
 import { readAsDataUrl, resizeImage } from "./image-resize";
 
 export interface Attachment { name: string; mimeType: string; base64: string; thumb: string | null }
 
 const MAX_PDF = 3 * 1024 * 1024; // el límite de subida es ~4,5 MB y el base64 ocupa un tercio más
 
-/** Caja de texto fija abajo para hablar con el entrenador, con opción de adjuntar una foto o un PDF. */
+const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+
+/** Caja fija abajo para hablar con el entrenador: texto, mensaje de voz, foto o PDF. */
 export default function Composer({ placeholder, goToChat = false }: { placeholder: string; goToChat?: boolean }) {
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -39,31 +43,68 @@ export default function Composer({ placeholder, goToChat = false }: { placeholde
     }
   };
 
-  const send = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const message = text.trim() || (file ? (file.mimeType === "application/pdf" ? "Te adjunto este archivo." : "Te adjunto esta foto.") : "");
-    if (!message || busy || preparing) return;
+  const sendMessage = useCallback(async (raw: string, attachment: Attachment | null) => {
+    const message = raw.trim() || (attachment ? (attachment.mimeType === "application/pdf" ? "Te adjunto este archivo." : "Te adjunto esta foto.") : "");
+    if (!message) return;
     setBusy(true);
     setErr(null);
-    window.dispatchEvent(new CustomEvent("runia:sending", { detail: file ? `📎 ${message}` : message }));
+    setText(""); // ya se ve en la conversación; si falla, vuelve a la caja
+    window.dispatchEvent(new CustomEvent("runia:sending", { detail: attachment ? `📎 ${message}` : message }));
     try {
-      const res = await fetch("/api/coach/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message, attachment: file }) });
+      const res = await fetch("/api/coach/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message, attachment }) });
       const data = await res.json().catch(() => ({ error: res.status === 504 ? "Ha tardado demasiado. Prueba otra vez." : res.status === 413 ? "El archivo es demasiado grande." : `Error ${res.status}` }));
       if (!res.ok) throw new Error(data.error || "No se ha podido enviar");
-      setText("");
       setFile(null);
       if (goToChat) router.push("/entrenador");
       else router.refresh();
     } catch (e2) {
-      setErr((e2 as Error).message);
+      setText(raw);
+      setErr(e2 instanceof TypeError ? "Sin conexión. Prueba otra vez." : (e2 as Error).message);
     } finally {
       setBusy(false);
       window.dispatchEvent(new CustomEvent("runia:sent"));
     }
+  }, [goToChat, router]);
+
+  const onVoice = useCallback((t: string, now: boolean) => { if (now) sendMessage(t, null); else setText(t); }, [sendMessage]);
+  const voice = useVoice(onVoice);
+
+  const send = (e?: React.FormEvent) => {
+    e?.preventDefault();
+    if (busy || preparing || (!text.trim() && !file)) return;
+    sendMessage(text, file);
   };
 
+  // Al crecer la caja, la página deja más hueco abajo para que no tape lo último
+  const formRef = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    const el = formRef.current, root = document.documentElement;
+    if (!el) return;
+    let base = 0;
+    const ro = new ResizeObserver(() => {
+      const h = el.offsetHeight;
+      base = base ? Math.min(base, h) : h;
+      const atEnd = window.innerHeight + window.scrollY >= document.body.scrollHeight - 40;
+      root.style.setProperty("--composer-extra", `${h - base}px`);
+      if (atEnd && !goToChat) window.scrollTo({ top: document.body.scrollHeight });
+    });
+    ro.observe(el);
+    return () => { ro.disconnect(); root.style.removeProperty("--composer-extra"); };
+  }, [goToChat]);
+
+  const notice = err ?? voice.err;
+  const talking = voice.state !== "idle";
+
   return (
-    <form className="composer" onSubmit={send} style={file || preparing ? { flexWrap: "wrap" } : undefined}>
+    <form ref={formRef} className="composer" onSubmit={send} style={file || preparing || notice ? { flexWrap: "wrap" } : undefined}>
+      {notice && (
+        <div className="row" role="alert" style={{ flexBasis: "100%", gap: 8, padding: "4px 4px 2px 8px", alignItems: "flex-start" }}>
+          <span className="small error" style={{ flex: 1, minWidth: 0 }}>{notice}</span>
+          {voice.state === "failed"
+            ? <button type="button" className="link-btn" onClick={() => voice.retry()}>Reintentar</button>
+            : <button type="button" className="link-btn" aria-label="Cerrar aviso" onClick={() => { setErr(null); voice.clearErr(); }} style={{ color: "var(--muted)" }}><IconX /></button>}
+        </div>
+      )}
       {(file || preparing) && (
         <div className="row" style={{ flexBasis: "100%", gap: 8, padding: "2px 4px 6px", alignItems: "center" }}>
           {file?.thumb ? <img src={file.thumb} alt="" style={{ width: 40, height: 40, objectFit: "cover", borderRadius: 8 }} /> : <span aria-hidden="true" style={{ fontSize: 22 }}>📄</span>}
@@ -72,6 +113,25 @@ export default function Composer({ placeholder, goToChat = false }: { placeholde
         </div>
       )}
       <input ref={fileRef} type="file" accept="image/*,application/pdf" hidden onChange={(e) => pick(e.target.files?.[0])} />
+      {talking ? (
+        <>
+          <button type="button" className="round" aria-label="Descartar audio" onClick={voice.cancel}><IconX size={18} /></button>
+          <div className="row" style={{ flex: 1, minWidth: 0, gap: 10, height: 44 }}>
+            {voice.state === "recording" ? (
+              <>
+                <span className="small" role="timer" style={{ fontWeight: 700, fontVariantNumeric: "tabular-nums", flex: "none", color: voice.seconds >= MAX_VOICE_S - 20 ? "var(--danger)" : undefined }}>{mmss(voice.seconds)}</span>
+                <span className="voice-bars" aria-hidden="true">{voice.levels.map((l, i) => <i key={i} style={{ height: `${Math.max(8, l * 100)}%` }} />)}</span>
+              </>
+            ) : <span className={`small muted${voice.state === "working" ? " pulse" : ""}`}>{voice.state === "working" ? "Transcribiendo…" : `Audio de ${mmss(voice.seconds)}`}</span>}
+          </div>
+          {voice.state === "recording" && (
+            <>
+              <button type="button" className="round" aria-label="Pasar a texto y revisar" onClick={() => voice.stop(false)}><IconCheck size={18} /></button>
+              <button type="button" className="send" aria-label="Enviar audio" onClick={() => voice.stop(true)}><IconSend /></button>
+            </>
+          )}
+        </>
+      ) : (<>
       <button type="button" className="attach" aria-label="Adjuntar foto o archivo" disabled={busy || preparing} onClick={() => fileRef.current?.click()}
         style={{ flex: "none", width: 38, height: 38, borderRadius: "50%", border: 0, background: "transparent", color: "var(--muted)", display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -79,10 +139,17 @@ export default function Composer({ placeholder, goToChat = false }: { placeholde
         </svg>
       </button>
       <label htmlFor="composer-input" className="sr-only">{placeholder}</label>
-      <input id="composer-input" value={text} onChange={(e) => setText(e.target.value)} placeholder={err ?? (file ? "Añade un mensaje (opcional)…" : placeholder)} disabled={busy} autoComplete="off" style={{ minWidth: 0, flex: 1 }} />
-      <button className="send" type="submit" disabled={busy || preparing || (!text.trim() && !file)} aria-label="Enviar">
-        <IconSend />
-      </button>
+      <AutoTextarea id="composer-input" value={text} onChange={(e) => setText(e.target.value)} placeholder={busy ? "Enviando…" : file ? "Añade un mensaje (opcional)…" : placeholder} disabled={busy} autoComplete="off"
+        onKeyDown={(e) => {
+          // En el ordenador, Intro envía; en el móvil, salto de línea (se envía con el botón)
+          if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && window.matchMedia("(pointer: fine)").matches) { e.preventDefault(); send(); }
+        }} />
+      {!text.trim() && !file && !busy ? (
+        <button key="mic" type="button" className="send" aria-label="Grabar un mensaje de voz" disabled={preparing} onClick={() => { setErr(null); voice.start(); }}><IconMic /></button>
+      ) : (
+        <button key="send" className="send" type="submit" disabled={busy || preparing} aria-label="Enviar"><IconSend /></button>
+      )}
+      </>)}
     </form>
   );
 }

@@ -29,3 +29,4 @@ export const IconStrength = ({ size = 20, color = "currentColor" }: P) => (<svg 
 export const IconWalk = ({ size = 20, color = "currentColor" }: P) => (<svg {...base(size)} stroke={color}><circle cx="13" cy="4.5" r="1.8" /><path d="M10 21l2-6 2 2v4M9 11l2-3 3 1 2 3M11 8l-1 5" /></svg>);
 export const IconRacket = ({ size = 20, color = "currentColor" }: P) => (<svg {...base(size)} stroke={color}><ellipse cx="9.5" cy="9.5" rx="5.5" ry="6" transform="rotate(-45 9.5 9.5)" /><path d="M13.5 13.5l6 6M7 7l5 5M7 12l5-5" /></svg>);
 export const IconDot = ({ size = 20, color = "currentColor" }: P) => (<svg {...base(size)} stroke={color}><circle cx="12" cy="12" r="6" /><path d="M9 12h6" /></svg>);
+export const IconMic = ({ size = 20, color = "currentColor" }: P) => (<svg {...base(size)} stroke={color}><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3" /></svg>);

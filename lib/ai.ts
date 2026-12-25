@@ -23,19 +23,20 @@ interface GenerateOptions {
   json?: boolean;
   maxTokens?: number;
   images?: ImageInput[]; // se adjuntan al último mensaje del usuario
+  media?: ImageInput[]; // audio: solo lo entiende Gemini
   thinking?: "low" | "medium" | "high"; // cuánto "piensa" el modelo antes de responder
   slow?: boolean; // tareas largas (análisis): más tiempo de espera; solo en rutas con maxDuration 300
 }
 
 /** Un solo punto de entrada: cambiar de Gemini a Claude es cambiar AI_PROVIDER. */
 export async function generate(opts: GenerateOptions): Promise<string> {
-  if (env.aiProvider === "claude") return claude(opts);
+  if (env.aiProvider === "claude" && !opts.media?.length) return claude(opts);
   try {
     return await gemini(opts);
   } catch (e) {
     // Plan B opcional: si has puesto ANTHROPIC_API_KEY, Claude responde cuando Gemini está caído,
     // pero nunca por encima del tope mensual (1 $ por defecto)
-    if (process.env.ANTHROPIC_API_KEY?.trim()) {
+    if (process.env.ANTHROPIC_API_KEY?.trim() && !opts.media?.length) {
       const spent = await claudeSpendThisMonth().catch(() => 0);
       if (spent < claudeMonthlyLimit()) return claude(opts);
     }
@@ -135,7 +136,8 @@ function friendly(e: Error | null): string {
   return e?.message || "No se ha podido contactar con la IA";
 }
 
-async function geminiOnce({ system, messages, json, maxTokens = 4096, images, thinking: level }: GenerateOptions, model: string, timeoutMs: number, withThinking = true): Promise<string> {
+async function geminiOnce({ system, messages, json, maxTokens = 4096, images: pics, media, thinking: level }: GenerateOptions, model: string, timeoutMs: number, withThinking = true): Promise<string> {
+  const images = [...(pics ?? []), ...(media ?? [])];
   const contents = messages.map((m, i) => {
     const parts: Record<string, unknown>[] = [{ text: m.content }];
     if (images?.length && i === messages.length - 1 && m.role === "user") {
