@@ -44,6 +44,8 @@ export default async function Estadisticas() {
   const appRows = (data || []) as Row[];
   // Historial importado (Strava): solo lo anterior a lo que ya tiene la app, para no contar dos veces
   const hist = await kvGet<ImportedHistory>("history_import").catch(() => null);
+  // Importado antes de que el archivo trajera horas y recorridos: se puede volver a subir una vez
+  const oldImport = !!hist && !hist.activities.some((a) => a.h != null);
   const recap = await wrappedYears(today).catch(() => []);
   const cutoff = appRows[0]?.local_date ?? "9999-12-31";
   const histRows: Row[] = (hist?.activities || []).filter((a) => a.d < cutoff).map((a, i) => ({ id: -1 - i, local_date: a.d, sport: historySport(a.s, a.n), name: a.n, distance_m: a.m, duration_s: a.t, elevation_gain: a.e, splits: null }));
@@ -160,8 +162,8 @@ export default async function Estadisticas() {
             Desde el {new Date(since + "T12:00:00").toLocaleDateString("es-ES", { day: "numeric", month: "short", year: "numeric" })}
           </p>
         )}
-        {!hist && (
-          <details className="xs muted" style={{ textAlign: "center", opacity: 0.7 }}>
+        {(!hist || oldImport) && (
+          <details open={oldImport} className="xs muted" style={{ textAlign: "center", opacity: 0.7 }}>
             <summary style={{ listStyle: "none", cursor: "pointer" }}>Importar historial de Strava</summary>
             <form action={importHistory} className="row" style={{ gap: 8, marginTop: 10 }}>
               <input name="file" type="file" accept="application/json,.json" className="xs" style={{ flex: 1, minWidth: 0 }} />
