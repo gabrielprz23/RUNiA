@@ -13,7 +13,7 @@ import { ensureCoachLine } from "./coach";
 import type { LatLon, WAct, WRoutes, WState } from "./types";
 import type { Split } from "../types";
 
-const VERSION = 2;
+const VERSION = 3;
 const MIN_ACTS = 25;
 const PARALLEL = 2;
 const RETRY_MS = 40 * 60_000;
@@ -145,6 +145,10 @@ async function collect(year: string, today: string, prev: WState | null): Promis
     const pick = ok.find((a) => a.ev === "race") ?? ok.sort((a, b) => b.t - a.t)[0];
     if (pick) pick.race = e.name;
   }
+  for (const r of KNOWN_RACES) {
+    const a = all.find((x) => x.d === r.d && x.s === "running" && x.m >= r.m * 0.98 && x.m <= r.m * 1.06);
+    if (a && !a.race) a.race = r.name;
+  }
   for (const a of all) {
     if (a.race || a.o === "garmin" && !remote || (a.s !== "running" && a.s !== "hybrid")) continue;
     if (a.hn != null) { if (a.s === "running" && isRaceName(a.hn)) a.race = a.hn; continue; }
@@ -158,6 +162,9 @@ async function collect(year: string, today: string, prev: WState | null): Promis
   }
   return { acts: all.map(({ ev: _ev, hn: _hn, plan: _plan, ...a }) => a), given };
 }
+
+/** Carreras populares conocidas: quien hizo esa distancia ese día la corrió, aunque el reloj la llame "Sevilla Carrera". */
+const KNOWN_RACES = [{ d: "2026-12-13", name: "Media Maratón de Sevilla", m: 21097 }];
 
 const TRAINING = /activaci|shakeout|rodaje|entren|series|tirada|larga|suave|test|simulacro|ritmo|tempo|fartlek|progresiv|recuper|calentamiento|previ[ao]|antes de|camino a|para la|pre-?(carrera|media|marat)|morning|evening|afternoon|night|lunch/i;
 /** El nombre es de una carrera con dorsal, no de un entreno que la menciona. */
