@@ -13,7 +13,7 @@ import { ensureCoachLine } from "./coach";
 import type { LatLon, WAct, WRoutes, WState } from "./types";
 import type { Split } from "../types";
 
-const VERSION = 3;
+const VERSION = 4;
 const MIN_ACTS = 25;
 const PARALLEL = 2;
 const RETRY_MS = 40 * 60_000;
@@ -145,15 +145,15 @@ async function collect(year: string, today: string, prev: WState | null): Promis
     const pick = ok.find((a) => a.ev === "race") ?? ok.sort((a, b) => b.t - a.t)[0];
     if (pick) pick.race = e.name;
   }
-  for (const r of KNOWN_RACES) {
-    const a = all.find((x) => x.d === r.d && x.s === "running" && x.m >= r.m * 0.98 && x.m <= r.m * 1.06);
-    if (a && !a.race) a.race = r.name;
-  }
   for (const a of all) {
     if (a.race || a.o === "garmin" && !remote || (a.s !== "running" && a.s !== "hybrid")) continue;
     if (a.hn != null) { if (a.s === "running" && isRaceName(a.hn)) a.race = a.hn; continue; }
     if (a.ev === "race") a.race = a.n || "Carrera";
     else if (a.s === "running" && !a.plan && a.m >= 3000 && isRaceName(a.n ?? "")) a.race = a.n;
+  }
+  for (const r of KNOWN_RACES) {
+    const a = all.find((x) => x.d === r.d && x.s === "running" && x.m >= r.m * 0.98 && x.m <= r.m * 1.06);
+    if (a && !a.race) a.race = r.name;
   }
   // Las mejores marcas del historial importado (las mismas que salen en Mis estadísticas)
   for (const d of BEST_DISTANCES) {
@@ -164,7 +164,10 @@ async function collect(year: string, today: string, prev: WState | null): Promis
 }
 
 /** Carreras populares conocidas: quien hizo esa distancia ese día la corrió, aunque el reloj la llame "Sevilla Carrera". */
-const KNOWN_RACES = [{ d: "2026-12-13", name: "Media Maratón de Sevilla", m: 21097 }];
+const KNOWN_RACES = [
+  { d: "2026-10-18", name: "Media Maratón de Palos", m: 20850 }, // el circuito mide algo menos de 21,1 en el reloj
+  { d: "2026-12-13", name: "Media Maratón de Sevilla", m: 21097 },
+];
 
 const TRAINING = /activaci|shakeout|rodaje|entren|series|tirada|larga|suave|test|simulacro|ritmo|tempo|fartlek|progresiv|recuper|calentamiento|previ[ao]|antes de|camino a|para la|pre-?(carrera|media|marat)|morning|evening|afternoon|night|lunch/i;
 /** El nombre es de una carrera con dorsal, no de un entreno que la menciona. */
