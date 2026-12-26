@@ -31,8 +31,13 @@ export function wrappedSeason(today = localDate()): string | null {
   return md >= "12-15" ? y : md <= "01-10" ? String(Number(y) - 1) : null;
 }
 
+/** Apps donde el resumen se prepara pero todavía no se enseña. Con /tu-ano?ver=1 se puede revisar. */
+const HIDDEN = ["runia-jaime.vercel.app"];
+export const wrappedHidden = () => HIDDEN.includes(process.env.VERCEL_PROJECT_PRODUCTION_URL || "");
+
 /** Años con el resumen ya preparado, de más nuevo a más antiguo. */
 export async function wrappedYears(today = localDate()): Promise<string[]> {
+  if (wrappedHidden()) return [];
   const y = Number(today.slice(0, 4)), years = [String(y), String(y - 1)];
   const { data } = await db().from("kv").select("key").in("key", years.map(readyKey));
   const have = new Set(((data || []) as { key: string }[]).map((r) => r.key));

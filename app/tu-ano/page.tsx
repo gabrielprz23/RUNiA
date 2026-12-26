@@ -4,15 +4,16 @@ import Preparing from "@/components/wrapped/Preparing";
 import StoryPlayer from "@/components/wrapped/Story";
 import { getProfile } from "@/lib/queries";
 import { localDate } from "@/lib/dates";
-import { buildWrapped, enoughForWrapped, isStale, wrappedRoutes, wrappedSeason, wrappedState } from "@/lib/wrapped/build";
+import { buildWrapped, enoughForWrapped, isStale, wrappedHidden, wrappedRoutes, wrappedSeason, wrappedState } from "@/lib/wrapped/build";
 import { coachLine } from "@/lib/wrapped/coach";
 import { buildStory } from "@/lib/wrapped/story";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
-export default async function TuAno({ searchParams }: { searchParams: Promise<{ a?: string; de?: string }> }) {
-  const { a, de } = await searchParams, back = de === "stats" ? "/perfil/estadisticas" : "/";
+export default async function TuAno({ searchParams }: { searchParams: Promise<{ a?: string; de?: string; ver?: string }> }) {
+  const { a, de, ver } = await searchParams, back = de === "stats" ? "/perfil/estadisticas" : "/";
+  if (wrappedHidden() && ver !== "1") redirect("/");
   const season = wrappedSeason(), year = /^20\d\d$/.test(a ?? "") ? a! : season ?? localDate().slice(0, 4);
   const state = await wrappedState(year);
   if (!state && year !== season) redirect(back);
