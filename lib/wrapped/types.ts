@@ -12,12 +12,13 @@ export interface WAct {
   steps: number | null;
   kcal: number | null;
   race?: string | null;         // nombre de la carrera, si lo fue
+  o?: "app" | "garmin" | "hist"; // de dónde sale
   best?: Record<string, number>; // mejores tramos (s) por distancia: 1k, 5k, 10k, 21k, 42k
 }
 
 export type LatLon = [number, number];
-/** Recorridos del año por actividad. x = intentos fallidos o sin GPS. */
-export type WRoutes = Record<string, { p?: LatLon[]; best?: Record<string, number>; x?: number }>;
+/** Recorridos del año por actividad. x = intentos fallidos (9 = no tiene GPS), at = último intento, err = motivo. */
+export type WRoutes = Record<string, { p?: LatLon[]; best?: Record<string, number>; x?: number; at?: number; err?: string }>;
 
 export interface WState { v: number; at: string; acts: WAct[]; pending: number; total: number }
 

@@ -1,5 +1,5 @@
 "use client";
-import type { ReactNode } from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import type { Slide, SportClass } from "@/lib/wrapped/types";
 
 const INK = "#0B0B0C", YEL = "#D4F53C", BLU = "#2F45E8", WHT = "#F5F5F3", ORA = "#FF8A3D";
@@ -11,6 +11,22 @@ export const LOOK: Record<Slide["t"], [string, string]> = {
 
 /** Tamaño para que un número grande quepa en `width`. */
 const fit = (t: string, max: number, width = 344) => Math.min(max, width / [...t].reduce((a, ch) => a + (/\d/.test(ch) ? 0.59 : /[.,:]/.test(ch) ? 0.22 : ch === " " ? 0.18 : 0.62), 0));
+const delay = (s: number) => ({ "--d": `${s.toFixed(3)}s` }) as CSSProperties;
+
+/** Número que sube hasta su valor al entrar en la pantalla. */
+function Count({ v }: { v: string }) {
+  const m = /^(\D*)([\d.]+)(.*)$/.exec(v), end = m ? Number(m[2].replace(/\./g, "")) : 0, simple = !!m && !/[,:]/.test(v) && end >= 10;
+  const [n, setN] = useState(simple ? 0 : end);
+  useEffect(() => {
+    if (!simple) return;
+    let raf = 0; const t0 = performance.now() + 220;
+    const step = (now: number) => { const k = Math.max(0, Math.min(1, (now - t0) / 1100)), e = 1 - (1 - k) ** 3; setN(Math.round(end * e)); if (k < 1) raf = requestAnimationFrame(step); };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [end, simple]);
+  if (!simple) return <>{v}</>;
+  return <><span aria-hidden="true">{m![1]}{String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ".")}{m![3]}</span><span className="sr-only">{v}</span></>;
+}
 const Head = ({ children }: { children: ReactNode }) => <div className="wr-head">{children}</div>;
 const Foot = ({ children }: { children: ReactNode }) => <div className="wr-foot">{children}</div>;
 const Title = ({ children, size, color, tight }: { children: ReactNode; size: number; color?: string; tight?: boolean }) => <h2 style={{ fontSize: size, color, ...(tight ? { letterSpacing: "-0.048em", lineHeight: 0.95 } : {}) }}>{children}</h2>;
@@ -41,7 +57,7 @@ type P<T extends Slide["t"]> = { s: Extract<Slide, { t: T }> };
 function Cover({ s }: P<"cover">) {
   return (
     <>
-      <div className="wr-abs wr-num" aria-hidden="true" style={{ left: 18, top: 100, fontSize: 304, lineHeight: 0.8 }}>{s.year.slice(0, 2)}<br />{s.year.slice(2)}</div>
+      <div className="wr-abs wr-num" aria-hidden="true" style={{ left: 18, top: 100, fontSize: 304, lineHeight: 0.8 }}><div className="wr-up">{s.year.slice(0, 2)}</div><div className="wr-up" style={delay(0.12)}>{s.year.slice(2)}</div></div>
       <svg className="wr-svg" style={{ top: 4 }} width="390" height="844" viewBox="0 0 390 844" aria-hidden="true"><path className="wr-draw" pathLength={1} d="M-70 330 C 40 150, 150 190, 170 280 S 90 420, 150 450 S 330 380, 330 480 S 180 560, 230 620 S 350 640, 470 560" fill="none" stroke={BLU} strokeWidth="16" strokeLinecap="round" /></svg>
       <Foot><Title size={titleSize(`año, ${s.name}`, 44)}>{`Este ha sido tu\naño, ${s.name}`}</Title><p style={{ fontSize: 17 }}>{s.line}</p></Foot>
     </>
@@ -52,10 +68,10 @@ function Km({ s }: P<"km">) {
   const n = Math.max(1, Math.ceil(s.bars - 0.02)), cols = n > 40 ? 3 : n > 18 ? 2 : 1, rows = Math.ceil(n / cols), pitch = Math.min(30, 296 / rows), size = fit(s.km, 196);
   return (
     <>
-      <div className="wr-abs wr-num wr-up" style={{ left: 16, top: 80, height: 170, fontSize: size, display: "flex", alignItems: "flex-end" }}>{s.km}</div>
-      <div className="wr-abs" style={{ left: 24, right: 24, top: 268 }}><Title size={32}>kilómetros corriendo</Title></div>
+      <div className="wr-abs wr-num wr-up" style={{ left: 16, top: 80, height: 170, fontSize: size, display: "flex", alignItems: "flex-end" }}><span><Count v={s.km} /></span></div>
+      <div className="wr-abs wr-up" style={{ ...delay(0.08), left: 24, right: 24, top: 268 }}><Title size={32}>kilómetros corriendo</Title></div>
       <div className="wr-abs" style={{ left: 24, right: 24, top: 338, display: "grid", gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, columnGap: 12, gridAutoRows: pitch }}>
-        {Array.from({ length: n }, (_, i) => <span key={i} className="wr-grow" style={{ width: `${Math.max(4, Math.min(1, s.bars - i) * 100)}%`, height: Math.min(14, pitch * 0.6), borderRadius: 8, background: YEL, animationDelay: `${Math.min(1.4, i * 0.06)}s` }} />)}
+        {Array.from({ length: n }, (_, i) => <span key={i} className="wr-grow" style={{ width: `${Math.max(4, Math.min(1, s.bars - i) * 100)}%`, height: Math.min(14, pitch * 0.6), borderRadius: 8, background: YEL, ...delay(Math.min(1.4, i * 0.06)) }} />)}
       </div>
       <Foot><Title size={32}>{s.title}</Title><p style={{ fontSize: 17 }}>{s.line}</p></Foot>
     </>
@@ -75,15 +91,15 @@ function Climb({ s }: P<"climb">) {
   return (
     <>
       <div className="wr-abs wr-up" style={{ left: 18, top: 78, display: "flex", flexDirection: "column", gap: 8 }}>
-        <span className="wr-num" style={{ fontSize: fit(s.m, 132), color: BLU }}>{s.m}</span>
+        <span className="wr-num" style={{ fontSize: fit(s.m, 132), color: BLU }}><Count v={s.m} /></span>
         <span style={{ fontSize: 28, fontWeight: 800, letterSpacing: "-0.03em", paddingLeft: 6, lineHeight: 1.1 }}>metros cuesta arriba</span>
       </div>
       <svg className="wr-svg" style={{ top: 250 }} width="390" height="420" viewBox="0 0 390 420" role="img" aria-label={`${s.peak} con tu subida acumulada`}>
         <path d="M-80 420 L30 400 L110 268 L128 262 L232 60 L252 74 L268 66 L318 190 L334 204 L400 330 L470 420 Z" fill={INK} />
         <path d="M232 60 L252 74 L268 66 L286 112 L262 100 L246 122 L226 98 L204 116 Z" fill="#FFFFFF" />
         <path className="wr-draw" pathLength={1} d={`M${path.map((q) => q.map((v) => v.toFixed(0)).join(" ")).join(" L")}`} fill="none" stroke={YEL} strokeWidth="12" strokeLinecap="round" strokeLinejoin="round" />
-        <circle cx={mx} cy={my} r="10" fill={BLU} stroke="#FFFFFF" strokeWidth="4" />
-        {!over && <text x={low ? mx + 22 : mx - 18} y={low ? my + 6 : my - 10} fontSize="22" fontWeight="800" textAnchor={low ? "start" : "end"} fill={low ? "#FFFFFF" : INK}>Tú, al {Math.round(s.pct * 100)} %</text>}
+        <circle className="wr-pop" style={delay(1.6)} cx={mx} cy={my} r="10" fill={BLU} stroke="#FFFFFF" strokeWidth="4" />
+        {!over && <text className="wr-fade" style={delay(1.7)} x={low ? mx + 22 : mx - 18} y={low ? my + 6 : my - 10} fontSize="22" fontWeight="800" textAnchor={low ? "start" : "end"} fill={low ? "#FFFFFF" : INK}>Tú, al {Math.round(s.pct * 100)} %</text>}
         <text x="258" y="40" fontSize="17" fontWeight="800" textAnchor="middle" fill={INK}>{s.peak}, {s.peakM} m</text>
       </svg>
       <Foot><p>{s.line}</p></Foot>
@@ -103,7 +119,7 @@ function Months({ s }: P<"months">) {
       <svg className="wr-svg" style={{ top: 0 }} width="390" height="844" viewBox="0 0 390 844" role="img" aria-label="Kilómetros por mes">
         <path className="wr-draw" pathLength={1} d={d} fill="none" stroke={YEL} strokeWidth="12" strokeLinecap="round" strokeLinejoin="round" />
         {s.months.map((m, i) => <text key={i} x={x(i)} y="594" fontSize="13" fontWeight="700" textAnchor="middle" fill={s.marks.includes(i) ? WHT : "#9A9DA3"}>{m.l}</text>)}
-        {s.marks.map((i) => <text key={i} x={x(i)} y={y(s.months[i].km) + (under(i) ? 38 : -18)} fontSize="22" fontWeight="800" textAnchor={i === 0 ? "start" : i === n - 1 ? "end" : "middle"} dx={i === 0 ? -8 : i === n - 1 ? 8 : 0} fill={WHT}>{s.months[i].km}</text>)}
+        {s.marks.map((i) => <text key={i} className="wr-fade" style={delay(0.2 + (i / n) * 1.6)} x={x(i)} y={y(s.months[i].km) + (under(i) ? 38 : -18)} fontSize="22" fontWeight="800" textAnchor={i === 0 ? "start" : i === n - 1 ? "end" : "middle"} dx={i === 0 ? -8 : i === n - 1 ? 8 : 0} fill={WHT}>{s.months[i].km}</text>)}
       </svg>
       <Foot><p>{s.line}</p></Foot>
     </>
@@ -115,11 +131,11 @@ function Route({ s }: P<"route">) {
   return (
     <>
       <div className="wr-abs wr-up" style={{ left: 18, top: 78, display: "flex", alignItems: "flex-end", gap: 12 }}>
-        <span className="wr-num" style={{ fontSize: size, lineHeight: 0.8 }}>{s.n}</span>
+        <span className="wr-num" style={{ fontSize: size, lineHeight: 0.8 }}><Count v={String(s.n)} /></span>
         <span style={{ fontSize: 30, fontWeight: 800, lineHeight: 1, letterSpacing: "-0.03em", whiteSpace: "pre-line" }}>{"veces la\nmisma\nruta"}</span>
       </div>
       <svg className="wr-svg" style={{ top: 262 }} width="390" height="340" viewBox="-195 -170 390 340" role="img" aria-label={`${s.n} recorridos casi iguales, uno encima de otro`}>
-        {s.paths.map((p, i) => <path key={i} className="wr-draw" pathLength={1} d={`M${p.map((q) => q.join(" ")).join(" L")}`} fill="none" stroke={BLU} strokeOpacity="0.72" strokeWidth="6" strokeLinejoin="round" strokeLinecap="round" style={{ animationDelay: `${(i * 0.1).toFixed(2)}s` }} />)}
+        {s.paths.map((p, i) => <path key={i} className="wr-draw" pathLength={1} d={`M${p.map((q) => q.join(" ")).join(" L")}`} fill="none" stroke={BLU} strokeOpacity="0.72" strokeWidth="6" strokeLinejoin="round" strokeLinecap="round" style={delay(i * 0.1)} />)}
       </svg>
       <Foot><Title size={32}>Te la sabes de memoria</Title><p style={{ fontSize: 17 }}>{s.line}</p></Foot>
     </>
@@ -132,10 +148,10 @@ function Day({ s }: P<"day">) {
   return (
     <>
       <Head><Title size={titleSize(s.title, 64)} color={BLU} tight>{s.title}</Title></Head>
-      <div className="wr-abs wr-up" style={{ left: 24, right: 24, top: 236, height: 392, display: "grid", gridTemplateColumns: "repeat(7, minmax(0, 1fr))" }}>
+      <div className="wr-abs" style={{ left: 24, right: 24, top: 236, height: 392, display: "grid", gridTemplateColumns: "repeat(7, minmax(0, 1fr))" }}>
         {s.days.map((n, i) => (
           <div key={i} style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "flex-end", gap: 12 }}>
-            <div style={{ width: per * cell - 3 + 0.5, display: "flex", flexWrap: "wrap-reverse", gap: 3 }}>{Array.from({ length: n }, (_, k) => <span key={k} style={{ width: dot, height: dot, borderRadius: dot, background: i === s.top ? BLU : INK }} />)}</div>
+            <div className="wr-rise" style={{ ...delay(i * 0.07), width: per * cell - 3 + 0.5, display: "flex", flexWrap: "wrap-reverse", gap: 3 }}>{Array.from({ length: n }, (_, k) => <span key={k} style={{ width: dot, height: dot, borderRadius: dot, background: i === s.top ? BLU : INK }} />)}</div>
             <span style={{ fontSize: 17, fontWeight: 800, color: i === s.top ? BLU : INK }}>{"LMXJVSD"[i]}</span>
           </div>
         ))}
@@ -151,19 +167,19 @@ function Hours({ s }: P<"hours">) {
   return (
     <>
       <Head><Title size={titleSize(s.title, 62)} tight>{s.title}</Title></Head>
-      <svg className="wr-svg wr-up" style={{ top: 222 }} width="390" height="400" viewBox="0 0 390 400" role="img" aria-label="Entrenos por hora de inicio en un reloj de 24 horas">
+      <svg className="wr-svg" style={{ top: 222 }} width="390" height="400" viewBox="0 0 390 400" role="img" aria-label="Entrenos por hora de inicio en un reloj de 24 horas">
         {s.hours.map((n, h) => {
           const [x, y] = at(h, R);
           if (!n) return h === s.empty ? null : <circle key={h} cx={x} cy={y} r="3" fill="#FFFFFF" fillOpacity="0.6" />;
           const [X, Y] = at(h, R + 8 + (n / max) * 92);
-          return <path key={h} d={`M${x.toFixed(1)} ${y.toFixed(1)} L${X.toFixed(1)} ${Y.toFixed(1)}`} stroke={h === s.top ? YEL : "#FFFFFF"} strokeWidth="15" strokeLinecap="round" />;
+          return <path key={h} className="wr-draw" pathLength={1} style={{ ...delay(h * 0.03), animationDuration: "0.6s" }} d={`M${x.toFixed(1)} ${y.toFixed(1)} L${X.toFixed(1)} ${Y.toFixed(1)}`} stroke={h === s.top ? YEL : "#FFFFFF"} strokeWidth="15" strokeLinecap="round" />;
         })}
         {[0, 6, 12, 18].map((h) => { const [x, y] = at(h, 58); return <text key={h} x={x} y={y + 4} fontSize="12" fontWeight="700" textAnchor="middle" fill="#FFFFFF" fillOpacity="0.75">{h}</text>; })}
         {e && (
-          <>
+          <g className="wr-fade" style={delay(0.9)}>
             <circle cx={e[0]} cy={e[1]} r="8" fill={ORA} /><path d={`M${e[0] - 8} ${e[1] + 8} L${e[0] - 44} ${e[1] + 62}`} stroke={ORA} strokeWidth="3" />
             <text x={e[0] - 44} y={e[1] + 84} fontSize="17" fontWeight="800" textAnchor="middle" fill="#FFFFFF">{s.empty}:00, nada</text>
-          </>
+          </g>
         )}
         <text x="195" y="190" fontSize="32" fontWeight="900" textAnchor="middle" fill={YEL} letterSpacing="-1">{s.top} h</text>
         <text x="195" y="208" fontSize="12" fontWeight="700" textAnchor="middle" fill="#FFFFFF">hora punta</text>
@@ -179,8 +195,8 @@ function Sports({ s }: P<"sports">) {
   return (
     <>
       <Head><Title size={titleSize(s.title, 62)} tight>{s.title}</Title></Head>
-      <div className="wr-abs wr-up" style={{ left: 24, right: 24, top: 218, display: "grid", gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gap: cols > 13 ? 3.5 : 5 }}>
-        {s.cells.map((k, i) => <span key={i} style={{ aspectRatio: "1", borderRadius: cols > 13 ? 4 : 6, ...CELL[k] }} />)}
+      <div className="wr-abs" style={{ left: 24, right: 24, top: 218, display: "grid", gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gap: cols > 13 ? 3.5 : 5 }}>
+        {s.cells.map((k, i) => <span key={i} className="wr-pop" style={{ ...delay((i / n) * 1.1), aspectRatio: "1", borderRadius: cols > 13 ? 4 : 6, ...CELL[k] }} />)}
       </div>
       <Foot>
         <div style={{ display: "grid", gridTemplateColumns: "158px minmax(0, 1fr)", gap: "14px 12px", marginBottom: 4 }}>
@@ -203,7 +219,7 @@ function Beats({ s }: P<"beats">) {
   const size = Math.min(fit(s.beats, 84), fit(s.steps, 84));
   const Num = ({ v, l, c, top }: { v: string; l: string; c: string; top: number }) => (
     <div className="wr-abs wr-up" style={{ left: 24, right: 24, top, display: "flex", flexDirection: "column", gap: 6 }}>
-      <span style={{ fontSize: size, fontWeight: 900, lineHeight: 0.95, letterSpacing: "-0.06em", color: c }}>{v}</span>
+      <span style={{ fontSize: size, fontWeight: 900, lineHeight: 0.95, letterSpacing: "-0.06em", color: c }}><Count v={v} /></span>
       <span style={{ fontSize: 26, fontWeight: 800, letterSpacing: "-0.02em" }}>{l}</span>
     </div>
   );
@@ -223,12 +239,12 @@ function Pizzas({ s }: P<"pizzas">) {
   return (
     <>
       <div className="wr-abs wr-up" style={{ left: 18, top: 78, display: "flex", alignItems: "flex-end", gap: 14 }}>
-        <span className="wr-num" style={{ fontSize: fit(String(s.n), 180, 232), lineHeight: 0.8, color: BLU }}>{s.n}</span>
+        <span className="wr-num" style={{ fontSize: fit(String(s.n), 180, 232), lineHeight: 0.8, color: BLU }}><Count v={String(s.n)} /></span>
         <span style={{ fontSize: 34, fontWeight: 800, lineHeight: 1, letterSpacing: "-0.03em" }}>pizzas</span>
       </div>
-      <svg className="wr-svg wr-up" style={{ top: 264 }} width="390" height="390" viewBox="0 0 390 390" role="img" aria-label={`${s.n} pizzas`}>
+      <svg className="wr-svg" style={{ top: 264 }} width="390" height="390" viewBox="0 0 390 390" role="img" aria-label={`${s.n} pizzas`}>
         <defs><g id="wr-pz"><circle cx="19" cy="19" r="19" fill="#C8752B" /><circle cx="19" cy="19" r="15.5" fill="#FFC94D" /><path d="M19 3 V35 M5 11 L33 27 M33 11 L5 27" stroke="#E0A02F" strokeWidth="1.4" /><circle cx="13" cy="13" r="3.8" fill="#D92B2B" /><circle cx="25" cy="15" r="3.8" fill="#D92B2B" /><circle cx="18" cy="26" r="3.8" fill="#D92B2B" /></g></defs>
-        {Array.from({ length: n }, (_, i) => <use key={i} href="#wr-pz" transform={`translate(${(24 + (i % cols) * pitch).toFixed(1)} ${(Math.floor(i / cols) * pitch * 1.04).toFixed(1)}) scale(${k.toFixed(3)})`} />)}
+        {Array.from({ length: n }, (_, i) => <g key={i} transform={`translate(${(24 + (i % cols) * pitch).toFixed(1)} ${(Math.floor(i / cols) * pitch * 1.04).toFixed(1)}) scale(${k.toFixed(3)})`}><use className="wr-pop" style={delay((i / n) * 1.1)} href="#wr-pz" /></g>)}
       </svg>
       <Foot><p>{s.line}</p></Foot>
     </>
@@ -250,7 +266,7 @@ function Rematch({ s }: P<"rematch">) {
         <path d={`M${(X + 16).toFixed(0)} 60 H346`} stroke="#FFFFFF" strokeWidth="2" strokeDasharray="3 5" />
         <text x={Math.min(330, (X + 358) / 2)} y="42" fill="#FFFFFF" fontSize="15" fontWeight="800" textAnchor="middle">{s.left} m</text>
       </svg>
-      <div className="wr-abs wr-num wr-up" style={{ left: 16, top: 524, fontSize: fit(s.diff, 130), letterSpacing: "-0.06em", color: YEL }}>{s.diff}</div>
+      <div className="wr-abs wr-num wr-up" style={{ ...delay(1.3), left: 16, top: 524, fontSize: fit(s.diff, 130), letterSpacing: "-0.06em", color: YEL }}>{s.diff}</div>
       <Foot><p>{s.line}</p></Foot>
     </>
   );
@@ -260,11 +276,11 @@ function Races({ s }: P<"races">) {
   return (
     <>
       <Head><Title size={64} tight>{"Días de\ndorsal"}</Title></Head>
-      <div className="wr-abs wr-up" style={{ left: 24, right: 24, top: 232, display: "flex", flexDirection: "column" }}>
+      <div className="wr-abs" style={{ left: 24, right: 24, top: 232, display: "flex", flexDirection: "column" }}>
         {s.rows.map((r, i) => (
-          <div key={i} style={{ borderTop: `2px solid ${INK}`, padding: "12px 0 14px", display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 10 }}>
+          <div key={i} className="wr-up" style={{ ...delay(i * 0.09), borderTop: `2px solid ${INK}`, padding: "12px 0 14px", display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 10 }}>
             <span style={{ display: "flex", flexDirection: "column", gap: 3, minWidth: 0 }}><b style={{ fontSize: 19, fontWeight: 800, letterSpacing: "-0.02em", lineHeight: 1.1 }}>{r.n}</b><span style={{ fontSize: 14, fontWeight: 600 }}>{r.i}</span></span>
-            <span style={{ fontSize: 36, fontWeight: 900, letterSpacing: "-0.05em", lineHeight: 0.95, fontVariantNumeric: "tabular-nums", flex: "none" }}>{r.t}</span>
+            <span style={{ fontSize: 36, fontWeight: 900, letterSpacing: "-0.05em", lineHeight: 0.95, flex: "none" }}>{r.t}</span>
           </div>
         ))}
       </div>
@@ -277,9 +293,9 @@ function Bests({ s }: P<"bests">) {
   return (
     <>
       <Head><span style={{ fontSize: 17, fontWeight: 700, color: BLU, lineHeight: 1.2 }}>{s.kicker}</span><Title size={60}>{s.title}</Title></Head>
-      <div className="wr-abs wr-up" style={{ left: 24, right: 24, top: 316, display: "flex", flexDirection: "column" }}>
-        {s.rows.map((r) => (
-          <div key={r.l} style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", padding: s.rows.length > 4 ? "11px 0" : "14px 0", borderTop: `2px solid ${INK}` }}>
+      <div className="wr-abs" style={{ left: 24, right: 24, top: 316, display: "flex", flexDirection: "column" }}>
+        {s.rows.map((r, i) => (
+          <div key={r.l} className="wr-up" style={{ ...delay(i * 0.09), display: "flex", justifyContent: "space-between", alignItems: "baseline", padding: s.rows.length > 4 ? "11px 0" : "14px 0", borderTop: `2px solid ${INK}` }}>
             <span style={{ fontSize: 22, fontWeight: 700 }}>{r.l}{r.d && <span style={{ fontSize: 14, fontWeight: 600, marginLeft: 8 }}>{r.d}</span>}</span>
             <span style={{ fontSize: size, fontWeight: 900, letterSpacing: "-0.05em", lineHeight: 0.95, fontVariantNumeric: "tabular-nums" }}>{r.t}</span>
           </div>
@@ -296,7 +312,7 @@ function YearTitle({ s }: P<"title">) {
       <svg className="wr-svg" style={{ top: 0 }} width="390" height="844" viewBox="0 0 390 844" aria-hidden="true"><path className="wr-draw" pathLength={1} d="M-80 330 C 50 330, 70 520, 150 520 S 250 500, 290 380 S 360 250, 480 236" fill="none" stroke={BLU} strokeWidth="22" strokeLinecap="round" /></svg>
       <Head><span style={{ fontSize: 17, fontWeight: 700 }}>Tu título de {s.year}</span><h2 style={{ fontSize: titleSize(s.title, 72), letterSpacing: "-0.05em", lineHeight: 0.9 }}>{s.title}</h2></Head>
       <Foot>
-        <div className="wr-up" style={{ background: INK, color: WHT, borderRadius: 24, padding: 20, display: "flex", flexDirection: "column", gap: 10 }}>
+        <div style={{ background: INK, color: WHT, borderRadius: 24, padding: 20, display: "flex", flexDirection: "column", gap: 10 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}><span className="avatar" style={{ width: 30, height: 30, background: "#4A5DFF" }}>R</span><span style={{ fontSize: 15, fontWeight: 700 }}>Tu entrenador</span></div>
           <p style={{ fontSize: s.coach.length > 230 ? 16 : 18 }}>{s.coach}</p>
         </div>

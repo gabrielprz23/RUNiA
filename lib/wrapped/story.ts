@@ -63,15 +63,20 @@ const plain = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerC
 
 /** "XXXII MEDIA SEVILLA 2026 🔝" → "Media Sevilla" */
 export function raceName(raw: string): string {
-  let s = raw.replace(/[“”"«»]/g, "").replace(/[^\p{L}\p{N}\s\-.·/]/gu, " ").replace(/^\s*[IVXLC]+\s+(?=\S)/, "").replace(/\b20\d\d\b/g, "").replace(/\s+/g, " ").trim();
+  let s = raw.replace(/^[^-–]{3,40}\s[-–]\s(?=\S)/, "") // "Palos de la Frontera - …": el lugar que pone Garmin delante
+    .replace(/[“”"«»]/g, "").replace(/[^\p{L}\p{N}\s\-.·/]/gu, " ").replace(/^\s*[IVXLC]+\s+(?=\S)/, "").replace(/\b20\d\d\b/g, "").replace(/\s+/g, " ").trim();
   if (s === s.toUpperCase()) s = s.toLowerCase().replace(/(^|[\s-])\p{L}/gu, (c) => c.toUpperCase()).replace(/ (De|Del|La|Las|Los|Y|El)(?= )/g, (c) => c.toLowerCase());
-  return s.slice(0, 28).trim() || "Carrera";
+  if (s.length > 30) s = s.slice(0, 31).replace(/\s+\S*$/, "").replace(/\s+(de|del|la|las|los|y|el|en)$/i, "");
+  return s.trim() || "Carrera";
 }
 
 /** Tiempo de una carrera: el de la distancia exacta si es estándar (el GPS siempre mide algo de más). */
 export function raceTime(a: WAct): { t: number; km: string; key: string | null } {
-  const std = STD.find(([k, m]) => a.m >= m * 0.995 && a.m <= m * 1.05 && a.best?.[k]);
-  return std ? { t: a.best![std[0]], km: decimal(std[1] / 1000), key: std[0] } : { t: a.t, km: decimal(a.m / 1000), key: null };
+  const std = STD.find(([, m]) => a.m >= m * 0.995 && a.m <= m * 1.04);
+  if (!std) return { t: a.t, km: decimal(a.m / 1000), key: null };
+  // Con el mejor tramo de esa distancia; si no se conoce, la parte proporcional
+  const even = a.t * Math.min(1, std[1] / a.m), b = a.best?.[std[0]];
+  return { t: b && b > even * 0.97 && b < even * 1.03 ? b : even, km: decimal(std[1] / 1000), key: std[0] };
 }
 
 function rematch(races: WAct[]): Extract<Slide, { t: "rematch" }> | null {

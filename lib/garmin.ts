@@ -134,7 +134,8 @@ export const garmin = {
         const m = String(q + i + 1).padStart(2, "0"), from = `${year}-${m}-01`;
         if (from > to) return [];
         const end = new Date(Date.UTC(Number(year), q + i + 1, 0)).toISOString().slice(0, 10);
-        return asArray(await garminGet("/activitylist-service/activities/search/activities", { start: 0, limit: 200, startDate: from, endDate: end < to ? end : to }));
+        const ask = () => garminGet("/activitylist-service/activities/search/activities", { start: 0, limit: 200, startDate: from, endDate: end < to ? end : to });
+        return asArray(await ask().catch(async () => { await new Promise((r) => setTimeout(r, 1500)); return ask(); }));
       }));
       out.push(...part.flat());
     }

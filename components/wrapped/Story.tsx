@@ -7,16 +7,23 @@ import { canMakeVideo, cardCanvas, drawCard, drawReplay, loadFonts, makeVideo, t
 import { IconX } from "@/components/icons";
 import SlideView, { LOOK } from "./Slides";
 
-const still = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const SLIDE_MS = 520;
 
 export default function StoryPlayer({ story, back }: { story: Story; back: string }) {
   const router = useRouter();
-  const [i, setI] = useState(0);
+  // cur = pantalla actual; prev = la que se está yendo mientras dura el paso
+  const [{ cur, prev, dir }, setPos] = useState<{ cur: number; prev: number | null; dir: 1 | -1 }>({ cur: 0, prev: null, dir: 1 });
   const [scale, setScale] = useState(0);
-  const fit = useRef<HTMLDivElement>(null);
-  const n = story.slides.length, s = story.slides[i], [bg, ink] = LOOK[s.t];
-  const go = useCallback((d: number) => setI((x) => Math.max(0, Math.min(n - 1, x + d))), [n]);
+  const root = useRef<HTMLDivElement>(null), fit = useRef<HTMLDivElement>(null), touch = useRef<{ x: number; y: number } | null>(null), swiped = useRef(0);
+  const n = story.slides.length, [bg, ink] = LOOK[story.slides[cur].t];
+  const go = useCallback((d: 1 | -1) => setPos((p) => { const next = p.cur + d; return next < 0 || next >= n ? p : { cur: next, prev: p.cur, dir: d }; }), [n]);
   const close = useCallback(() => router.push(back), [router, back]);
+
+  useEffect(() => {
+    if (prev == null) return;
+    const t = setTimeout(() => setPos((p) => (p.cur === cur ? { ...p, prev: null } : p)), SLIDE_MS + 60);
+    return () => clearTimeout(t);
+  }, [cur, prev]);
 
   useEffect(() => {
     const el = fit.current!;
@@ -29,18 +36,46 @@ export default function StoryPlayer({ story, back }: { story: Story; back: strin
     return () => { ro.disconnect(); window.removeEventListener("keydown", key); document.body.style.overflow = old; };
   }, [go, close]);
 
+  // iOS tiñe la franja de la hora con el fondo de la página: que sea el de la pantalla actual
+  useEffect(() => {
+    const els = [document.documentElement, document.body], old = els.map((e) => e.style.background);
+    els.forEach((e) => { e.style.background = bg; });
+    return () => els.forEach((e, k) => { e.style.background = old[k]; });
+  }, [bg]);
+
+  const stage = { transform: `scale(${scale || 1}) translateX(-50%)`, visibility: scale ? "visible" : "hidden" } as const;
+  const panel = (k: number, cls: string) => {
+    const s = story.slides[k], [b, c] = LOOK[s.t];
+    return (
+      <div key={k} className={`wr-panel ${cls} ${dir < 0 ? "back" : ""}`} style={{ background: b, color: c }} aria-hidden={k !== cur}>
+        <div className="wr-fit"><div className="wr-stage" style={stage}>
+          {s.t === "replay" ? <Replay story={story} /> : s.t === "share" ? <Share story={story} /> : <SlideView s={s} />}
+        </div></div>
+      </div>
+    );
+  };
+  // Debajo de los botones de la pantalla no se pasa de página
+  const free = ({ replay: 74, share: 214 } as Record<string, number>)[story.slides[cur].t] ?? 0;
+  const tap = (d: 1 | -1) => { if (Date.now() - swiped.current > 400) go(d); };
+
   return (
-    <div className="wr" style={{ background: bg, color: ink }} role="region" aria-label={`Tu año ${story.year}`}>
-      <div className="wr-fit" ref={fit}>
-        <div className="wr-stage" style={{ transform: `scale(${scale || 1}) translateX(-50%)`, visibility: scale ? "visible" : "hidden" }}>
-          <div key={i} style={{ position: "absolute", inset: 0 }}>
-            {s.t === "replay" ? <Replay story={story} /> : s.t === "share" ? <Share story={story} /> : <SlideView s={s} />}
-          </div>
-          {i > 0 && <button type="button" className="wr-tap" style={{ left: -40, width: 160 }} onClick={() => go(-1)} aria-label="Anterior" />}
-          {i < n - 1 && <button type="button" className="wr-tap" style={{ right: -40, width: i ? 310 : 470 }} onClick={() => go(1)} aria-label="Siguiente" />}
-          <div className="wr-bars" style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }} aria-hidden="true">{story.slides.map((_, k) => <i key={k} style={{ opacity: k <= i ? 1 : 0.25 }} />)}</div>
+    <div className="wr" ref={root} style={{ background: bg }} role="region" aria-label={`Tu año ${story.year}`}
+      onTouchStart={(e) => { touch.current = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null; }}
+      onTouchEnd={(e) => {
+        const t = touch.current, q = e.changedTouches[0]; touch.current = null;
+        if (!t || !q) return;
+        const dx = q.clientX - t.x;
+        if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(q.clientY - t.y) * 1.4) { swiped.current = Date.now(); go(dx < 0 ? 1 : -1); }
+      }}>
+      {prev != null && panel(prev, "wr-out")}
+      {panel(cur, prev != null ? "wr-in" : "")}
+      <div className="wr-over" style={{ color: ink }}>
+        <div className="wr-fit" ref={fit}><div className="wr-stage" style={stage}>
+          {cur > 0 && <button type="button" className="wr-tap" style={{ left: -40, width: 160, bottom: free }} onClick={() => tap(-1)} aria-label="Anterior" />}
+          {cur < n - 1 && <button type="button" className="wr-tap" style={{ right: -40, width: cur ? 310 : 470, bottom: free }} onClick={() => tap(1)} aria-label="Siguiente" />}
+          <div className="wr-bars" style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }} aria-hidden="true">{story.slides.map((_, k) => <i key={k} style={{ opacity: k <= cur ? 1 : 0.25, transition: "opacity .35s" }} />)}</div>
           <button type="button" className="wr-x" onClick={close} aria-label="Cerrar"><IconX size={22} /></button>
-        </div>
+        </div></div>
       </div>
     </div>
   );
@@ -55,9 +90,10 @@ function Replay({ story }: { story: Story }) {
     setDone(false);
     void loadFonts().then(() => {
       if (dead) return;
-      if (still()) { paint(tl.total); setDone(true); return; }
-      const t0 = performance.now();
-      const step = (now: number) => { const t = Math.max(0, (now - t0) / 1000); paint(Math.min(tl.total, t)); if (t < tl.total) raf = requestAnimationFrame(step); else setDone(true); };
+      // Arranca sola al entrar, cuando termina el paso de pantalla
+      paint(0);
+      const t0 = performance.now() + (run ? 0 : 450);
+      const step = (now: number) => { const t = (now - t0) / 1000; paint(Math.max(0, Math.min(tl.total, t))); if (t < tl.total) raf = requestAnimationFrame(step); else setDone(true); };
       raf = requestAnimationFrame(step);
     });
     return () => { dead = true; cancelAnimationFrame(raf); };
@@ -65,7 +101,7 @@ function Replay({ story }: { story: Story }) {
   return (
     <>
       <canvas ref={ref} width={1170} height={2532} style={{ position: "absolute", inset: 0, width: 390, height: 844 }} role="img" aria-label="Tu año dibujándose, recorrido a recorrido" />
-      {done && <button type="button" className="wr-btn wr-up" onClick={() => setRun((x) => x + 1)} style={{ position: "absolute", left: 24, bottom: 20, height: 44, padding: "0 20px", fontSize: 15, background: "#2A2B2E", color: "#F5F5F3" }}>Ver otra vez</button>}
+      {done && <button type="button" className="wr-btn wr-up" onClick={() => setRun((x) => x + 1)} style={{ position: "absolute", zIndex: 6, left: 24, bottom: 20, height: 44, padding: "0 20px", fontSize: 15, background: "#2A2B2E", color: "#F5F5F3" }}>Ver otra vez</button>}
     </>
   );
 }
