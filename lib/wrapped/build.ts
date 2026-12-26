@@ -33,7 +33,7 @@ export function wrappedSeason(today = localDate()): string | null {
 }
 
 /** Apps donde el resumen se prepara pero todavía no se enseña. Con /tu-ano?ver=1 se puede revisar. */
-const HIDDEN = ["runia-jaime.vercel.app"];
+const HIDDEN: string[] = [];
 export const wrappedHidden = () => HIDDEN.includes(process.env.VERCEL_PROJECT_PRODUCTION_URL || "");
 
 /** Años con el resumen ya preparado, de más nuevo a más antiguo. */
