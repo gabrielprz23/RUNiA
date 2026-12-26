@@ -3,7 +3,8 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { localDate, weekStart } from "@/lib/dates";
 import { kvSet } from "@/lib/db";
-import { cleanHistory } from "@/lib/stats";
+import { buildWrapped, wrappedSeason } from "@/lib/wrapped/build";
+import { cleanHistory, cleanHistoryRoutes } from "@/lib/stats";
 import { getShoes, saveCheckin, saveShoes, getAthlete, saveAthlete, getEvents, saveEvents, RaceEvent, getCustomExercises, saveCustomExercises, getCustomSports, getSportOverrides, saveSportOverrides } from "@/lib/kvdata";
 import { norm, sanitizeExercise } from "@/lib/exercises";
 import { isKnownSport } from "@/lib/sports";
@@ -169,6 +170,10 @@ export async function importHistory(formData: FormData) {
   const h = cleanHistory(raw);
   if (!h || !h.activities.length) return;
   await kvSet("history_import", h);
+  await kvSet("history_routes", cleanHistoryRoutes(raw));
+  // Tu año se rehace con lo nuevo
+  const year = wrappedSeason();
+  if (year) after(() => buildWrapped(year, 100_000).catch((e) => console.error("[tu año]", (e as Error).message)));
   revalidatePath("/perfil/estadisticas");
 }
 

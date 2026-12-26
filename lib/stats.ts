@@ -39,7 +39,7 @@ export function bestEffort(splits: Split[] | null | undefined, target: number): 
 export interface ImportedHistory {
   source: string;
   generated: string;
-  activities: { d: string; s: string; n: string; m: number; t: number; e: number; hr?: number }[];
+  activities: { d: string; s: string; n: string; m: number; t: number; e: number; hr?: number; h?: number; st?: number; kc?: number }[];
   bests: Record<string, { t: number; d: string; n: string }>;
 }
 
@@ -52,6 +52,19 @@ export function historySport(sport: string, name: string | null | undefined): st
   return sport === "hybrid" ? "other" : sport;
 }
 
+/** Los recorridos del historial van aparte (solo los usa Tu año), por fecha y distancia. */
+export const historyRouteKey = (a: { d: string; m: number }) => `${a.d}|${Math.round(a.m)}`;
+export function cleanHistoryRoutes(raw: unknown): Record<string, [number, number][]> {
+  const out: Record<string, [number, number][]> = {}, list = (raw as { activities?: unknown[] } | null)?.activities;
+  for (const x of Array.isArray(list) ? list.slice(0, 20000) : []) {
+    const a = x as { d?: unknown; m?: unknown; p?: unknown };
+    if (!Array.isArray(a?.p) || typeof a.d !== "string") continue;
+    const p = a.p.slice(0, 80).flatMap((q) => (Array.isArray(q) && Math.abs(Number(q[0])) <= 90 && Math.abs(Number(q[1])) <= 180 ? [[Number(q[0]), Number(q[1])] as [number, number]] : []));
+    if (p.length > 8) out[historyRouteKey({ d: a.d, m: Number(a.m) || 0 })] = p;
+  }
+  return out;
+}
+
 /** Valida y limpia un historial subido (viene de un archivo: no fiarse de su forma). */
 export function cleanHistory(raw: unknown): ImportedHistory | null {
   const h = raw as Partial<ImportedHistory> | null;
@@ -60,7 +73,7 @@ export function cleanHistory(raw: unknown): ImportedHistory | null {
   const activities = h.activities
     .filter((a) => a && date.test(String(a.d)) && typeof a.s === "string")
     .slice(0, 20000)
-    .map((a) => ({ d: String(a.d), s: historySport(String(a.s).slice(0, 20), String(a.n || "")), n: String(a.n || "").slice(0, 80), m: Math.max(0, Number(a.m) || 0), t: Math.max(0, Number(a.t) || 0), e: Math.max(0, Number(a.e) || 0), ...(a.hr ? { hr: Number(a.hr) } : {}) }));
+    .map((a) => ({ d: String(a.d), s: historySport(String(a.s).slice(0, 20), String(a.n || "")), n: String(a.n || "").slice(0, 80), m: Math.max(0, Number(a.m) || 0), t: Math.max(0, Number(a.t) || 0), e: Math.max(0, Number(a.e) || 0), ...(a.hr ? { hr: Number(a.hr) } : {}), ...(Number.isInteger(a.h) && a.h! >= 0 && a.h! < 24 ? { h: a.h } : {}), ...(Number(a.st) > 0 ? { st: Math.round(Number(a.st)) } : {}), ...(Number(a.kc) > 0 ? { kc: Math.round(Number(a.kc)) } : {}) }));
   const bests: ImportedHistory["bests"] = {};
   for (const k of BEST_DISTANCES.map((b) => b.key)) {
     const b = (h.bests || {})[k];

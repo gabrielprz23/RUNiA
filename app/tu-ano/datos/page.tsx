@@ -14,7 +14,7 @@ export default async function Datos() {
   if (!year || !s) return redirect("/");
   const r = await wrappedRoutes(year), runs = s.acts.filter((a) => a.s === "running"), count = (f: (a: WAct) => boolean) => s.acts.filter(f).length;
   const sports = [...new Set(s.acts.map((a) => a.s))].map((k) => `${k} ${count((a) => a.s === k)}`);
-  const missing = runs.filter((a) => a.id != null && a.m >= 1500 && !r[a.id]?.p), errs = [...new Set(missing.map((a) => r[a.id!]?.err ?? (r[a.id!]?.x === 9 ? "sin GPS" : "pendiente")))];
+  const missing = runs.filter((a) => (a.id ?? 0) > 0 && a.m >= 1500 && !r[a.id!]?.p), errs = [...new Set(missing.map((a) => r[a.id!]?.err ?? (r[a.id!]?.x === 9 ? "sin GPS" : "pendiente")))];
   const row = (l: string, v: string) => <div key={l} className="between small" style={{ alignItems: "baseline", borderTop: "1px solid var(--border)", padding: "7px 0" }}><b>{l}</b><span style={{ textAlign: "right" }}>{v}</span></div>;
   return (
     <main className="screen">
@@ -30,7 +30,7 @@ export default async function Datos() {
       </section>
       <section>
         <h2 className="h4">Por mes</h2>
-        {MES.map((m, i) => { const l = s.acts.filter((a) => Number(a.d.slice(5, 7)) === i + 1), k = l.filter((a) => a.s === "running"); return row(m, `${l.length} entrenos · ${k.length} salidas · ${Math.round(k.reduce((x, a) => x + a.m, 0) / 1000)} km`); })}
+        {MES.map((m, i) => { const l = s.acts.filter((a) => Number(a.d.slice(5, 7)) === i + 1), k = l.filter((a) => a.s === "running"); return row(m, `${l.length} ${l.length === 1 ? "entreno" : "entrenos"} · ${k.length} ${k.length === 1 ? "salida" : "salidas"} · ${Math.round(k.reduce((x, a) => x + a.m, 0) / 1000)} km`); })}
       </section>
       <section>
         <h2 className="h4">Carreras con dorsal</h2>

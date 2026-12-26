@@ -6,7 +6,7 @@ import { icuActivities, icuFit, usingIntervals } from "../intervals-source";
 import { classifySport, startIso, typeKeyOf } from "../activity-map";
 import { getCustomSports, getEvents, getSportOverrides, getWeekTemplate } from "../kvdata";
 import { localDate, localHour } from "../dates";
-import { BEST_DISTANCES, bestEffort, historySport, type ImportedHistory } from "../stats";
+import { BEST_DISTANCES, bestEffort, historyRouteKey, historySport, type ImportedHistory } from "../stats";
 import { RACE_NAME } from "../race-estimate";
 import { raceMeters } from "../predict";
 import { ensureCoachLine } from "./coach";
@@ -67,7 +67,7 @@ function bestsOf(x: { b1?: unknown; b5?: unknown; b10?: unknown; b21?: unknown; 
 }
 
 /** Junta todo el año: Garmin (año completo), lo guardado en la app (deportes corregidos por él) y el historial importado. */
-async function collect(year: string, today: string, prev: WState | null): Promise<WAct[]> {
+async function collect(year: string, today: string, prev: WState | null): Promise<{ acts: WAct[]; given: WRoutes }> {
   const from = `${year}-01-01`, to = today < `${year}-12-31` ? today : `${year}-12-31`;
   const [{ data }, hist, events, custom, overrides, template, { data: plans }, remote] = await Promise.all([
     db().from("activities").select("id,sport,name,start_time,local_date,distance_m,duration_s,elevation_gain,avg_hr,cadence,calories,splits,steps:raw->list->steps,ev:raw->list->eventType->>typeKey,b1:raw->list->fastestSplit_1000,b5:raw->list->fastestSplit_5000,b10:raw->list->fastestSplit_10000,b21:raw->list->fastestSplit_21098,b42:raw->list->fastestSplit_42195")
@@ -112,6 +112,8 @@ async function collect(year: string, today: string, prev: WState | null): Promis
     old.push(a);
   }
 
+  if (!remote) for (const a of prev!.acts) if (a.o === "garmin" && a.id != null && !acts.has(a.id)) { const c: Raw = { ...a }; acts.set(a.id, c); old.push(c); }
+
   // Historial importado: aporta el nombre de verdad (y el deporte de lo anterior a la app), y lo que no esté en Garmin
   const h = (hist?.activities ?? []).filter((a) => a.d >= from && a.d <= to).map((a) => ({ ...a, s: historySport(a.s, a.n) }));
   const known = [...acts.values()], free = new Set(known), fromList = new Set(old);
@@ -122,12 +124,17 @@ async function collect(year: string, today: string, prev: WState | null): Promis
     if (used.has(i) || !free.has(g)) continue;
     used.add(i); free.delete(g);
     g.hn = h[i].n;
-    if (fromList.has(g) && h[i].s !== "other") g.s = h[i].s; // en lo de la app manda lo que él haya corregido
+    if ((fromList.has(g) || g.s === "other") && h[i].s !== "other") g.s = h[i].s; // en lo de la app manda lo que él haya corregido
   }
-  const extra: Raw[] = h.flatMap((a, i) => (used.has(i) || a.d >= firstApp ? [] : [{ id: null, o: "hist", hn: a.n, d: a.d, h: null, s: a.s, n: a.n, m: a.m, t: a.t, e: a.e, hr: a.hr ?? null, steps: null, kcal: null }]));
-
-  const kept: Raw[] = remote ? [] : prev!.acts.filter((a) => a.o === "garmin" && a.id != null && !acts.has(a.id));
-  const all = [...acts.values(), ...kept, ...extra.filter((x) => !kept.some((k) => k.d === x.d))].filter((a) => a.s !== "caminar" && a.s !== "descanso").sort((a, b) => a.d.localeCompare(b.d) || (a.h ?? 12) - (b.h ?? 12));
+  // Lo que no está en el reloj lleva un id propio (negativo) para poder colgarle su recorrido
+  const given: WRoutes = {}, own = (await kvGet<Record<string, LatLon[]>>("history_routes").catch(() => null)) ?? {};
+  const extra: Raw[] = h.flatMap((a, i) => {
+    if (used.has(i) || a.d >= firstApp) return [];
+    const id = -(i + 1), p = own[historyRouteKey(a)];
+    if (p) given[id] = { p };
+    return [{ id, o: "hist" as const, hn: a.n, d: a.d, h: a.h ?? null, s: a.s, n: a.n, m: a.m, t: a.t, e: a.e, hr: a.hr ?? null, steps: a.st ?? null, kcal: a.kc ?? null }];
+  });
+  const all = [...acts.values(), ...extra].filter((a) => a.s !== "caminar" && a.s !== "descanso").sort((a, b) => a.d.localeCompare(b.d) || (a.h ?? 12) - (b.h ?? 12));
 
   // Carreras. Por orden: sus eventos en la app; el nombre que él le puso en Strava (si está, decide); y si no,
   // lo marcado como carrera en el reloj o un nombre que solo puede ser de una carrera (nunca un entreno del plan).
@@ -149,7 +156,7 @@ async function collect(year: string, today: string, prev: WState | null): Promis
     const b = hist?.bests?.[d.key], act = b && all.find((a) => a.d === b.d && a.s === "running" && a.m >= d.m * 0.98);
     if (b && act && !(act.best?.[d.key] && act.best[d.key] <= b.t)) act.best = { ...act.best, [d.key]: b.t };
   }
-  return all.map(({ ev: _ev, hn: _hn, plan: _plan, ...a }) => a);
+  return { acts: all.map(({ ev: _ev, hn: _hn, plan: _plan, ...a }) => a), given };
 }
 
 const TRAINING = /activaci|shakeout|rodaje|entren|series|tirada|larga|suave|test|simulacro|ritmo|tempo|fartlek|progresiv|recuper|calentamiento|previ[ao]|antes de|camino a|para la|pre-?(carrera|media|marat)|morning|evening|afternoon|night|lunch/i;
@@ -183,7 +190,7 @@ async function routeOf(id: number): Promise<WRoutes[string]> {
   }
 }
 
-const hasGps = (a: WAct) => a.s === "running" && a.id != null && a.m >= 1500;
+const hasGps = (a: WAct) => a.s === "running" && a.id != null && a.id > 0 && a.m >= 1500;
 /** Falta y todavía no se ha intentado lo suficiente: hay que esperar a que esté. */
 const untried = (a: WAct, r: WRoutes) => hasGps(a) && !r[a.id!]?.p && (!r[a.id!] || !r[a.id!].at);
 /** Falló: se vuelve a probar más tarde, sin bloquear el resumen. */
@@ -199,8 +206,10 @@ export async function buildWrapped(year: string, budgetMs: number): Promise<{ pe
   if (lock && Date.now() - lock < LOCK_MS) { const s = await wrappedState(year); return { pending: s?.pending ?? 1, total: s?.total ?? 0, busy: true }; }
   await kvSet(lockKey(year), Date.now());
   try {
-    const acts = await collect(year, localDate(), await wrappedState(year));
+    const { acts, given } = await collect(year, localDate(), await wrappedState(year));
     const routes = await wrappedRoutes(year);
+    for (const k of Object.keys(routes)) if (Number(k) < 0) delete routes[k];
+    Object.assign(routes, given);
     const queue = [...acts.filter((a) => untried(a, routes)).reverse(), ...acts.filter((a) => retry(a, routes))], total = acts.filter(hasGps).length;
     const save = async () => {
       await kvSet(routesKey(year), routes);
@@ -251,5 +260,5 @@ const retryDue = async (year: string, s: WState) => { const r = await wrappedRou
 export async function isStale(year: string, s: WState): Promise<boolean> {
   const { data } = await db().from("activities").select("id,sport").gte("local_date", `${year}-01-01`).lte("local_date", `${year}-12-31`).order("start_time", { ascending: false }).limit(15);
   const have = new Map(s.acts.map((a) => [a.id, a.s]));
-  return ((data || []) as { id: number; sport: string }[]).some((r) => !["caminar", "descanso"].includes(r.sport) && have.get(Number(r.id)) !== r.sport);
+  return ((data || []) as { id: number; sport: string }[]).some((r) => !["caminar", "descanso"].includes(r.sport) && (r.sport === "other" ? !have.has(Number(r.id)) : have.get(Number(r.id)) !== r.sport));
 }

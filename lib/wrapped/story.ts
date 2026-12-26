@@ -272,7 +272,7 @@ export function buildStory(input: { name: string; year: string; acts: WAct[]; ro
   // Latidos y pasos
   const hrActs = acts.filter((a) => a.hr), beats = sum(hrActs.map((a) => (a.hr! * a.t) / 60));
   const stepRuns = runs.filter((a) => a.steps), steps = sum(stepRuns.map((a) => a.steps!));
-  if (hrActs.length >= N * 0.6 && runs.length >= 10 && stepRuns.length >= runs.length * 0.6) {
+  if (hrActs.length >= N * 0.9 && runs.length >= 10 && stepRuns.length >= runs.length * 0.9) {
     const r = beats / steps, tie = Math.abs(r - 1) <= 0.03;
     const big = (v: number) => (v >= 1e6 ? `${(v / 1e6).toFixed(2).replace(".", ",")} M` : `${Math.round(v / 1000)}.000`);
     slides.push({
@@ -284,7 +284,7 @@ export function buildStory(input: { name: string; year: string; acts: WAct[]; ro
 
   // Pizzas
   const kcalActs = acts.filter((a) => a.kcal), kcal = sum(kcalActs.map((a) => a.kcal!)), pizzas = Math.round(kcal / PIZZA_KCAL);
-  if (pizzas >= 8 && kcalActs.length >= N * 0.6) {
+  if (pizzas >= 8 && kcalActs.length >= N * 0.85) {
     const weeks = N ? (dayOfYear(acts[N - 1].d) - dayOfYear(acts[0].d) + 1) / 7 : 52, per = Math.round(pizzas / weeks);
     slides.push({ t: "pizzas", n: pizzas, line: `Has quemado ${thousands(Math.round(kcal / 100) * 100)} calorías, a unas ${PIZZA_KCAL} por pizza. ${per >= 1 && per <= 6 ? `${WORDS[per]} por semana, sin remordimientos.` : "Te las has ganado."}` });
   }
