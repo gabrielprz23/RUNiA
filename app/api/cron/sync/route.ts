@@ -5,6 +5,7 @@ import { runAnalyses, syncGarmin } from "@/lib/sync";
 import { runScheduledJobs } from "@/lib/jobs";
 import { kvSet } from "@/lib/db";
 import { isOnboarded } from "@/lib/onboarding";
+import { keepWrapped } from "@/lib/wrapped/build";
 import { runMigrations } from "@/lib/migrations";
 
 export const maxDuration = 300;
@@ -20,6 +21,7 @@ async function handle(request: Request) {
   const ready = await isOnboarded().catch(() => true);
   const { toAnalyze, ...result } = await syncGarmin({ analyze: ready ? "later" : false });
   if (ready) after(() => runAnalyses(toAnalyze ?? []).catch(() => null));
+  if (ready) after(() => keepWrapped().catch((e) => console.error("[tu año]", (e as Error).message)));
   let jobs: string[] = [];
   if (mig.applied) jobs.push(`base de datos actualizada (${mig.applied} cambios)`);
   if (!ready) return NextResponse.json({ ...result, jobs: [...jobs, "esperando bienvenida"] });

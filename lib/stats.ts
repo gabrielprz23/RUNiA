@@ -43,6 +43,15 @@ export interface ImportedHistory {
   bests: Record<string, { t: number; d: string; n: string }>;
 }
 
+/** Strava guarda el pádel, el hybrid y las clases como "Entrenamiento": el nombre dice qué era de verdad. */
+export function historySport(sport: string, name: string | null | undefined): string {
+  const n = name ?? "";
+  if (/p[aá]del/i.test(n)) return "padel";
+  if (/cross ?fit|\bwod\b/i.test(n)) return "crossfit";
+  if (/hybrid|h[ií]brid|hyrox/i.test(n)) return "hybrid";
+  return sport === "hybrid" ? "other" : sport;
+}
+
 /** Valida y limpia un historial subido (viene de un archivo: no fiarse de su forma). */
 export function cleanHistory(raw: unknown): ImportedHistory | null {
   const h = raw as Partial<ImportedHistory> | null;
@@ -51,7 +60,7 @@ export function cleanHistory(raw: unknown): ImportedHistory | null {
   const activities = h.activities
     .filter((a) => a && date.test(String(a.d)) && typeof a.s === "string")
     .slice(0, 20000)
-    .map((a) => ({ d: String(a.d), s: String(a.s).slice(0, 20), n: String(a.n || "").slice(0, 80), m: Math.max(0, Number(a.m) || 0), t: Math.max(0, Number(a.t) || 0), e: Math.max(0, Number(a.e) || 0), ...(a.hr ? { hr: Number(a.hr) } : {}) }));
+    .map((a) => ({ d: String(a.d), s: historySport(String(a.s).slice(0, 20), String(a.n || "")), n: String(a.n || "").slice(0, 80), m: Math.max(0, Number(a.m) || 0), t: Math.max(0, Number(a.t) || 0), e: Math.max(0, Number(a.e) || 0), ...(a.hr ? { hr: Number(a.hr) } : {}) }));
   const bests: ImportedHistory["bests"] = {};
   for (const k of BEST_DISTANCES.map((b) => b.key)) {
     const b = (h.bests || {})[k];

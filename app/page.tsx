@@ -29,6 +29,8 @@ import { getBoards, getCheckin, getEvents, pickNextEvent } from "@/lib/kvdata";
 import { activityStreak, type StreakBase } from "@/lib/streak";
 import { kvGet, kvSet } from "@/lib/db";
 import { addDays } from "@/lib/dates";
+import { wrappedSeason, wrappedYears } from "@/lib/wrapped/build";
+import "@/components/wrapped/wrapped.css";
 import type { HeatAdvice } from "@/lib/weather";
 
 export const dynamic = "force-dynamic";
@@ -37,7 +39,8 @@ export default async function Hoy() {
   const today = localDate();
   const ws = weekStart(today);
   // Todo a la vez (antes iba una cosa detrás de otra)
-  const [onboarded, watchFor, days, profile, wellness, checkin, histRes, events] = await Promise.all([
+  const season = wrappedSeason(today);
+  const [onboarded, watchFor, days, profile, wellness, checkin, histRes, events, yearsReady] = await Promise.all([
     isOnboarded(),
     watchInfo(),
     getWeek(ws),
@@ -46,6 +49,7 @@ export default async function Hoy() {
     getCheckin(today),
     db().from("planned_workouts").select("date,sport,status,activity_id").gte("date", addDays(ws, -70)).lte("date", today),
     getEvents(),
+    season ? wrappedYears(today).catch(() => [] as string[]) : Promise.resolve([] as string[]),
   ]);
   let streakBase = await kvGet<StreakBase>("streak_base").catch(() => null);
   // Racha que traían de Strava (una sola vez, en las apps de Gabriel y Jaime; semana del 14-dic-2026)
@@ -89,6 +93,10 @@ export default async function Hoy() {
           </div>
         </header>
         <h1 className="h1 display" style={{ marginTop: -6 }}>{greeting()}{profile.name ? `, ${profile.name}` : ""}</h1>
+
+        {season && yearsReady.includes(season) && (
+          <Link href="/tu-ano" className="year-card"><b className="h4">Tu año {season}</b><span className="small" style={{ fontWeight: 700 }}>Ver</span></Link>
+        )}
 
         <GoalBlock goal={aRace ?? nextEvent ?? null} isA={!!aRace} today={today} phase={phase}
           before={aRace && nextEvent && nextEvent.id !== aRace.id ? nextEvent : null} />

@@ -8,8 +8,8 @@ import { hybridFormat, hybridPace, type HybridFormat } from "./hybrid-race";
 import { bestEffort, type ImportedHistory } from "./stats";
 import type { Split } from "./types";
 
-const RACE_NAME = /\b(media|marat[oó]n|san silvestre|carrera popular|trofeo|memorial)\b/i;
-const NOT_RACE = /activaci|shakeout|rodaje|entren|series|trail|cross|test/i;
+export const RACE_NAME = /\b(media|marat[oó]n|san silvestre|carrera popular|trofeo|memorial)\b/i;
+export const NOT_RACE = /activaci|shakeout|rodaje|entren|series|trail|cross|test/i;
 
 /** VO2máx del reloj, guardado para no pedirlo cada vez. Se renueva una vez al día en la sincronización. */
 export async function refreshVo2(): Promise<void> {

@@ -1,0 +1,26 @@
+/* Tu año: historia a pantalla completa. Cada pantalla se dibuja a 390 × 844 y se ajusta al móvil. */
+.wr { position: fixed; inset: 0; z-index: 60; overflow: hidden; padding-top: env(safe-area-inset-top); display: flex; justify-content: center; align-items: flex-start; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.wr-fit { position: relative; width: 100%; height: 100%; }
+.wr-stage { position: absolute; left: 50%; top: 0; width: 390px; height: 844px; transform-origin: 0 0; }
+.wr-stage h2 { margin: 0; font-weight: 800; letter-spacing: -0.035em; line-height: 1; white-space: pre-line; text-wrap: balance; }
+.wr-stage p { margin: 0; font-size: 20px; font-weight: 600; line-height: 1.36; text-wrap: pretty; }
+.wr-head { position: absolute; left: 24px; right: 24px; top: 68px; display: flex; flex-direction: column; gap: 10px; }
+.wr-foot { position: absolute; left: 24px; right: 24px; bottom: 40px; display: flex; flex-direction: column; gap: 12px; }
+.wr-num { font-weight: 900; line-height: 0.82; letter-spacing: -0.07em; }
+.wr-abs { position: absolute; }
+.wr-svg { position: absolute; left: 0; overflow: visible; font-family: inherit; }
+.wr-bars { position: absolute; left: 24px; right: 24px; top: 14px; display: grid; gap: 4px; }
+.wr-bars i { height: 3px; border-radius: 2px; background: currentColor; }
+.wr-x { position: absolute; right: 12px; top: 20px; width: 44px; height: 44px; border: 0; background: none; color: inherit; display: grid; place-items: center; cursor: pointer; z-index: 3; opacity: 0.75; }
+.wr-tap { position: absolute; top: 0; bottom: 0; border: 0; background: none; padding: 0; cursor: pointer; z-index: 1; -webkit-tap-highlight-color: transparent; outline-offset: -4px; }
+.wr-btn { position: relative; z-index: 2; height: 52px; border: 0; border-radius: 26px; font-size: 16px; font-weight: 800; cursor: pointer; flex: 1; padding: 0 14px; font-variant-numeric: tabular-nums; }
+.wr-btn:disabled { cursor: default; }
+@keyframes wr-draw { from { stroke-dashoffset: 1; } }
+@keyframes wr-up { from { transform: translateY(26px); opacity: 0; } }
+@keyframes wr-grow { from { transform: scaleX(0); } }
+.wr-draw { stroke-dasharray: 1; animation: wr-draw 1.8s ease-in-out both; }
+.wr-up { animation: wr-up 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.wr-grow { transform-origin: left; animation: wr-grow 0.5s ease-out both; }
+@media (prefers-reduced-motion: reduce) { .wr-draw, .wr-up, .wr-grow { animation: none; } }
+
+.year-card { background: var(--yellow); color: var(--on-yellow); border-radius: 20px; padding: 14px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }

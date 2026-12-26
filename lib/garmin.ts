@@ -126,6 +126,20 @@ export async function garminGetBytes(path: string): Promise<Uint8Array> {
 export const garmin = {
   searchActivities: (startDate: string, endDate: string, limit = 50) =>
     garminGet("/activitylist-service/activities/search/activities", { start: 0, limit, startDate, endDate }),
+  /** Todo el año, mes a mes (así nunca se llega al límite por página). */
+  yearActivities: async (year: string, to: string) => {
+    const out: Record<string, unknown>[] = [];
+    for (let q = 0; q < 12; q += 4) {
+      const part = await Promise.all([0, 1, 2, 3].map(async (i) => {
+        const m = String(q + i + 1).padStart(2, "0"), from = `${year}-${m}-01`;
+        if (from > to) return [];
+        const end = new Date(Date.UTC(Number(year), q + i + 1, 0)).toISOString().slice(0, 10);
+        return asArray(await garminGet("/activitylist-service/activities/search/activities", { start: 0, limit: 200, startDate: from, endDate: end < to ? end : to }));
+      }));
+      out.push(...part.flat());
+    }
+    return out;
+  },
   activity: (id: number | string) => garminGet(`/activity-service/activity/${id}`),
   dailySummaries: (startDate: string, endDate: string) =>
     garminGet("/usersummary-service/v2/dailysummaries", { startDate, endDate }),

@@ -2,10 +2,12 @@ import Link from "next/link";
 import TabBar from "@/components/TabBar";
 import { IconBack } from "@/components/icons";
 import { db, kvGet } from "@/lib/db";
+import { wrappedYears } from "@/lib/wrapped/build";
+import "@/components/wrapped/wrapped.css";
 import { importHistory } from "@/app/actions";
 import { localDate, shortDate } from "@/lib/dates";
 import { clock, hoursMin, km } from "@/lib/format";
-import { BEST_DISTANCES, bestEffort, type ImportedHistory } from "@/lib/stats";
+import { BEST_DISTANCES, bestEffort, historySport, type ImportedHistory } from "@/lib/stats";
 import { SPORT_LABEL, type Split } from "@/lib/types";
 import { sportColor } from "@/components/SportTile";
 
@@ -42,8 +44,9 @@ export default async function Estadisticas() {
   const appRows = (data || []) as Row[];
   // Historial importado (Strava): solo lo anterior a lo que ya tiene la app, para no contar dos veces
   const hist = await kvGet<ImportedHistory>("history_import").catch(() => null);
+  const recap = await wrappedYears(today).catch(() => []);
   const cutoff = appRows[0]?.local_date ?? "9999-12-31";
-  const histRows: Row[] = (hist?.activities || []).filter((a) => a.d < cutoff).map((a, i) => ({ id: -1 - i, local_date: a.d, sport: a.s, name: a.n, distance_m: a.m, duration_s: a.t, elevation_gain: a.e, splits: null }));
+  const histRows: Row[] = (hist?.activities || []).filter((a) => a.d < cutoff).map((a, i) => ({ id: -1 - i, local_date: a.d, sport: historySport(a.s, a.n), name: a.n, distance_m: a.m, duration_s: a.t, elevation_gain: a.e, splits: null }));
   const rows = [...histRows, ...appRows];
   const runs = rows.filter((r) => r.sport === "running");
   const since = rows[0]?.local_date;
@@ -85,6 +88,10 @@ export default async function Estadisticas() {
           <Link href="/perfil" className="icon-btn" aria-label="Volver"><IconBack /></Link>
         </header>
         <h1 className="h1 display">Mis estadísticas</h1>
+
+        {recap.map((y) => (
+          <Link key={y} href={`/tu-ano?a=${y}&de=stats`} className="year-card"><b className="h4">Tu año {y}</b><span className="small" style={{ fontWeight: 700 }}>Ver</span></Link>
+        ))}
 
         <section className="card" style={{ gap: 18 }}>
           <Totals title={`Este año · ${year}`} rows={rows.filter((r) => r.local_date.startsWith(year))} />
