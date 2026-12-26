@@ -147,7 +147,6 @@ export default async function ActividadDetalle({ params }: { params: Promise<{ i
           </div>
           <EffortScale felt={a.rpe ?? null} data={an?.rpe_estimado ?? null} />
           {an?.rpe_motivo && <span className="small" style={{ color: "var(--body)" }}>{an.rpe_motivo}</span>}
-          {a.rpe != null && an?.rpe_estimado != null && <EffortGap felt={a.rpe} data={an.rpe_estimado} />}
           <details>
             <summary className="link-btn" style={{ listStyle: "none" }}>Editar</summary>
             <form action={updateEffort} className="stack-md" style={{ marginTop: 10 }}>
@@ -298,22 +297,6 @@ function EffortScale({ felt, data }: { felt: number | null; data: number | null 
           <span key={n} className="xs" style={{ fontWeight: n === felt || n === data ? 800 : 500, color: n === data ? "var(--accent-ink)" : n === felt ? "var(--ink)" : "var(--muted)" }}>{n}</span>
         ))}
       </div>
-    </div>
-  );
-}
-
-/** Compara lo que ha sentido con lo que dicen sus datos. */
-function EffortGap({ felt, data }: { felt: number; data: number }) {
-  const d = felt - data;
-  const pts = (n: number) => `${n} punto${n === 1 ? "" : "s"}`;
-  if (Math.abs(d) <= 1) return <span className="small muted">Tus sensaciones cuadran con tus datos.</span>;
-  const text = d < 0
-    ? `Te ha parecido ${pts(-d)} más fácil de lo que indican tus datos.`
-    : `Te ha costado ${pts(d)} más de lo que indican tus datos. Puede deberse al descanso, al calor o a la carga de los días anteriores.`;
-  return (
-    <div className="inset" style={{ gap: 4 }}>
-      <b className="small">Tus sensaciones y tus datos no coinciden</b>
-      <span className="small" style={{ color: "var(--body)" }}>{text}</span>
     </div>
   );
 }
