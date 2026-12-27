@@ -13,6 +13,8 @@ import { dedupeNotesOnce } from "./coach/notes";
 import { reclassifyOthersOnce } from "./reclassify";
 import { syncGarminHr } from "./streams";
 import { syncPlanToIntervals } from "./intervals";
+import { dropUnrecordedExtras, separateRaceDaysInPlan } from "./coach/race-day";
+import { isExtra, partOrder } from "./race-day";
 import { raceEveJob } from "./coach/race-eve";
 import type { PlannedWorkout } from "./types";
 
@@ -25,7 +27,7 @@ export function isQuality(p: PlannedWorkout): boolean {
 
 async function plansFor(date: string): Promise<PlannedWorkout[]> {
   const { data } = await db().from("planned_workouts").select("*").eq("date", date).order("slot");
-  return ((data || []) as PlannedWorkout[]).filter((p) => p.sport !== "descanso");
+  return ((data || []) as PlannedWorkout[]).filter((p) => p.sport !== "descanso").sort((a, b) => (a.slot === b.slot ? partOrder(a) - partOrder(b) : 0));
 }
 
 /** Se ejecuta en cada sincronización automática (cada 20 min). Cada aviso sale una sola vez al día. */
@@ -37,6 +39,8 @@ export async function runScheduledJobs(now = new Date()): Promise<string[]> {
   if (await dedupeNotesOnce().catch(() => false)) done.push("notas-limpias");
   { const n = await reclassifyOthersOnce().catch(() => 0); if (n) done.push(`deportes reconocidos: ${n}`); }
   if (await syncGarminHr().catch(() => false)) done.push("datos de pulso de Garmin");
+  { const n = await separateRaceDaysInPlan().catch((e) => { console.error("[carrera]", (e as Error).message); return 0; }); if (n) done.push(`día de carrera separado: ${n}`); }
+  await dropUnrecordedExtras().catch(() => 0);
   {
     const r = await syncPlanToIntervals().catch((e) => ({ sent: 0, removed: 0, errors: [(e as Error).message] }));
     if (r.sent || r.removed) done.push(`reloj: ${r.sent} enviadas, ${r.removed} quitadas`);
@@ -74,7 +78,7 @@ export async function runScheduledJobs(now = new Date()): Promise<string[]> {
     const ready = readiness.level !== "sin_datos" || hour >= 10;
     if (plans.length && ready && (await onceADay("morning", today))) {
       const heat = await heatForPlans(plans);
-      const what = plans.map((p) => p.title).join(" + ");
+      const what = plans.filter((p) => !isExtra(p)).map((p) => p.title).join(" + ");
       let body = `Hoy: ${what}${readiness.nota != null ? ` · recuperación ${readiness.nota}/100` : ""}.`;
       const hot = [...heat.values()].find((h) => h.text);
       if (hot) body += ` ${hot.text}`;
@@ -101,14 +105,14 @@ export async function runScheduledJobs(now = new Date()): Promise<string[]> {
       const heat = await heatForPlans(plans);
       const hot = [...heat.values()].find((h) => h.text);
       const shoe = plans.map((p) => (p.target as { zapatilla?: string } | null)?.zapatilla).find(Boolean);
-      await sendPush("Entreno de mañana", `Mañana toca: ${plans.map((p) => p.title).join(" + ")}${shoe ? `, con las ${shoe}` : ""}.${hot ? ` ${hot.text}` : " Deja la ropa preparada esta noche."}`, "/plan");
+      await sendPush("Entreno de mañana", `Mañana toca: ${plans.filter((p) => !isExtra(p)).map((p) => p.title).join(" + ")}${shoe ? `, con las ${shoe}` : ""}.${hot ? ` ${hot.text}` : " Deja la ropa preparada esta noche."}`, "/plan");
       done.push("evening");
     }
   }
 
   // ---- Si no ha entrenado: el entrenador pregunta ----
   if (hour >= 23) {
-    const missed = (await plansFor(today)).filter((p) => (p.sport === "running" || p.sport === "hybrid") && p.status === "planned" && !p.activity_id);
+    const missed = (await plansFor(today)).filter((p) => (p.sport === "running" || p.sport === "hybrid") && p.status === "planned" && !p.activity_id && !isExtra(p));
     if (missed.length && (await onceADay("missed", today))) {
       const msg = `Hoy tocaba ${missed.map((p) => p.title).join(" y ")} y no me ha llegado nada de Garmin. ¿Qué ha pasado? Cuéntamelo y reajusto la semana.`;
       await db().from("messages").insert({ role: "coach", kind: "missed", content: msg });

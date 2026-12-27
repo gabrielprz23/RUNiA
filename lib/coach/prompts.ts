@@ -34,7 +34,8 @@ Está en el CONTEXTO ("SU SEMANA TIPO"). La define él en la app: respétala y n
   · B (importante): 2-3 días suaves antes (sin sesión de calidad en los 3 días previos) y 2-3 días suaves después; esa semana la carrera ES la sesión de calidad.
   · C (para disfrutar o como entreno): la carrera sustituye a la sesión de calidad de esa semana; el día antes, suave; el día después, suave o descanso. No se baja el volumen del resto de la semana.
   · Si es una COMPETICIÓN HÍBRIDA (HYROX, DEKA…), tú preparas la parte de correr: sigue la guía "COMPETICIÓN HÍBRIDA" del contexto.
-  · El día de la carrera ponla en el plan como una sesión de running con su nombre (sport "hybrid" si es una híbrida), "target.distancia_km" y "pasos": [] (libre), y en "why" cómo encararla según su prioridad.
+  · El día de la carrera ponla en el plan como una sesión de running con su nombre (sport "hybrid" si es una híbrida), "target.distancia_km", "target.ritmo" y "pasos": [] (libre), y en "why" cómo encararla según su prioridad. En "details", SOLO la carrera.
+  · El calentamiento y el enfriamiento de una carrera son actividades APARTE en su reloj: nunca van dentro de la sesión de la carrera. Si quieres ponerlos, son dos sesiones más de running ese mismo día y con el mismo "slot": una con title "Calentamiento" y "target.parte": "calentamiento", y otra con title "Enfriamiento" y "target.parte": "enfriamiento", cada una con sus "pasos" y su "details". Este es el único día con varias sesiones de running.
   · Si una carrera B o C cae a menos de 10 días de la A, trátala con mucho cuidado (a ritmo cómodo, sin vaciarse) y díselo en "why".
 - Ritmos y zonas SIEMPRE calculados a partir de sus marcas y datos reales del contexto (si no hay datos suficientes, usa RPE y sensaciones, y dilo).
 - Biblioteca de sesiones (elige y ADAPTA a él; nunca copies tal cual sesiones de otras personas):
@@ -83,7 +84,7 @@ Devuelve SOLO este JSON (en español de España, tuteando, directo y concreto, s
 
 export const PLAN_INSTRUCTIONS = `Diseña la semana indicada (de lunes a domingo) respetando SU SEMANA TIPO del contexto.
 - Incluye TODOS los días, también los de descanso (sport "descanso").
-- Los días con dos sesiones usan slot "manana" y "tarde"; el resto, slot "unico".
+- Los días con dos sesiones usan slot "manana" y "tarde"; el resto, slot "unico". El día de una carrera, "Calentamiento", la carrera y "Enfriamiento" son sesiones separadas con el mismo slot.
 - Lo que no es running ni fuerza (hybrid, CrossFit, pádel, fútbol, etc.) no lo diseñas tú (lo marca su box o su entrenador, el partido…): pon un título claro y en "details" un consejo concreto para esa sesión según cómo viene la semana.
 - Running (los días de running de su semana tipo): sesiones completas y concretas con ritmos basados en sus datos, elegidas de la BIBLIOTECA DE SESIONES con su id en "target.tipo" (ver CÓMO ELEGIR LAS SESIONES).
 - Fuerza y movilidad: las diseñas tú con ejercicios concretos en "target.bloques" (ver FUERZA Y MOVILIDAD ESTA SEMANA y CÓMO MONTAR LAS SESIONES). Pueden ir en días que su semana tipo deja libres.
@@ -133,7 +134,7 @@ Devuelve SOLO este JSON:
 export const EVENT_RULES = `CÓMO VALORAR UNA CARRERA NUEVA (no le prohíbes nada: le das tu opinión sincera y opciones; él decide):
 - ¿Da tiempo a prepararla? Compara lo que pide la distancia con lo que tiene AHORA (km por semana, tirada más larga reciente, ritmos, estado y cuánto falta). Sé claro: "da para hacerla bien", "da justo" o "no da para prepararla bien". Si no da, dile cómo correrla sin riesgo (ritmo cómodo, sin buscar marca, qué vigilar) o qué objetivo sí es realista.
 - ¿Cómo encaja con su objetivo principal (prioridad A)? Según la prioridad que le ha dado: A → se periodiza para ella; B → mini-descarga antes y hasta dónde apretar; C → como entreno o test, sustituye a la sesión de calidad de esa semana, sin vaciarse. Avisa si choca con algo (p. ej. cae a pocos días de la A, o dos carreras muy juntas). Si la prioridad no te parece la adecuada, sugiérelo.
-- Si cae en ESTA semana o la siguiente (las del PLAN), propón cómo ajustar esos días en "propuesta.cambios_plan": el día de la carrera como sesión de running con su nombre (sport "hybrid" si es HYROX, DEKA u otra híbrida), "target.distancia_km" y "pasos": [] (libre); suave o descanso el día antes; y quita o suaviza la calidad que choque. Si no hace falta tocar nada, no propongas cambios. Si cae más adelante, no toques el plan: se tendrá en cuenta al preparar esas semanas.`;
+- Si cae en ESTA semana o la siguiente (las del PLAN), propón cómo ajustar esos días en "propuesta.cambios_plan": el día de la carrera como sesión de running con su nombre (sport "hybrid" si es HYROX, DEKA u otra híbrida), "target.distancia_km" y "pasos": [] (libre), sin calentamiento ni enfriamiento dentro (si los pones, son sesiones aparte: "Calentamiento" y "Enfriamiento"); suave o descanso el día antes; y quita o suaviza la calidad que choque. Si no hace falta tocar nada, no propongas cambios. Si cae más adelante, no toques el plan: se tendrá en cuenta al preparar esas semanas.`;
 
 export const CHAT_INSTRUCTIONS = `Responde al último mensaje del atleta.
 

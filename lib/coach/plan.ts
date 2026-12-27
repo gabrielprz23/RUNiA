@@ -4,6 +4,7 @@ import { FAMILY_LABEL, WORKOUT_RULES, cleanTipo, trainingPhase, workoutById, wor
 import { strengthPlanning } from "./strength-planning";
 import { hybridFormat } from "../hybrid-race";
 import { ensureSteps } from "./steps-fix";
+import { partOf, separateRaceDays } from "../race-day";
 import { cleanShoePick } from "../shoe-pick";
 import { isKnownSport } from "../sports";
 import { syncPlanToIntervals } from "../intervals";
@@ -83,10 +84,11 @@ export async function generateWeek(weekStartDate: string, fromDate?: string): Pr
 
   // Borramos solo lo pendiente; lo ya hecho o saltado se queda
   await db().from("planned_workouts").delete().gte("date", weekStartDate).lte("date", weekEnd).eq("status", "planned");
-  const { data: kept } = await db().from("planned_workouts").select("date,slot").gte("date", weekStartDate).lte("date", weekEnd);
-  const taken = new Set((kept || []).map((k) => `${k.date}|${k.slot}`));
+  const { data: kept } = await db().from("planned_workouts").select("date,slot,target").gte("date", weekStartDate).lte("date", weekEnd);
+  // Un hueco del día ya ocupado (el día de carrera caben sus tres partes)
+  const taken = (r: { date: string; slot: string; target?: Record<string, unknown> | null }) => ((kept || []) as { date: string; slot: string; target: Record<string, unknown> | null }[]).some((k) => k.date === r.date && k.slot === r.slot && (!partOf(k) || !partOf(r) || partOf(k) === partOf(r)));
 
-  const rows = sessions
+  const rows = separateRaceDays(sessions
     .map((s) => ({
       date: s.date,
       slot: SLOTS.has(s.slot) ? s.slot : "unico",
@@ -96,8 +98,9 @@ export async function generateWeek(weekStartDate: string, fromDate?: string): Pr
       why: s.why ?? null,
       target: cleanTipo(cleanShoePick(s.target, shoes, s.sport) ?? null, s.sport),
       status: "planned",
-    }))
-    .filter((r) => !taken.has(`${r.date}|${r.slot}`));
+    })), await getEvents())
+    .map((r) => ({ date: r.date, slot: r.slot, sport: r.sport, title: r.title, details: r.details ?? null, why: r.why ?? null, target: r.target ?? null, status: "planned" }))
+    .filter((r) => !taken(r));
   // Los pasos que irán al reloj, revisados uno a uno antes de guardarlos
   await Promise.all(rows.map(async (r) => { r.target = (await ensureSteps(r)).target as typeof r.target; }));
   if (rows.length) {

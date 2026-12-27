@@ -6,6 +6,8 @@ import type { PlannedWorkout } from "../types";
 import { getCustomSports, getShoes } from "../kvdata";
 import { cleanTipo } from "./workouts";
 import { ensureSteps } from "./steps-fix";
+import { separateRaceDaysInPlan } from "./race-day";
+import { partOf } from "../race-day";
 import { cleanShoePick } from "../shoe-pick";
 import { isKnownSport } from "../sports";
 
@@ -96,6 +98,7 @@ export async function applyPlanChanges(changes: PlanChange[]): Promise<number> {
             // Si no dice zapatilla, se queda la que ya tenía
             const prevShoe = (row.target as { zapatilla?: string } | null)?.zapatilla;
             if (!(t as { zapatilla?: string }).zapatilla && prevShoe && sport === row.sport) t = { ...t, zapatilla: prevShoe };
+            if (partOf(row) && sport === row.sport) t = { ...t, parte: partOf(row) };
           }
           if (t !== undefined) patch.target = t;
           else if (sport !== row.sport) patch.target = null; // los datos del tipo anterior ya no valen
@@ -140,6 +143,7 @@ export async function applyPlanChanges(changes: PlanChange[]): Promise<number> {
       // un cambio fallido no debe romper el resto
     }
   }
+  if (n) await separateRaceDaysInPlan().catch(() => null); // el calentamiento de una carrera va aparte
   if (n) await syncPlanToIntervals().catch(() => null); // los cambios llegan también al reloj
   return n;
 }

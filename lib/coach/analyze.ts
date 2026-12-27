@@ -14,6 +14,7 @@ import { planStepsFor } from "../queries";
 import { addDays } from "../dates";
 import { forgetLearned, upsertLearned } from "./notes";
 import { sportLabel } from "../sports";
+import { isExtra, partOf } from "../race-day";
 import { effortRules } from "./effort";
 import { judgeOf, judgeText, sessionType, splitsNote } from "./judge";
 import type { PlanStep } from "../laps";
@@ -57,7 +58,9 @@ async function similarSessions(a: Activity, type: string): Promise<Similar[]> {
     getEvents(),
   ]);
   const same = rows.filter((r) => {
-    const t = typeOfRun(r.name, ((plans || []) as PlanRow[]).find((p) => Number(p.activity_id) === Number(r.id) && p.sport === "running"), events.some((e) => e.date === r.local_date));
+    const own = ((plans || []) as PlanRow[]).find((p) => Number(p.activity_id) === Number(r.id) && p.sport === "running");
+    if (own && isExtra(own)) return false;
+    const t = typeOfRun(r.name, own, events.some((e) => e.date === r.local_date));
     if (judgeOf(t).patron !== "steady") return t === type;
     // Sin plan y con km muy desiguales: no se sabe qué fue, no sirve para comparar
     return patron === "steady" && !(t === "continuo" && (splitStats(r.splits ?? [])?.cv ?? 0) > 7);
@@ -120,6 +123,14 @@ export async function analyzeActivity(activityId: number): Promise<Analysis & { 
   if (error || !data) throw new Error("Actividad no encontrada");
   const activity = data as Activity;
   const run = activity.sport === "running";
+  // El calentamiento y el enfriamiento de una carrera no se analizan: el análisis es el de la carrera
+  const { data: linkedRows } = await db().from("planned_workouts").select("title,target").eq("activity_id", activityId);
+  const extra = ((linkedRows || []) as { title: string; target: Record<string, unknown> | null }[]).find(isExtra);
+  if (run && extra) {
+    const analysis: Analysis = { resumen: `${extra.title} de la carrera.`, bien: "", mejorar: "", por_que: "", rpe_estimado: null, rpe_motivo: "", cumplimiento: "cumplido" };
+    await db().from("activities").update({ analysis, analyzed_at: new Date().toISOString() }).eq("id", activityId);
+    return analysis;
+  }
   const [ctx, board, history, events] = await Promise.all([
     buildContext({ blindActivityId: activityId, compact: true }),
     getBoard(activityId),
@@ -135,11 +146,12 @@ export async function analyzeActivity(activityId: number): Promise<Analysis & { 
   const pasos = run ? await planStepsFor(activity).catch(() => null) : null;
   const steps = buildSteps(streams?.laps, pasos);
   // El plan enlazado a esta actividad (o el de correr de ese día) y el nombre dicen si llevaba cambios de ritmo
-  const runPlan = (planned || []).filter((p) => p.sport === "running" && (p.status !== "skipped" || Number(p.activity_id) === activityId));
+  const dayPlan = (planned || []).filter((p) => p.sport === "running" && !isExtra(p) && (p.status !== "skipped" || Number(p.activity_id) === activityId));
+  const linkedPlan = dayPlan.filter((p) => Number(p.activity_id) === activityId && partOf(p)), runPlan = linkedPlan.length ? linkedPlan : dayPlan;
   const shape = run ? sessionShape({ splits: activity.splits, pasos, steps, series: streams?.series ?? null, text: [activity.name, activity.user_note, ...runPlan.map((p) => `${p.title} ${p.details ?? ""}`)].join(" ") }) : null;
   // Qué tipo de sesión era y cómo se juzga
   const mine = ((runPlan.find((p) => Number(p.activity_id) === activityId) ?? runPlan[0]) ?? undefined) as PlanRow | undefined;
-  const race = run && events.some((e) => { const m = raceMeters(e.distance, e.name); return e.date === activity.local_date && (m ? (activity.distance_m ?? 0) >= m * 0.8 : (activity.distance_m ?? 0) > 2500); });
+  const race = run && (partOf(mine) === "carrera" && Number(mine?.activity_id) === activityId || events.some((e) => { const m = raceMeters(e.distance, e.name); return e.date === activity.local_date && (m ? (activity.distance_m ?? 0) >= m * 0.8 : (activity.distance_m ?? 0) > 2500); }));
   const type = run ? typeOfRun(activity.name, mine, race, shape?.varied) : null;
   const pattern = type ? judgeOf(type).patron : null;
   if (shape && (pattern === "race" || pattern === "free")) shape.varied = false; // en una carrera sí se mira el reparto

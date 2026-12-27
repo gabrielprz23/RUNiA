@@ -1,5 +1,6 @@
 import "server-only";
 import { checkSteps } from "./steps-check";
+import { partOf, partOrder } from "./race-day";
 import { workoutSize } from "./workout-size";
 import { db } from "./db";
 import { addDays } from "./dates";
@@ -28,7 +29,7 @@ export async function getWeek(weekStartDate: string): Promise<DayView[]> {
     const date = addDays(weekStartDate, i);
     return {
       date,
-      plans: plans.filter((p) => p.date === date).sort((a, b) => slotOrder[a.slot] - slotOrder[b.slot]),
+      plans: plans.filter((p) => p.date === date).sort((a, b) => slotOrder[a.slot] - slotOrder[b.slot] || partOrder(a) - partOrder(b)),
       activities: acts.filter((a) => a.local_date === date),
     };
   });
@@ -69,6 +70,7 @@ export async function planStepsFor(a: Pick<Activity, "id" | "local_date">): Prom
   const { data: linked } = await db().from("planned_workouts").select("*").eq("activity_id", a.id);
   const fromLinked = pick(linked as PlannedWorkout[] | null);
   if (fromLinked) return fromLinked;
+  if ((linked as PlannedWorkout[] | null)?.some(partOf)) return null; // la carrera va libre: los pasos del calentamiento no son suyos
   const { data: sameDay } = await db().from("planned_workouts").select("*").eq("date", a.local_date).eq("sport", "running").neq("status", "skipped");
   return pick(sameDay as PlannedWorkout[] | null);
 }

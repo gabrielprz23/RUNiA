@@ -9,6 +9,7 @@ import { waitForBoard } from "./coach/board-wait";
 import { ensureStreams } from "./streams";
 import { refreshVo2 } from "./race-estimate";
 import { sendPush } from "./push";
+import { partOf, pickPart } from "./race-day";
 import { icuActivities, icuWellness, usingIntervals } from "./intervals-source";
 
 export interface SyncResult {
@@ -41,6 +42,8 @@ export async function syncGarmin(opts: { analyze?: boolean | "later" } = {}): Pr
     const sportCtx = { custom, overrides, template };
     const icu = usingIntervals();
     const list = icu ? await icuActivities(from, today) : asArray(await garmin.searchActivities(from, today, firstRun ? 200 : 50));
+    // De la más antigua a la más nueva: el día de carrera hay que saber qué fue antes y qué después
+    list.sort((a, b) => String(a.startTimeLocal ?? "").localeCompare(String(b.startTimeLocal ?? "")));
 
     const ids = list.map((a) => Number(a.activityId)).filter(Boolean);
     const { data: existingRows } = ids.length
@@ -81,7 +84,7 @@ export async function syncGarmin(opts: { analyze?: boolean | "later" } = {}): Pr
           continue;
         }
         result.nuevas++;
-        await linkToPlan(row.id, row.local_date, row.sport);
+        await linkToPlan(row.id, row.local_date, row.sport, { distance_m: row.distance_m == null ? null : Number(row.distance_m), start: String(row.start_time) });
         // En la primera importación solo analizamos lo de los últimos 2 días
         if (!firstRun || row.local_date >= addDays(today, -2)) newIds.push(row.id);
       }
@@ -115,14 +118,17 @@ export async function syncGarmin(opts: { analyze?: boolean | "later" } = {}): Pr
 }
 
 /** Marca como hecho el entreno planificado de ese día y deporte. */
-async function linkToPlan(activityId: number, date: string, sport: string) {
-  const { data } = await db()
-    .from("planned_workouts")
-    .select("id,sport,status,target")
-    .eq("date", date)
-    .is("activity_id", null)
-    .in("status", ["planned", "changed"]);
-  const match = (data || []).find((p) => p.sport === sport) ?? null;
+async function linkToPlan(activityId: number, date: string, sport: string, act: { distance_m: number | null; start: string }) {
+  const { data } = await db().from("planned_workouts").select("id,sport,status,target,activity_id").eq("date", date).eq("sport", sport);
+  const all = (data || []) as { id: string; sport: string; status: string; target: Record<string, unknown> | null; activity_id: number | null }[];
+  const open = all.filter((p) => !p.activity_id && ["planned", "changed"].includes(p.status));
+  let match: (typeof all)[number] | null = open[0] ?? null;
+  // Día de carrera: calentamiento, carrera y enfriamiento llegan por separado
+  const race = all.find((p) => partOf(p) === "carrera");
+  if (race || all.some(partOf)) {
+    const raceAct = race?.activity_id ? (await db().from("activities").select("start_time").eq("id", race.activity_id).maybeSingle()).data : null;
+    match = pickPart(all.filter((p) => p.activity_id || open.includes(p)), act, raceAct ? String(raceAct.start_time) : null);
+  }
   if (match) {
     await db()
       .from("planned_workouts")

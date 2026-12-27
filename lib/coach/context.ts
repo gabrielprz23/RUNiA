@@ -19,6 +19,7 @@ import { getWeekTemplate, getPauses, getCustomSports, getCatalog, getBoards, get
 import { estimateHybrid, estimateRace, estimateText, hybridText } from "../race-estimate";
 import { hybridFormat } from "../hybrid-race";
 import { hybridGuide } from "./workouts";
+import { isExtra, partOrder } from "../race-day";
 import { getLoads, getPrediction, getReadiness, getWellness, heatForPlans } from "../insights";
 
 export interface CoachContext {
@@ -104,7 +105,7 @@ export async function buildContext(opts: { focusWeek?: string; messages?: number
   const profile = (profileRes.data || {}) as Profile;
   const acts = (actsRes.data || []) as Activity[];
   const well = (wellRes.data || []) as Wellness[];
-  const plan = (planRes.data || []) as PlannedWorkout[];
+  const plan = ((planRes.data || []) as PlannedWorkout[]).sort((a, b) => (a.date === b.date && a.slot === b.slot ? partOrder(a) - partOrder(b) : 0));
   const msgs = ((msgRes.data || []) as Message[]).reverse();
 
   const [boards, wellAll, shoes, prediction, todayCheckin, athlete, events, catalog, weekTpl, customSports] = await Promise.all([
@@ -160,6 +161,7 @@ export async function buildContext(opts: { focusWeek?: string; messages?: number
   const noteOf = (a: Activity) => {
     if (a.sport !== "running") return "";
     const linked = plan.filter((p) => p.activity_id === a.id), p = linked[0] ?? plan.find((x) => x.date === a.local_date && x.sport === "running");
+    if (linked.some(isExtra)) return " · calentamiento o enfriamiento de la carrera de ese día";
     const race = events.some((e) => e.date === a.local_date && (a.distance_m ?? 0) > 2500);
     return splitsNote(sessionType({ tipo: p?.target?.tipo, title: p?.title, details: p?.details, name: a.name, pasos: Array.isArray(p?.target?.pasos) ? (p.target.pasos as PlanStep[]) : null, planned: !!p, race }));
   };

@@ -5,6 +5,7 @@ import { getAthlete } from "./kvdata";
 import { stepsToIntervals, FORMAT_VARIANTS, type Step } from "./intervals-format";
 import { sameOnWatch, stepsLine } from "./steps-check";
 import { ensureSteps } from "./coach/steps-fix";
+import { partOf } from "./race-day";
 import type { PlannedWorkout } from "./types";
 
 // RUNiA → Intervals.icu → calendario de Garmin Connect → reloj.
@@ -55,6 +56,8 @@ function hashOf(p: PlannedWorkout, steps: Step[]) {
 }
 
 function startTime(p: PlannedWorkout) {
+  const part = partOf(p), base = p.slot === "tarde" ? 19 : p.slot === "manana" ? 9 : 10;
+  if (part) return `${p.date}T${String(base + (part === "calentamiento" ? -1 : part === "enfriamiento" ? 2 : 0)).padStart(2, "0")}:00:00`; // en el reloj salen en orden
   return `${p.date}T${p.slot === "tarde" ? "19:00:00" : p.slot === "manana" ? "08:00:00" : "09:00:00"}`;
 }
 

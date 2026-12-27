@@ -212,6 +212,7 @@ function PlanItem({ plan, activity, heat, watch, open }: { plan: PlannedWorkout;
           <div className="stack-md" style={{ marginTop: 8 }}>
             {plan.details && <p className="body small">{plan.details}</p>}
             {!activity && (plan.target as { zapatilla?: string } | null)?.zapatilla && <p className="small muted" style={{ margin: 0 }}>Zapatillas: <b style={{ color: "var(--ink)" }}>{(plan.target as { zapatilla?: string }).zapatilla}</b></p>}
+            {!activity && (() => { const t = plan.target as { parte?: string; ritmo?: string | null; pasos?: unknown[] } | null; return t?.parte === "carrera" && t.ritmo && !t.pasos?.length ? <p className="small muted" style={{ margin: 0 }}>Ritmo: <b style={{ color: "var(--ink)" }}>{t.ritmo}</b></p> : null; })()}
             {!activity && <WorkoutSteps steps={(plan.target as { pasos?: never[] } | null)?.pasos} watch={watch} />}
             {blocks && <StrengthSession blocks={blocks} />}
             {!activity && heat?.text && <div className="note">{heat.text}</div>}
