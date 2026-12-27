@@ -7,11 +7,11 @@ import type { Activity, Analysis } from "../types";
 import { getBoard, getBoards } from "../kvdata";
 import type { Split } from "../types";
 import { ensureStreams } from "../streams";
-import { metricsText, Similar } from "../activity-metrics";
+import { metricsText, sessionShape, Similar } from "../activity-metrics";
 import { buildSteps } from "../laps";
 import { planStepsFor } from "../queries";
 import { addDays } from "../dates";
-import { upsertLearned } from "./notes";
+import { forgetLearned, upsertLearned } from "./notes";
 import { sportLabel } from "../sports";
 import { effortRules } from "./effort";
 import { blocksText, cleanBlocks } from "../strength";
@@ -21,6 +21,12 @@ import { reportAilment, type AilmentReport } from "./ailments";
 const DEEP = new Set(["running", "hybrid", "crossfit"]);
 
 interface AnalysisResponse extends Analysis { mensaje: string; molestia?: AilmentReport | null }
+
+/** ¿Habla de frenarse, aflojar, apagarse o ir irregular? */
+export function blamesPace(r: Partial<AnalysisResponse>): boolean {
+  const text = [r.resumen, r.ejecucion, ...(Array.isArray(r.claves) ? r.claves : []), r.mejorar, r.aprendido, r.mensaje, r.proximo].filter(Boolean).join(" ");
+  return /(?<!\p{L})(fren(o|ó|a|as|aste|ado|azo|ando|ar|arte)(?!\p{L})|afloj|apag(a|á|ó|o|u)|desinfl|baj[oó]n|irregular|aceler|(baj(a|ó|as|aste|ado|ar|ando)|cae[rs]?|ca[ií]ste|cay[oó]|ca[ií]do|perd\p{L}*|pierdes?)\s+(el |de |tu |mucho el |un poco el )?ritmo|(km|kil[oó]metros?) m[aá]s lentos?|m[aá]s lentos? (en|del) (el )?(km|kil))/iu.test(text);
+}
 
 /** Últimas sesiones del mismo tipo y distancia parecida, para comparar. */
 async function similarSessions(a: Activity): Promise<Similar[]> {
@@ -112,30 +118,51 @@ export async function analyzeActivity(activityId: number): Promise<Analysis & { 
     : "(nada planificado ese día)";
 
   const pasos = run ? await planStepsFor(activity).catch(() => null) : null;
+  const steps = buildSteps(streams?.laps, pasos);
+  // El plan enlazado a esta actividad (o el de correr de ese día) y el nombre dicen si llevaba cambios de ritmo
+  const runPlan = (planned || []).filter((p) => p.sport === "running");
+  const shape = run ? sessionShape({ splits: activity.splits, pasos, steps, series: streams?.series ?? null, text: [activity.name, activity.user_note, ...runPlan.map((p) => `${p.title} ${p.details ?? ""}`)].join(" ") }) : null;
   const metrics = metricsText({
+    shape,
     sport: activity.sport,
     series: streams?.series ?? null,
     zones: streams?.zones ?? null,
     splits: activity.splits,
-    steps: buildSteps(streams?.laps, pasos),
+    steps,
     pasos,
     stepsSource: streams?.laps?.source,
     similar,
     current: { pace: activity.avg_speed ? 1000 / activity.avg_speed : null, hr: activity.avg_hr },
   });
 
-  const result = await generateJson<AnalysisResponse>({
+  const started = Date.now();
+  let result = await generateJson<AnalysisResponse>({
     system: COACH_SYSTEM,
     messages: [
       {
         role: "user",
-        content: `CONTEXTO:\n${ctx.text}\n\n## ACTIVIDAD A ANALIZAR\n${activityLine(activity, board, { blind: true })}\n\n## MÉTRICAS CALCULADAS (exactas)\n${metrics}${history ? `\n\n## SUS ÚLTIMAS SESIONES DE ${sportLabel(activity.sport).toUpperCase()} (para comparar)\n${history}` : ""}\n\n## PLANIFICADO ESE DÍA\n${plannedText}\n\n${effortRules(activity.sport, sportLabel(activity.sport))}\n\n${ANALYSIS_INSTRUCTIONS}${DEEP.has(activity.sport) ? "" : `\n\nOJO: esta actividad es de ${sportLabel(activity.sport)}, no de running. Haz un análisis CORTO (cada campo en 1-2 frases, "claves" con 2-3 puntos como mucho): intensidad y carga por la FC y la duración, y qué le aporta. No propongas suavizar los próximos entrenos por esto salvo que haya un choque claro. No analices técnica ni ritmos de ese deporte.`}`,
+        content: `CONTEXTO:\n${ctx.text}\n\n## ACTIVIDAD A ANALIZAR\n${activityLine(activity, board, { blind: true, noSplits: !!shape?.varied })}\n\n## MÉTRICAS CALCULADAS (exactas)\n${metrics}${history ? `\n\n## SUS ÚLTIMAS SESIONES DE ${sportLabel(activity.sport).toUpperCase()} (para comparar)\n${history}` : ""}\n\n## PLANIFICADO ESE DÍA\n${plannedText}\n\n${effortRules(activity.sport, sportLabel(activity.sport))}\n\n${ANALYSIS_INSTRUCTIONS}${DEEP.has(activity.sport) ? "" : `\n\nOJO: esta actividad es de ${sportLabel(activity.sport)}, no de running. Haz un análisis CORTO (cada campo en 1-2 frases, "claves" con 2-3 puntos como mucho): intensidad y carga por la FC y la duración, y qué le aporta. No propongas suavizar los próximos entrenos por esto salvo que haya un choque claro. No analices técnica ni ritmos de ese deporte.`}`,
       },
     ],
     maxTokens: 3500,
     thinking: "medium",
     slow: true,
   });
+
+  // Última comprobación: en una sesión con cambios de ritmo, que no haya tomado una recuperación por un bajón
+  if (shape?.varied && Date.now() - started < 130_000 && blamesPace(result)) {
+    const fixed = await generateJson<AnalysisResponse>({
+      system: COACH_SYSTEM,
+      messages: [{
+        role: "user",
+        content: `Este análisis tuyo es de una sesión con CAMBIOS DE RITMO (fartlek, series, rectas…). Repásalo y corrige SOLO las frases que tomen por un fallo ir más lento en una recuperación, en el calentamiento o en el enfriamiento, o más rápido en la parte fuerte, y las que hablen de irregularidad o de caída de ritmo comparando km con km. Quítalas o cámbialas por algo que sí se sostenga con los datos. Lo que compare repeticiones fuertes entre sí es válido: déjalo. El resto, igual.\n\n## DATOS\n${metrics}\n\n## PLANIFICADO ESE DÍA\n${plannedText}\n\n## TU ANÁLISIS\n${JSON.stringify(result)}\n\nDevuelve SOLO el JSON completo, con los mismos campos.`,
+      }],
+      maxTokens: 3500,
+      thinking: "medium",
+      slow: true,
+    }).catch(() => null);
+    if (fixed?.resumen && fixed.mejorar) result = { ...result, ...fixed, rpe_estimado: result.rpe_estimado };
+  }
 
   const analysis: Analysis = {
     resumen: result.resumen ?? "",
@@ -158,6 +185,7 @@ export async function analyzeActivity(activityId: number): Promise<Analysis & { 
 
   // Lo que aprende de ti: una nota por actividad (si se reanaliza, se actualiza en su sitio)
   if (analysis.aprendido) await upsertLearned(activityId, activity.local_date, analysis.aprendido).catch(() => null);
+  else await forgetLearned(activityId).catch(() => null);
 
   // Mensaje al chat solo la primera vez que se analiza esta actividad
   const { count } = await db().from("messages").select("id", { count: "exact", head: true }).eq("kind", "analysis").eq("meta->>activity_id", String(activityId));

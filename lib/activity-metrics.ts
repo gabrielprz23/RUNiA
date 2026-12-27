@@ -41,19 +41,20 @@ export function splitStats(splits: Split[]): { cv: number; fastest: Split; slowe
 export interface Similar { date: string; km: number; pace: number | null; hr: number | null }
 
 /** Texto con las métricas calculadas para el entrenador. */
-export function metricsText(opts: { sport: string; series?: Series | null; zones?: Zones | null; splits?: Split[] | null; similar?: Similar[]; current?: { pace: number | null; hr: number | null }; steps?: StepsView | null; stepsSource?: "workout" | "manual"; pasos?: PlanStep[] | null }): string {
+export function metricsText(opts: { sport: string; series?: Series | null; zones?: Zones | null; splits?: Split[] | null; similar?: Similar[]; current?: { pace: number | null; hr: number | null }; steps?: StepsView | null; stepsSource?: "workout" | "manual"; pasos?: PlanStep[] | null; shape?: Shape | null }): string {
   const out: string[] = [];
   const { sport, series, zones, splits, similar, current, steps } = opts;
   if (steps?.rows.length) {
     out.push(`${opts.stepsSource === "manual" ? "Vueltas manuales" : "PASOS DEL ENTRENO (del reloj, agrupados por paso; compara cada serie con su objetivo y mira si mantiene o cae entre repeticiones)"}:\n${stepsText(steps)}`);
   }
+  const shape = opts.shape ?? sessionShape({ splits, pasos: opts.pasos, steps, series }), varied = sport === "running" && shape.varied;
   const isGym = sport === "hybrid" || sport === "crossfit";
 
   if (zones && zones.seconds.some((x) => x > 0)) {
     const tot = zones.seconds.reduce((a, b) => a + b, 0);
     out.push(`Tiempo en zonas de FC: ${zones.seconds.map((x, i) => `Z${i + 1} ${Math.round((x / tot) * 100)}%`).join(", ")} (límites ${zones.floors.join("/")} ppm).`);
   }
-  if (series && !isGym && sport === "running") {
+  if (series && !isGym && sport === "running" && !varied) {
     const d = decoupling(series);
     if (d) {
       const verdict = d.pct > 8 ? "alto: el pulso se dispara para el mismo ritmo (fatiga, calor, deshidratación o ritmo por encima de su base aeróbica)" : d.pct > 5 ? "moderado: algo de deriva al final" : d.pct < -3 ? "negativo: acabó más eficiente (progresó el ritmo con pulso controlado)" : "bajo: muy buena estabilidad aeróbica";
@@ -70,11 +71,13 @@ export function metricsText(opts: { sport: string; series?: Series | null; zones
         out.push(`Tramos de carrera: del primero al último el ritmo ${deg >= 0 ? `empeora un ${deg}%` : `mejora un ${-deg}%`} (${fmtPace(p[0])} → ${fmtPace(p[p.length - 1])}/km)${h0 && h1 ? `; FC media ${h0} → ${h1} ppm` : ""}. Tramo más rápido: ${fmtPace(Math.min(...p))}/km; más lento: ${fmtPace(Math.max(...p))}/km.`);
       }
     } else {
-      const vs = splitsVsPlan(splits, opts.pasos);
+      const vs = splitsVsPlan(splits, shape);
       if (vs) out.push(vs.text);
-      const st = splitStats(vs ? vs.mainSplits : splits);
+      if (varied && !vs) out.push(`Parciales por km: ${splits.map((x) => `${x.n}: ${fmtPace(x.duration_s / (x.distance_m / 1000))}`).join(", ")}. OJO: es una sesión con CAMBIOS DE RITMO (fartlek, series, rectas…). Los km lentos incluyen las recuperaciones, que son parte del entreno: prohibido decir que en esos km se frenó, aflojó o se apagó.`);
+      if (varied) out.push("Regularidad entre km, km más lento, diferencia del primero al último y deriva cardiaca: NO se calculan porque en una sesión con cambios de ritmo no significan nada. No los menciones.");
+      const st = splitStats(vs ? vs.mainSplits : varied ? [] : splits);
       if (st) {
-        out.push(`${vs ? "Regularidad SOLO del bloque principal del plan (sin las partes más rápidas o más lentas por diseño)" : "Regularidad de parciales"}: variación ${st.cv}% (${st.cv < 2.5 ? "muy regular" : st.cv < 5 ? "regular" : "irregular"}). Km más rápido: ${st.fastest.n} a ${fmtPace(st.fastest.duration_s / (st.fastest.distance_m / 1000))}; más lento: ${st.slowest.n} a ${fmtPace(st.slowest.duration_s / (st.slowest.distance_m / 1000))}. Del primer al último km: ${st.trend > 0 ? `+${st.trend} s/km (se fue apagando)` : st.trend < 0 ? `${st.trend} s/km (progresó)` : "igual"}.`);
+        out.push(`${vs ? "Regularidad SOLO del bloque principal del plan (la parte continua, sin series, recuperaciones, calentamiento ni enfriamiento)" : "Regularidad de parciales"}: variación ${st.cv}% (${st.cv < 2.5 ? "muy regular" : st.cv < 5 ? "regular" : "irregular"}). Km más rápido: ${st.fastest.n} a ${fmtPace(st.fastest.duration_s / (st.fastest.distance_m / 1000))}; más lento: ${st.slowest.n} a ${fmtPace(st.slowest.duration_s / (st.slowest.distance_m / 1000))}. Del primer al último km: ${st.trend > 0 ? `+${st.trend} s/km (se fue apagando)` : st.trend < 0 ? `${st.trend} s/km (progresó)` : "igual"}.`);
       }
     }
   }
@@ -90,89 +93,147 @@ export function metricsText(opts: { sport: string; series?: Series | null; zones
       const mp = avg(comparable.map((x) => x.pace!))!, mh = avg(comparable.map((x) => x.hr!))!;
       trend = ` Frente a su media en esas sesiones: ritmo ${Math.round(current.pace - mp) <= 0 ? `${Math.abs(Math.round(current.pace - mp))} s/km más rápido` : `${Math.round(current.pace - mp)} s/km más lento`} con ${Math.round(current.hr - mh) >= 0 ? `+${Math.round(current.hr - mh)}` : Math.round(current.hr - mh)} ppm.`;
     }
-    out.push(`Sesiones parecidas recientes (mismo tipo y distancia similar): ${lines.join("; ")}.${trend}`);
+    out.push(`Sesiones parecidas recientes (mismo tipo y distancia similar): ${lines.join("; ")}.${trend}${varied ? " (Su ritmo medio de hoy incluye las recuperaciones: no lo compares con el de un rodaje.)" : ""}`);
   }
   return out.join("\n") || "(sin métricas adicionales)";
 }
 
-// ── Parciales por km frente al paso a paso del plan ─────────────────────────────
-// Un km que cae en las rectas o en una serie va más rápido A PROPÓSITO (y uno de calentamiento,
-// recuperación o enfriamiento, más lento): el análisis no debe tomarlo por un fallo.
+// ── Qué tocaba en cada km ───────────────────────────────────────────────────────
+// En un fartlek, unas series o unas rectas, el ritmo cambia A PROPÓSITO: un km lento puede ser justo el que
+// lleva más recuperación. Aquí se sitúa cada parte de la sesión (con las vueltas reales del reloj o, si no hay,
+// con el plan) para que el análisis nunca tome un descanso por un bajón.
+
+type PartKind = "warmup" | "easy" | "rest" | "fast" | "main" | "cooldown" | "varied";
+export interface Part { from: number; to: number; kind: PartKind; label: string; rep: boolean }
+export interface Shape { varied: boolean; parts: Part[] | null; exact: boolean }
+
+const isRest = (t?: string) => ["recuperacion", "descanso"].includes((t ?? "").toLowerCase());
+const VARIED_TEXT = /fartlek|\bseries?\b|intervalo|interval|cambios?\s+de\s+ritmo|cuestas|\brectas\b|30\s*[/-]\s*30|\d+\s*[x×]\s*\(?\d|pir[aá]mide|escalera/i;
+const RACE_TEXT = /\bcross\b(?!\s*(fit|training))|marat[oó]n|\bmedia\b|san silvestre|carrera popular|hyrox/i;
+/** ¿El plan o el nombre dicen que era una sesión con cambios de ritmo? */
+export function isVaried(text?: string | null, pasos?: PlanStep[] | null): boolean {
+  return !!pasos?.some((s) => (s.tipo ?? "").toLowerCase() === "repetir" || isRest(s.tipo)) || VARIED_TEXT.test(text ?? "");
+}
 
 function secsOf(s?: string | null): number | null {
-  const t = (s ?? "").toLowerCase().replace(",", ".");
-  let m = t.match(/^(\d+):(\d{2})$/);
-  if (m) return Number(m[1]) * 60 + Number(m[2]);
-  m = t.match(/([\d.]+)\s*(h|hora|horas|min|mins|minutos?|'|s|seg|segundos?|")/);
-  if (!m) return null;
-  const v = Number(m[1]), u = m[2];
-  return u.startsWith("h") ? v * 3600 : u.startsWith("m") || u === "'" ? v * 60 : v;
+  const t = (s ?? "").toLowerCase().replace(/,/g, ".").replace(/''|”|″/g, '"').replace(/’|′/g, "'");
+  const c = t.match(/^\s*(?:(\d+):)?(\d+):(\d{2})\s*(?:h|min)?\s*$/);
+  if (c) return Number(c[1] ?? 0) * 3600 + Number(c[2]) * 60 + Number(c[3]);
+  let sum = 0;
+  for (const m of t.matchAll(/([\d.]+)\s*(horas?|h\b|minutos?|mins?\b|m\b|'|segundos?|segs?\b|s\b|")/g)) sum += Number(m[1]) * (m[2][0] === "h" ? 3600 : m[2][0] === "m" || m[2] === "'" ? 60 : 1);
+  const tail = t.match(/\d\s*(?:'|min\w*)\s*(\d{1,2})\s*$/); // 1'30
+  return sum ? sum + (tail ? Number(tail[1]) : 0) : null;
 }
 function metersOf(s?: string | null): number | null {
-  const m = (s ?? "").toLowerCase().replace(",", ".").match(/([\d.]+)\s*(km|m)\b/);
-  if (!m) return null;
-  return Number(m[1]) * (m[2] === "km" ? 1000 : 1);
-}
-function paceMid(obj?: string | null): number | null {
-  const m = (obj ?? "").match(/(\d{1,2}):(\d{2})\s*(?:[-–]\s*(\d{1,2}):(\d{2}))?\s*(?:min)?\s*\/\s*km/i);
-  if (!m) return null;
-  const a = Number(m[1]) * 60 + Number(m[2]);
-  const b = m[3] ? Number(m[3]) * 60 + Number(m[4]) : a;
-  return (a + b) / 2;
+  const m = (s ?? "").toLowerCase().replace(",", ".").match(/([\d.]+)\s*(km|metros|m)\b/);
+  return m ? Number(m[1]) * (m[2] === "km" ? 1000 : 1) : null;
 }
 
 const TIPO_LABEL: Record<string, string> = { calentamiento: "calentamiento", enfriamiento: "enfriamiento", recuperacion: "recuperación", descanso: "recuperación", rodaje: "rodaje", carrera: "parte principal" };
+const kindOfTipo = (t: string, rep: boolean): PartKind => (t === "calentamiento" ? "warmup" : t === "enfriamiento" ? "cooldown" : isRest(t) ? "rest" : rep ? "fast" : t === "rodaje" ? "easy" : "main");
 
-/** Tramos del plan en metros acumulados (aprox.: los pasos por tiempo se pasan a metros con su ritmo objetivo). */
-export function planLayout(pasos?: PlanStep[] | null): { from: number; to: number; label: string; easy: boolean }[] | null {
-  if (!pasos?.length) return null;
-  const flat: { tipo: string; objetivo?: string | null; distancia?: string | null; duracion?: string | null; rep: string | null }[] = [];
+/** El plan colocado sobre lo que corrió: los pasos por distancia avanzan metros y los pasos por tiempo, segundos (sus parciales dicen dónde estaba en cada momento). */
+export function planParts(kms: Split[], pasos?: PlanStep[] | null): Part[] | null {
+  if (!pasos?.length || !kms.length) return null;
+  const D = [0], T = [0];
+  for (const k of kms) { D.push(D[D.length - 1] + k.distance_m); T.push(T[T.length - 1] + k.duration_s); }
+  const conv = (X: number[], Y: number[], x: number) => {
+    let i = 1; while (i < X.length - 1 && x > X[i]) i++;
+    return Y[i - 1] + ((x - X[i - 1]) * (Y[i] - Y[i - 1])) / (X[i] - X[i - 1] || 1);
+  };
+  const flat: { s: PlanStep; rep: boolean }[] = [];
   for (const s of pasos) {
-    if ((s.tipo ?? "").toLowerCase() === "repetir" && Array.isArray(s.pasos)) {
-      const n = Math.max(1, Number(s.veces) || 1);
-      const work = s.pasos.find((c) => !["recuperacion", "descanso"].includes((c.tipo ?? "").toLowerCase()));
-      const rec = s.pasos.find((c) => ["recuperacion", "descanso"].includes((c.tipo ?? "").toLowerCase()));
-      const rep = `${n} × ${work?.distancia || work?.duracion || "serie"}${work?.objetivo ? ` a ${work.objetivo.split("·")[0].trim()}` : ""}${rec ? ` con ${rec.distancia || rec.duracion || ""} de recuperación` : ""}`;
-      for (let i = 0; i < n; i++) for (const c of s.pasos) flat.push({ tipo: (c.tipo ?? "").toLowerCase(), objetivo: c.objetivo, distancia: c.distancia, duracion: c.duracion, rep });
-    } else flat.push({ tipo: (s.tipo ?? "").toLowerCase(), objetivo: s.objetivo, distancia: s.distancia, duracion: s.duracion, rep: null });
+    if ((s.tipo ?? "").toLowerCase() === "repetir" && Array.isArray(s.pasos)) for (let i = 0; i < Math.min(80, Math.max(1, Number(s.veces) || 1)); i++) for (const c of s.pasos) flat.push({ s: c, rep: true });
+    else flat.push({ s, rep: false });
   }
-  const out: { from: number; to: number; label: string; easy: boolean }[] = [];
+  const out: Part[] = [], end = D[D.length - 1];
   let at = 0;
-  for (const f of flat) {
-    let m = metersOf(f.distancia);
-    if (m == null) {
-      const sec = secsOf(f.duracion), p = paceMid(f.objetivo);
-      if (sec == null || p == null) return null; // no se puede situar: mejor no inventar
-      m = (sec / p) * 1000;
-    }
-    const label = f.rep ? `series/rectas (${f.rep})` : `${TIPO_LABEL[f.tipo] ?? f.tipo}${f.objetivo ? ` a ${f.objetivo.split("·")[0].trim()}` : ""}`;
-    const prev = out[out.length - 1];
-    if (prev && prev.label === label) prev.to = at + m;
-    else out.push({ from: at, to: at + m, label, easy: !f.rep && !["carrera"].includes(f.tipo) });
-    at += m;
+  for (let i = 0; i < flat.length && at < end - 30; i++) {
+    const { s, rep } = flat[i], tipo = (s.tipo ?? "").toLowerCase(), m = metersOf(s.distancia), sec = m == null ? secsOf(s.duracion) : null;
+    const known = m != null || sec != null;
+    // Un paso "libre" (hasta pulsar el botón): si es el último llega al final; si no, de ahí en adelante ya no se puede situar
+    const to = m != null ? at + m : sec != null ? conv(T, D, conv(D, T, at) + sec) : end;
+    const kind = known || i === flat.length - 1 ? kindOfTipo(tipo, rep) : "varied";
+    const goal = s.objetivo ? s.objetivo.split("·")[0].trim() : "";
+    out.push({ from: at, to: Math.min(to, end), kind, rep, label: kind === "varied" ? "cambios de ritmo (no se sabe el punto exacto)" : rep ? (kind === "rest" ? "recuperación" : "fuerte") : `${TIPO_LABEL[tipo] ?? tipo}${goal ? (/\d:\d\d/.test(goal) ? ` a ${goal}` : ` (${goal})`) : ""}` });
+    at = to;
+    if (!known) break;
   }
   return out.length > 1 ? out : null;
 }
 
-/** Qué parte del plan cae en cada km. Devuelve el texto para el entrenador y los km "limpios" del bloque principal. */
-export function splitsVsPlan(splits: Split[], pasos?: PlanStep[] | null): { text: string; mainSplits: Split[] } | null {
-  const lay = planLayout(pasos);
-  const kms = splits.filter((s) => s.kind !== "tramo");
-  if (!lay || kms.length < 2) return null;
-  const main = lay.reduce((a, b) => (b.to - b.from > a.to - a.from ? b : a));
+/** Lo mismo, pero con lo que marcó el reloj paso a paso (exacto). */
+function watchParts(view: StepsView | null | undefined): Part[] | null {
+  const rows = view?.rows.filter((r) => r.distance_m > 0) ?? [];
+  if (rows.length < 3 || rows.every((r) => r.kind === "other")) return null;
   let at = 0;
-  const tagged = kms.map((s) => {
-    const from = at, to = at + s.distance_m; at = to;
-    const over = lay.filter((l) => l.to > from + 50 && l.from < to - 50).map((l) => l.label);
-    const tag = over.length ? [...new Set(over)].join(" + ") : "después de lo planificado";
-    return { s, tag, clean: over.length === 1 && over[0] === main.label };
+  return rows.map((r) => {
+    const rep = r.name.startsWith("Serie") || r.kind === "rest";
+    const kind: PartKind = r.kind === "warmup" ? "warmup" : r.kind === "cooldown" ? "cooldown" : r.kind === "rest" ? "rest" : rep ? "fast" : "main";
+    const p = { from: at, to: at + r.distance_m, kind, rep, label: kind === "rest" ? "recuperación" : kind === "fast" ? "fuerte" : kind === "main" ? `parte principal${r.target ? ` a ${r.target}/km` : ""}` : r.name.toLowerCase() };
+    at = p.to;
+    return p;
   });
-  const groups: { a: number; b: number; tag: string }[] = [];
-  for (const t of tagged) {
-    const g = groups[groups.length - 1];
-    if (g && g.tag === t.tag) g.b = t.s.n; else groups.push({ a: t.s.n, b: t.s.n, tag: t.tag });
+}
+
+/** ¿El ritmo sube y baja una y otra vez? (fartlek por libre, sin plan ni vueltas) */
+export function alternates(s?: Series | null): boolean {
+  if (!s) return false;
+  const tm = s.tm ?? s.t, pts = tm.map((t, i) => ({ t, p: s.pace[i] })).filter((x): x is { t: number; p: number } => !!x.p && x.p < 720 && x.t > 300);
+  if (pts.length < 40) return false;
+  const smooth = pts.map((x, i) => { const w = pts.slice(Math.max(0, i - 1), i + 2); return { t: x.t, p: w.reduce((a, b) => a + b.p, 0) / w.length }; });
+  const med = [...smooth].map((x) => x.p).sort((a, b) => a - b)[Math.floor(smooth.length / 2)];
+  let state = 0, since = 0, flips = 0;
+  for (const x of smooth) {
+    const now = x.p < med * 0.94 ? 1 : x.p > med * 1.06 ? -1 : 0;
+    if (!now || now === state) continue;
+    if (state && x.t - since >= 25) flips++;
+    state = now; since = x.t;
   }
-  const text = `PARCIALES FRENTE AL PLAN (aprox., por distancia acumulada): ${groups.map((g) => `km ${g.a === g.b ? g.a : `${g.a}-${g.b}`} → ${g.tag}`).join("; ")}. ` +
-    "Los km que incluyen series, rectas o cambios van más rápidos POR DISEÑO, y los de calentamiento, recuperación o enfriamiento más lentos: NO los señales como fallo ni como 'te aceleraste'. Juzga el ritmo de cada km solo frente a la parte del plan en la que cae.";
-  return { text, mainSplits: tagged.filter((t) => t.clean).map((t) => t.s) };
+  return flips >= 6;
+}
+
+const lapsAlternate = (view?: StepsView | null) => {
+  const v = (view?.rows ?? []).filter((r) => r.kind === "other" && r.speed && r.duration_s >= 20).map((r) => r.speed!);
+  let flips = 0, dir = 0;
+  for (let i = 1; i < v.length; i++) { const d = v[i] / v[i - 1] > 1.08 ? 1 : v[i] / v[i - 1] < 0.92 ? -1 : 0; if (d && dir && d !== dir) flips++; if (d) dir = d; }
+  return flips >= 4;
+};
+
+export function sessionShape(o: { splits?: Split[] | null; pasos?: PlanStep[] | null; steps?: StepsView | null; text?: string | null; series?: Series | null }): Shape {
+  const kms = (o.splits ?? []).filter((s) => s.kind !== "tramo"), watch = watchParts(o.steps), parts = watch ?? planParts(kms, o.pasos);
+  const varied = !!parts?.some((p) => p.rep || p.kind === "varied") || isVaried(o.text, o.pasos) || lapsAlternate(o.steps)
+    // Por libre y sin plan: lo dice su propio ritmo (una carrera con cuestas también sube y baja, y ahí sí se juzga)
+    || (!o.pasos?.length && !RACE_TEXT.test(o.text ?? "") && alternates(o.series));
+  return { varied, parts, exact: !!watch };
+}
+
+/** Qué parte de la sesión cae en cada km. Devuelve el texto para el entrenador y los km "limpios" del bloque continuo principal (si lo hay). */
+export function splitsVsPlan(splits: Split[], shape: Shape): { text: string; mainSplits: Split[] } | null {
+  const kms = splits.filter((s) => s.kind !== "tramo"), lay = shape.parts;
+  if (!lay || kms.length < 2) return null;
+  // La regularidad solo tiene sentido en una parte continua: nunca donde se alternan fuerte y recuperación
+  const size = new Map<string, number>();
+  for (const l of lay) if (!l.rep && (l.kind === "main" || l.kind === "easy")) size.set(l.label, (size.get(l.label) ?? 0) + l.to - l.from);
+  const main = [...size.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+  let at = 0;
+  const clean: Split[] = [];
+  const lines = kms.map((s) => {
+    const from = at, to = at + s.distance_m; at = to;
+    const mix = new Map<string, number>();
+    for (const l of lay) { const d = Math.min(to, l.to) - Math.max(from, l.from); if (d > 0) mix.set(l.label, (mix.get(l.label) ?? 0) + d); }
+    const known = [...mix.values()].reduce((a, b) => a + b, 0);
+    if (s.distance_m - known > 60) mix.set("después de lo planificado", s.distance_m - known);
+    // Sin las vueltas del reloj no se sabe cuánto hubo de cada cosa en ese km: se dice que va mezclado y ya está
+    if (!shape.exact) { const f = mix.get("fuerte") ?? 0, r = mix.get("recuperación") ?? 0; if (f && r) { mix.delete("fuerte"); mix.delete("recuperación"); mix.set("cambios (fuerte y recuperación mezclados)", f + r); } }
+    const big = [...mix.entries()].filter(([, d]) => d >= 50);
+    if (big.length === 1 && big[0][0] === main) clean.push(s);
+    return `km ${s.n} (${fmtPace(s.duration_s / (s.distance_m / 1000))}): ${big.map(([l, d]) => (big.length === 1 || !shape.exact ? l : `${Math.round((d / s.distance_m) * 100)} % ${l}`)).join(" + ")}`;
+  });
+  return {
+    mainSplits: clean,
+    text: `QUÉ TOCABA EN CADA KM (${shape.exact ? "según las vueltas del reloj, exacto" : "según el plan, aproximado"}): ${lines.join("; ")}.` +
+      (shape.varied ? " Es una sesión con CAMBIOS DE RITMO: un km lento es el que lleva más recuperación, y uno rápido, el que lleva más parte fuerte. Eso es HACERLO BIEN." : "") +
+      " El calentamiento, las recuperaciones y el enfriamiento van lentos POR DISEÑO, y lo fuerte, rápido: prohibido decir que en esos km se frenó, aflojó, se apagó o se aceleró. Para juzgar la parte fuerte, compara unas repeticiones con otras (si las tienes), nunca km con km.",
+  };
 }

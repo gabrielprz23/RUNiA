@@ -34,6 +34,16 @@ export async function upsertLearned(activityId: number, date: string, text: stri
   await kvSet(key, line);
 }
 
+/** Al volver a analizar, si ya no hay nada que aprender, fuera la nota anterior (podía venir de un análisis equivocado). */
+export async function forgetLearned(activityId: number): Promise<void> {
+  const prev = await kvGet<string>(`learned:${activityId}`);
+  if (!prev) return;
+  const { data: p } = await db().from("profile").select("coach_notes").eq("id", 1).single();
+  const notes = String(p?.coach_notes || "");
+  if (notes.includes(prev)) await db().from("profile").update({ coach_notes: notes.replace(prev, "").replace(/\n{2,}/g, "\n").trim() }).eq("id", 1);
+  await kvSet(`learned:${activityId}`, "");
+}
+
 /** Una sola vez: quita notas casi repetidas del mismo día (de los análisis repetidos durante las pruebas). */
 export function dedupeNotes(notes: string): string {
   const lines = notes.split("\n");
