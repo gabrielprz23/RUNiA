@@ -98,7 +98,7 @@ export async function applyPlanChanges(changes: PlanChange[]): Promise<number> {
             // Si no dice zapatilla, se queda la que ya tenía
             const prevShoe = (row.target as { zapatilla?: string } | null)?.zapatilla;
             if (!(t as { zapatilla?: string }).zapatilla && prevShoe && sport === row.sport) t = { ...t, zapatilla: prevShoe };
-            if (partOf(row) && sport === row.sport) t = { ...t, parte: partOf(row) };
+            if (partOf(row) && sport === row.sport) t = { ...t, parte: partOf(row), ...(row.target?.regla ? { regla: row.target.regla } : {}) };
           }
           if (t !== undefined) patch.target = t;
           else if (sport !== row.sport) patch.target = null; // los datos del tipo anterior ya no valen

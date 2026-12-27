@@ -7,7 +7,19 @@ import { fmtDistance, normalizeSteps, type Step } from "./intervals-format";
 export type Part = "calentamiento" | "carrera" | "enfriamiento";
 type Target = Record<string, unknown> | null | undefined;
 export interface RaceSession { date: string; slot?: string; sport: string; title: string; details?: string | null; why?: string | null; target?: Target }
-export interface RaceDayEvent { name: string; date: string; distance: string }
+export interface RaceDayEvent { name: string; date: string; distance: string; priority?: string | null; goal?: string | null }
+
+/**
+ * ¿La carrera va al reloj como entreno, con su ritmo? Solo si la corre como entreno: una C, salvo que busque marca
+ * o vaya a disfrutar; una B, solo si su objetivo lo dice. En una A va a lo que dé: siempre libre.
+ */
+export function raceOnWatch(ev: RaceDayEvent): boolean {
+  const goal = plain(ev.goal);
+  if (ev.priority === "A") return false;
+  if (/entren|controlad|\btest\b|\bseries\b|sin vaciar/.test(goal)) return true;
+  return ev.priority === "C" && !/tope|maxim|marca|mejor tiempo|record|\bmmp\b|\bpb\b|bajar|\bsub\b|\bsub ?-?\d|menos de|debajo de|\d:\d\d|darlo todo|a muerte|disfrut|a sensaciones|libre/.test(goal);
+}
+const ruleOf = (ev: RaceDayEvent) => `${ev.priority ?? "?"}${ev.goal ? ` · ${ev.goal}` : ""}`;
 
 const ORDER: Record<Part, number> = { calentamiento: 0, carrera: 1, enfriamiento: 2 };
 export const partOf = (p: { target?: Target } | null | undefined): Part | null => { const x = p?.target?.parte; return typeof x === "string" && x in ORDER ? (x as Part) : null; };
@@ -55,7 +67,7 @@ function splitDetails(text: string | null | undefined): Record<Part, string | nu
 
 /** Separa la sesión de la carrera en calentamiento, carrera y enfriamiento. La carrera va siempre; los otros, si los hay. */
 function splitOne(s: RaceSession, ev: RaceDayEvent): { before: RaceSession | null; race: RaceSession; after: RaceSession | null } {
-  const { tipo: _t, parte: _p, duracion_min, ...rest } = (s.target ?? {}) as Record<string, unknown>;
+  const { tipo: _t, parte: _p, duracion_min, regla, ...rest } = (s.target ?? {}) as Record<string, unknown>;
   const steps = normalizeSteps(rest.pasos as Step[]), m = raceMeters(ev.distance, ev.name);
   const free = (x: Step) => kind(x) !== "repetir" && !["calentamiento", "enfriamiento", "recuperacion", "descanso"].includes(kind(x));
   // Dónde empieza y acaba la carrera dentro de los pasos
@@ -68,13 +80,19 @@ function splitOne(s: RaceSession, ev: RaceDayEvent): { before: RaceSession | nul
   const own = from >= 0 ? steps.slice(from, to + 1) : [];
   const shoe = rest.zapatilla ? { zapatilla: rest.zapatilla } : {};
   const extra = (parte: Part, title: string, pasos: Step[]): RaceSession | null => (pasos.length ? { date: s.date, slot: s.slot, sport: "running", title, details: txt?.[parte] ?? null, why: null, target: { parte, ...shoe, pasos } } : null);
-  const goal = own.length === 1 && /\d:\d\d/.test(String(own[0].objetivo ?? "")) ? own[0].objetivo : null;
+  const pace = (o: unknown) => /\d:\d\d/.test(String(o ?? ""));
+  const ritmo = own.length === 1 && pace(own[0].objetivo) ? own[0].objetivo : mixed && !pace(rest.ritmo) ? null : (rest.ritmo as string | null | undefined) ?? null;
+  const dist = m ? m / 1000 : own.length === 1 && meters(own[0].distancia) ? meters(own[0].distancia)! / 1000 : Number(rest.distancia_km) || null;
+  // Libre o con su ritmo en el reloj: se decide una vez por prioridad y objetivo, y de nuevo si cambian. Lo que pida él después se respeta.
+  const rule = ruleOf(ev), decide = mixed || regla !== rule;
+  const paced = own.length && own.every((x) => pace(x.objetivo) && (x.distancia || x.duracion)) ? own : ritmo && pace(ritmo) && dist ? [{ tipo: "carrera", duracion: null, distancia: `${String(Math.round(dist * 10) / 10).replace(".", ",")} km`, objetivo: ritmo }] : [];
+  const pasos = decide ? (raceOnWatch(ev) ? paced : []) : steps;
   return {
     before: extra("calentamiento", "Calentamiento", pre),
     after: extra("enfriamiento", "Enfriamiento", post),
     race: {
       ...s, details: txt ? txt.carrera : s.details ?? null,
-      target: { ...rest, parte: "carrera", ...(m ? { distancia_km: m / 1000 } : mixed && own.length === 1 && meters(own[0].distancia) ? { distancia_km: meters(own[0].distancia)! / 1000 } : {}), ...(mixed ? { ...(goal ? { ritmo: goal } : {}), pasos: [] } : { ...(duracion_min != null ? { duracion_min } : {}), pasos: steps }) },
+      target: { ...rest, parte: "carrera", regla: rule, ...(dist ? { distancia_km: dist } : {}), ...(ritmo ? { ritmo } : {}), ...(!mixed && duracion_min != null ? { duracion_min } : {}), pasos },
     },
   };
 }

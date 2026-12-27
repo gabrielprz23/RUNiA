@@ -2,7 +2,7 @@ import "server-only";
 import { db, kvGet, kvSet } from "./db";
 import { addDays, localDate } from "./dates";
 import { getAthlete } from "./kvdata";
-import { stepsToIntervals, FORMAT_VARIANTS, type Step } from "./intervals-format";
+import { stepsToIntervals, stepLength, FORMAT_VARIANTS, type Step } from "./intervals-format";
 import { sameOnWatch, stepsLine } from "./steps-check";
 import { ensureSteps } from "./coach/steps-fix";
 import { partOf } from "./race-day";
@@ -42,7 +42,10 @@ async function call(method: string, path: string, body?: unknown): Promise<unkno
 
 const pasosOf = (p: PlannedWorkout): Step[] => {
   const s = (p.target as { pasos?: Step[] } | null)?.pasos;
-  return Array.isArray(s) ? s : [];
+  if (!Array.isArray(s) || !s.length) return [];
+  // En una carrera el GPS marca los 10 km antes de la meta: un último paso abierto, al mismo ritmo, hasta que él pare
+  const last = s[s.length - 1];
+  return partOf(p) === "carrera" && stepLength(last) ? [...s, { tipo: "carrera", duracion: null, distancia: null, objetivo: last.objetivo }] : s;
 };
 
 /** Qué sesiones se mandan al reloj: running con pasos, pendientes, de hoy en adelante. */
