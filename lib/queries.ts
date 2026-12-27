@@ -1,4 +1,5 @@
 import "server-only";
+import { checkSteps } from "./steps-check";
 import { workoutSize } from "./workout-size";
 import { db } from "./db";
 import { addDays } from "./dates";
@@ -60,7 +61,8 @@ export async function planStepsFor(a: Pick<Activity, "id" | "local_date">): Prom
   const pick = (rows: PlannedWorkout[] | null) => {
     for (const p of rows || []) {
       const s = (p.target as { pasos?: unknown } | null)?.pasos;
-      if (Array.isArray(s) && s.length) return s as import("./laps").PlanStep[];
+      // Ya corregidos: si el plan guardó "20 min" donde eran 10 × (1 + 1), el análisis tiene que saberlo
+      if (Array.isArray(s) && s.length) return checkSteps({ title: p.title, details: p.details, pasos: s }).pasos as import("./laps").PlanStep[];
     }
     return null;
   };

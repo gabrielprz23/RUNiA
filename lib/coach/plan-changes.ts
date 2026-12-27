@@ -5,6 +5,7 @@ import { syncPlanToIntervals } from "../intervals";
 import type { PlannedWorkout } from "../types";
 import { getCustomSports, getShoes } from "../kvdata";
 import { cleanTipo } from "./workouts";
+import { ensureSteps } from "./steps-fix";
 import { cleanShoePick } from "../shoe-pick";
 import { isKnownSport } from "../sports";
 
@@ -98,6 +99,10 @@ export async function applyPlanChanges(changes: PlanChange[]): Promise<number> {
           }
           if (t !== undefined) patch.target = t;
           else if (sport !== row.sport) patch.target = null; // los datos del tipo anterior ya no valen
+          // Que los pasos digan lo mismo que el título y la descripción (aunque solo haya cambiado uno de ellos)
+          const next = { sport, title: (patch.title as string | undefined) ?? row.title, details: (patch.details as string | null | undefined) === undefined ? row.details : (patch.details as string | null), target: (patch.target !== undefined ? patch.target : row.target) as Record<string, unknown> | null };
+          const chk = await ensureSteps(next);
+          if (chk.changed) patch.target = chk.target;
         }
         const to = isDate(c.date) ? c.date! : row.date;
         if (to !== row.date) patch.date = to;
@@ -123,9 +128,10 @@ export async function applyPlanChanges(changes: PlanChange[]): Promise<number> {
       } else if (c.accion === "crear" && isDate(c.date) && c.title && valid(c.sport)) {
         if (c.sport === "descanso") continue; // un día sin sesiones ya es descanso
         await clearRestOn(c.date!);
+        const made = await ensureSteps({ sport: c.sport, title: c.title, details: c.details, target: cleanTipo(cleanShoePick(c.target, shoes, c.sport) ?? null, c.sport) });
         await db().from("planned_workouts").insert({
           date: c.date, slot: c.slot && SLOTS.includes(c.slot) ? c.slot : "unico", sport: c.sport, title: c.title,
-          details: c.details ?? null, why: c.why ?? null, target: cleanTipo(cleanShoePick(c.target, shoes, c.sport) ?? null, c.sport), change_note: null,
+          details: c.details ?? null, why: c.why ?? null, target: made.target, change_note: null,
         });
         await log(c.date!, `${c.title} añadido el ${dia(c.date!)}`);
         n++;

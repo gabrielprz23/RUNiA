@@ -3,6 +3,8 @@ import { db, kvGet, kvSet } from "./db";
 import { addDays, localDate } from "./dates";
 import { getAthlete } from "./kvdata";
 import { stepsToIntervals, FORMAT_VARIANTS, type Step } from "./intervals-format";
+import { sameOnWatch, stepsLine } from "./steps-check";
+import { ensureSteps } from "./coach/steps-fix";
 import type { PlannedWorkout } from "./types";
 
 // RUNiA → Intervals.icu → calendario de Garmin Connect → reloj.
@@ -11,7 +13,8 @@ const BASE = "https://intervals.icu/api/v1";
 const env = () => ({ key: process.env.INTERVALS_API_KEY?.trim() || "", athlete: process.env.INTERVALS_ATHLETE_ID?.trim() || "" });
 export const intervalsEnabled = () => { const e = env(); return !!(e.key && e.athlete); };
 
-export interface SentInfo { eventId: number; hash: string; date: string; at: string }
+/** ok = lo que entendió Intervals.icu coincide con la sesión (null: no se puede saber); why = qué no cuadra. */
+export interface SentInfo { eventId: number; hash: string; date: string; at: string; ok?: boolean | null; why?: string | null; line?: string; tried?: string }
 type Index = Record<string, SentInfo>;
 const INDEX_KEY = "intervals_index";
 export const getSentIndex = async () => (await kvGet<Index>(INDEX_KEY)) ?? {};
@@ -47,7 +50,7 @@ export const sendable = (p: PlannedWorkout, today: string) =>
 
 function hashOf(p: PlannedWorkout, steps: Step[]) {
   let h = 0;
-  for (const c of `v4|${p.date}|${p.slot}|${p.title}|${JSON.stringify(steps)}`) h = (Math.imul(31, h) + c.charCodeAt(0)) | 0;
+  for (const c of `v5|${p.date}|${p.slot}|${p.title}|${JSON.stringify(steps)}`) h = (Math.imul(31, h) + c.charCodeAt(0)) | 0;
   return String(h);
 }
 
@@ -64,15 +67,15 @@ const stepCount = (ev: Ev | null) => (Array.isArray(ev?.workout_doc?.steps) ? ev
  */
 async function pushOne(p: PlannedWorkout, maxHr: number, index: Index): Promise<SentInfo> {
   const steps = pasosOf(p);
-  const preferred = (await kvGet<number>("intervals_format")) ?? 0;
+  const preferred = (await kvGet<number>("intervals_format_v2")) ?? 0;
   const order = [preferred, ...FORMAT_VARIANTS.map((_, i) => i).filter((i) => i !== preferred)];
-  let last: Ev | null = null;
-  for (const v of order) {
+  let last: Ev | null = null, why: string | null = null;
+  for (const [k, v] of order.entries()) {
     const text = stepsToIntervals(steps, maxHr, FORMAT_VARIANTS[v]);
     if (!text) throw new Error("La sesión no tiene pasos");
     const body = { category: "WORKOUT", type: "Run", name: p.title.slice(0, 80), start_date_local: startTime(p), description: text, uid: `runia-${p.id}` };
     // Si ya existe, se ACTUALIZA esa misma sesión (así Garmin la sustituye en vez de duplicarla)
-    const existing = last?.id ?? index[p.id]?.eventId;
+    const existing = last?.id ?? (index[p.id]?.eventId || undefined);
     let ev: Ev | null = null;
     if (existing) {
       try { ev = (await call("PUT", `/events/${existing}`, body)) as Ev | null; }
@@ -84,8 +87,12 @@ async function pushOne(p: PlannedWorkout, maxHr: number, index: Index): Promise<
     last = ev;
     await kvSet("intervals_debug", { at: new Date().toISOString(), variant: v, text, steps: stepCount(ev), keys: Object.keys(ev ?? {}), workout_doc: JSON.stringify(ev?.workout_doc ?? null).slice(0, 1500) }).catch(() => null);
     if (stepCount(ev) > 0) {
-      if (v !== preferred) await kvSet("intervals_format", v);
-      const info: SentInfo = { eventId: ev.id!, hash: hashOf(p, steps), date: p.date, at: new Date().toISOString() };
+      // No basta con que tenga pasos: tienen que ser los mismos (medida a medida). Si no, se prueba otro formato
+      const same = sameOnWatch(steps, ev!.workout_doc!.steps);
+      if (same.ok === false) why = same.why;
+      if (same.ok === false && k < order.length - 1) continue;
+      if (v !== preferred && same.ok !== false) await kvSet("intervals_format_v2", v);
+      const info: SentInfo = { eventId: ev.id!, hash: hashOf(p, steps), date: p.date, at: new Date().toISOString(), ok: same.ok, why: same.ok === false ? why : null, line: stepsLine(steps) };
       index[p.id] = info;
       return info;
     }
@@ -110,6 +117,16 @@ async function removeDuplicates(index: Index): Promise<number> {
   return n;
 }
 
+/** Revisa los pasos antes de mandarlos (también los de sesiones creadas antes de que existiera esta revisión). */
+async function review(p: PlannedWorkout, useAi: boolean): Promise<string | null> {
+  const r = await ensureSteps(p, useAi);
+  if (r.changed) {
+    p.target = r.target as PlannedWorkout["target"];
+    await db().from("planned_workouts").update({ target: r.target }).eq("id", p.id);
+  }
+  return r.blocking[0] ?? null;
+}
+
 /** Manda una sesión concreta (botón "Enviar al reloj"). */
 export async function sendWorkout(id: string): Promise<SentInfo> {
   if (!intervalsEnabled()) throw new Error("Falta conectar Intervals.icu (claves en Vercel)");
@@ -118,6 +135,8 @@ export async function sendWorkout(id: string): Promise<SentInfo> {
   if (!p) throw new Error("Sesión no encontrada");
   if (!sendable(p, localDate())) throw new Error("Solo se mandan sesiones de running pendientes, de hoy en adelante, con pasos");
   const index = await getSentIndex();
+  const bad = await review(p, true);
+  if (bad) throw new Error(`Los pasos de esta sesión no están claros: ${bad}. Pídele al entrenador que la rehaga`);
   try {
     const info = await pushOne(p, (await getAthlete()).max_hr ?? 192, index);
     await removeDuplicates(index).catch(() => 0);
@@ -144,17 +163,28 @@ export async function syncPlanToIntervals(): Promise<{ sent: number; removed: nu
   const before = JSON.stringify(index);
 
   const wanted = new Set<string>();
+  let ai = 3; // como mucho, tres sesiones por pasada con ayuda del entrenador
   for (const p of plans) {
     wanted.add(p.id);
-    if (index[p.id]?.hash === hashOf(p, pasosOf(p))) continue;
-    if (index[p.id]?.hash === "sin-pasos" && Date.now() - new Date(index[p.id].at).getTime() < 6 * 3600e3) continue; // no insistir cada 20 min
-    try { await pushOne(p, maxHr, index); out.sent++; } catch (e) { out.errors.push((e as Error).message); }
+    if (index[p.id]?.hash === hashOf(p, pasosOf(p))) continue; // ya está mandada tal cual (y revisada)
+    if (index[p.id]?.hash === "sin-pasos" && (!index[p.id].tried || index[p.id].tried === hashOf(p, pasosOf(p))) && Date.now() - new Date(index[p.id].at).getTime() < 6 * 3600e3) continue; // no insistir cada 20 min
+    try {
+      const bad = await review(p, ai-- > 0);
+      if (bad) { // mejor sin pasos en el reloj que con unos pasos equivocados
+        if (index[p.id]?.eventId) await call("DELETE", `/events/${index[p.id].eventId}`).catch(() => null);
+        index[p.id] = { eventId: 0, hash: "sin-pasos", date: p.date, at: new Date().toISOString(), ok: false, why: bad, tried: hashOf(p, pasosOf(p)) };
+        out.errors.push(`${p.title}: ${bad}`);
+        continue;
+      }
+      if (index[p.id]?.hash === hashOf(p, pasosOf(p))) continue;
+      await pushOne(p, maxHr, index); out.sent++;
+    } catch (e) { out.errors.push((e as Error).message); }
   }
   for (const [id, info] of Object.entries(index)) {
     if (wanted.has(id)) continue;
     // pasadas o ya hechas: se quedan en Garmin como historial
     if (info.date < today || byId.get(id)?.status === "done") { delete index[id]; continue; }
-    try { await call("DELETE", `/events/${info.eventId}`); delete index[id]; out.removed++; } catch (e) { out.errors.push((e as Error).message); }
+    try { if (info.eventId) await call("DELETE", `/events/${info.eventId}`); delete index[id]; out.removed++; } catch (e) { out.errors.push((e as Error).message); }
   }
   try { out.removed += await removeDuplicates(index); } catch (e) { out.errors.push((e as Error).message); }
   if (JSON.stringify(index) !== before) await kvSet(INDEX_KEY, index);

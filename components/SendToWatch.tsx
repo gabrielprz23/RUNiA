@@ -6,7 +6,7 @@ type State = "idle" | "busy" | "ok" | "error";
 /** Icono de reloj: gris = sin enviar, verde = en tu calendario de Garmin, rojo = error. Al tocarlo, envía (o reenvía). */
 export default function SendToWatch({ id, sentAt, failed }: { id: string; sentAt: string | null; failed?: boolean }) {
   const [state, setState] = useState<State>(sentAt ? "ok" : failed ? "error" : "idle");
-  const [err, setErr] = useState<string | null>(failed ? "Llegó a Garmin sin pasos. Toca para reintentar" : null);
+  const [err, setErr] = useState<string | null>(failed ? "No ha llegado bien al reloj. Toca para reintentar" : null);
 
   const send = async () => {
     setState("busy");

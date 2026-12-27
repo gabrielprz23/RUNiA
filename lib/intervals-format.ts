@@ -44,7 +44,7 @@ export function fmtDuration(d: string | number | null | undefined): string | nul
   return total % 60 === 0 ? `${total / 60}m` : `${total}s`;
 }
 
-/** "800 m" → "800m", "1,5 km" → "1.5km", "2 km" → "2km". */
+/** "800 m" → "800mtr", "1,5 km" → "1.5km", "2 km" → "2km". En Intervals.icu "m" son MINUTOS: los metros van como "mtr". */
 export function fmtDistance(d: string | number | null | undefined): string | null {
   const s = String(d ?? "").toLowerCase().trim();
   const m = s.match(/(\d+(?:[.,]\d+)?)\s*(km|k\b|kilómetros?|kilometros?|m\b|mts?|metros?)?/);
@@ -53,7 +53,7 @@ export function fmtDistance(d: string | number | null | undefined): string | nul
   if (!(v > 0)) return null;
   const unit = m[2] ?? (v >= 50 ? "m" : "km");
   if (unit.startsWith("k")) return `${+v.toFixed(2)}km`;
-  return v >= 1000 && v % 100 === 0 ? `${+(v / 1000).toFixed(2)}km` : `${Math.round(v)}m`;
+  return v >= 1000 && v % 100 === 0 ? `${+(v / 1000).toFixed(2)}km` : `${Math.round(v)}mtr`;
 }
 
 const PACE = /(\d{1,2}:\d{2})\s*(?:[-–a]\s*(\d{1,2}:\d{2}))?\s*(?:min)?\s*\/\s*km/i;
@@ -104,10 +104,10 @@ function flat(steps: Step[]): Step[] {
  * Texto de la sesión para Intervals.icu. Garmin solo admite una métrica por sesión:
  * si hay algún ritmo, toda la sesión va por ritmo; si no, por FC.
  */
-export interface FormatOpts { labels?: boolean; headers?: boolean }
+export interface FormatOpts { labels?: boolean; headers?: boolean; /** Tipo de paso para Garmin (calentamiento, fuerte, recuperación…). */ intensity?: boolean; /** Metros como fracción de km (0.4km). */ kmOnly?: boolean }
 
 export function stepsToIntervals(steps: Step[], maxHr = 192, opts: FormatOpts = {}): string | null {
-  const { labels = true, headers = true } = opts;
+  const { labels = true, headers = true, intensity = false, kmOnly = false } = opts;
   if (!Array.isArray(steps) || !steps.length) return null;
   steps = normalizeSteps(steps);
   const all = flat(steps);
@@ -116,10 +116,13 @@ export function stepsToIntervals(steps: Step[], maxHr = 192, opts: FormatOpts = 
   const line = (s: Step): string => {
     const t = kind(s.tipo);
     const obj = s.objetivo ?? "";
-    const len = stepLength(s) ?? "5m";
+    const raw = stepLength(s);
+    // Sin medida: el paso acaba al pulsar la vuelta (como dice la app), no a los 5 minutos
+    const len = !raw ? "press lap 10m" : kmOnly && raw.endsWith("mtr") ? `${+(parseFloat(raw) / 1000).toFixed(3)}km` : raw;
     const target = mode === "pace" ? paceTarget(obj) ?? fallbackPace(t, obj) : hrTarget(obj, maxHr) ?? fallbackHr(t);
     const label = { calentamiento: "Calentamiento", enfriamiento: "Enfriamiento", recuperacion: "Recuperación", descanso: "Descanso", carrera: "Carrera", intervalo: "Carrera", rodaje: "Rodaje" }[t] ?? "";
-    return `- ${labels && label ? `${label} ` : ""}${len} ${target}`;
+    const kindTag = t === "calentamiento" ? "warmup" : t === "enfriamiento" ? "cooldown" : EASY.has(t) ? "recovery" : "active";
+    return `- ${labels && label ? `${label} ` : ""}${len} ${target}${intensity ? ` intensity=${kindTag}` : ""}`;
   };
 
   const out: string[] = [];
@@ -152,7 +155,8 @@ export function stepLength(s: Step): string | null {
 
 /** Formatos a probar, del más completo al más sencillo, por si Intervals.icu no entiende alguno. */
 export const FORMAT_VARIANTS: FormatOpts[] = [
-  { labels: true, headers: true },
-  { labels: false, headers: true },
-  { labels: false, headers: false },
+  { labels: true, headers: true, intensity: true },
+  { labels: true, headers: true, kmOnly: true },
+  { labels: false, headers: true, kmOnly: true },
+  { labels: false, headers: false, kmOnly: true },
 ];

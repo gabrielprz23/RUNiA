@@ -3,6 +3,7 @@ import { getCustomSports, getEvents, getShoes, pickNextEvent } from "../kvdata";
 import { FAMILY_LABEL, WORKOUT_RULES, cleanTipo, trainingPhase, workoutById, workoutCatalogForPrompt } from "./workouts";
 import { strengthPlanning } from "./strength-planning";
 import { hybridFormat } from "../hybrid-race";
+import { ensureSteps } from "./steps-fix";
 import { cleanShoePick } from "../shoe-pick";
 import { isKnownSport } from "../sports";
 import { syncPlanToIntervals } from "../intervals";
@@ -97,6 +98,8 @@ export async function generateWeek(weekStartDate: string, fromDate?: string): Pr
       status: "planned",
     }))
     .filter((r) => !taken.has(`${r.date}|${r.slot}`));
+  // Los pasos que irán al reloj, revisados uno a uno antes de guardarlos
+  await Promise.all(rows.map(async (r) => { r.target = (await ensureSteps(r)).target as typeof r.target; }));
   if (rows.length) {
     const { error } = await db().from("planned_workouts").insert(rows);
     if (error) throw new Error(error.message);
