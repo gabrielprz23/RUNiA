@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { after } from "next/server";
 import TabBar from "@/components/TabBar";
 import ThemeToggle from "@/components/ThemeToggle";
 import { IconBack, IconNext } from "@/components/icons";
@@ -21,6 +20,9 @@ import { kvGet } from "@/lib/db";
 import { syncGarminHr } from "@/lib/streams";
 import { usingIntervals } from "@/lib/intervals-source";
 import { getProfile } from "@/lib/queries";
+import { currentAccount, later } from "@/lib/user";
+import { userKeys } from "@/lib/keys";
+import { isOldCopy } from "@/lib/multi/moved";
 import { localTime, shortDate, localDate } from "@/lib/dates";
 
 export const dynamic = "force-dynamic";
@@ -28,9 +30,9 @@ export const maxDuration = 60;
 
 export default async function Perfil() {
   // FC máx., reposo y umbral desde Garmin (como mucho una vez al día), sin hacer esperar a la pantalla
-  after(() => syncGarminHr().catch(() => false));
-  const watchOn = intervalsEnabled();
-  const hasClaude = !!process.env.ANTHROPIC_API_KEY?.trim();
+  await later(() => syncGarminHr().catch(() => false));
+  const [watchOn, icu, keys, account] = await Promise.all([intervalsEnabled(), usingIntervals(), userKeys(), currentAccount()]);
+  const hasClaude = !!keys.anthropic, old = isOldCopy();
   const [p, last, shoes, athlete, events, catalog, weekTpl, customSports, watchErr, claudeSpent] = await Promise.all([
     getProfile(), kvGet<{ at: string; result?: { errores?: string[] } }>("last_sync"), getShoes(), getAthlete(), getEvents(), getCatalog(),
     getWeekTemplate(), getCustomSports(),
@@ -94,7 +96,7 @@ export default async function Perfil() {
           </div>
           {athlete.garmin_at && (
             <div className="inset" style={{ gap: 4 }}>
-              <div className="between"><span className="label">{usingIntervals() ? "De tu reloj" : "De Garmin"}</span></div>
+              <div className="between"><span className="label">{icu ? "De tu reloj" : "De Garmin"}</span></div>
               <div className="small" style={{ display: "flex", flexWrap: "wrap", gap: "4px 14px", fontVariantNumeric: "tabular-nums" }}>
                 {athlete.max_hr && <span>FC máx. <b>{athlete.max_hr}</b></span>}
                 {athlete.rest_hr && <span>Reposo <b>{athlete.rest_hr}</b></span>}
@@ -343,7 +345,10 @@ export default async function Perfil() {
           {last?.result?.errores?.length ? (
             <details><summary className="small error" style={{ cursor: "pointer" }}>Avisos de la última sincronización</summary><pre className="xs" style={{ whiteSpace: "pre-wrap" }}>{last.result.errores.join("\n")}</pre></details>
           ) : null}
-          <div className="between"><span className="body">Estado de la instalación</span><Link href="/perfil/estado" className="small" style={{ fontWeight: 600 }}>Comprobar</Link></div>
+          {!old && <div className="between"><span className="body">Conexiones</span><Link href="/perfil/conexiones" className="small" style={{ fontWeight: 600 }}>Ver</Link></div>}
+          {!old && <div className="between"><span className="body">Correo y contraseña</span><Link href="/perfil/cuenta" className="small" style={{ fontWeight: 600 }}>Ver</Link></div>}
+          {!old && account.rol === "dueno" && <div className="between"><span className="body">Personas</span><Link href="/perfil/personas" className="small" style={{ fontWeight: 600 }}>Gestionar</Link></div>}
+          {(old || account.rol === "dueno") && <div className="between"><span className="body">Estado de la instalación</span><Link href="/perfil/estado" className="small" style={{ fontWeight: 600 }}>Comprobar</Link></div>}
           <form action="/api/logout" method="post"><button className="btn secondary" style={{ width: "100%" }}>Cerrar sesión</button></form>
         </section>
       </main>

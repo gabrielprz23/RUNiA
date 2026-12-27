@@ -121,7 +121,7 @@ export function computeFromRows(rows: Row[], today: string, maxHr: number | null
 }
 
 export async function latestVo2(): Promise<number | null> {
-  if (usingIntervals()) return icuVo2().catch(() => null);
+  if ((await usingIntervals())) return icuVo2().catch(() => null);
   try {
     const today = localDate();
     const res = await garminGet(`/metrics-service/metrics/maxmet/daily/${addDays(today, -90)}/${today}`);

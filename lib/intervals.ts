@@ -1,5 +1,6 @@
 import "server-only";
 import { db, kvGet, kvSet } from "./db";
+import { userKeys } from "./keys";
 import { addDays, localDate } from "./dates";
 import { getAthlete } from "./kvdata";
 import { stepsToIntervals, stepLength, FORMAT_VARIANTS, type Step } from "./intervals-format";
@@ -11,8 +12,8 @@ import type { PlannedWorkout } from "./types";
 // RUNiA → Intervals.icu → calendario de Garmin Connect → reloj.
 
 const BASE = "https://intervals.icu/api/v1";
-const env = () => ({ key: process.env.INTERVALS_API_KEY?.trim() || "", athlete: process.env.INTERVALS_ATHLETE_ID?.trim() || "" });
-export const intervalsEnabled = () => { const e = env(); return !!(e.key && e.athlete); };
+const creds = async () => { const k = await userKeys(); return { key: k.intervals || "", athlete: k.intervals_id || "" }; };
+export const intervalsEnabled = async () => { const e = await creds(); return !!(e.key && e.athlete); };
 
 /** ok = lo que entendió Intervals.icu coincide con la sesión (null: no se puede saber); why = qué no cuadra. */
 export interface SentInfo { eventId: number; hash: string; date: string; at: string; ok?: boolean | null; why?: string | null; line?: string; tried?: string }
@@ -21,7 +22,7 @@ const INDEX_KEY = "intervals_index";
 export const getSentIndex = async () => (await kvGet<Index>(INDEX_KEY)) ?? {};
 
 async function call(method: string, path: string, body?: unknown): Promise<unknown> {
-  const { key, athlete } = env();
+  const { key, athlete } = await creds();
   const res = await fetch(`${BASE}/athlete/${encodeURIComponent(athlete)}${path}`, {
     method,
     headers: {
@@ -34,7 +35,7 @@ async function call(method: string, path: string, body?: unknown): Promise<unkno
   if (res.status === 404 && method === "DELETE") return null; // ya no existe
   if (!res.ok) {
     const text = (await res.text().catch(() => "")).slice(0, 200);
-    if (res.status === 401 || res.status === 403) throw new Error("Intervals.icu no acepta la clave: revisa INTERVALS_API_KEY e INTERVALS_ATHLETE_ID en Vercel");
+    if (res.status === 401 || res.status === 403) throw new Error("Intervals.icu no acepta la clave: revísala en Perfil → Conexiones");
     throw new Error(`Intervals.icu ${res.status}${text ? `: ${text}` : ""}`);
   }
   return res.status === 204 ? null : res.json().catch(() => null);
@@ -135,7 +136,7 @@ async function review(p: PlannedWorkout, useAi: boolean): Promise<string | null>
 
 /** Manda una sesión concreta (botón "Enviar al reloj"). */
 export async function sendWorkout(id: string): Promise<SentInfo> {
-  if (!intervalsEnabled()) throw new Error("Falta conectar Intervals.icu (claves en Vercel)");
+  if (!(await intervalsEnabled())) throw new Error("Falta conectar Intervals.icu (Perfil → Conexiones)");
   const { data } = await db().from("planned_workouts").select("*").eq("id", id).maybeSingle();
   const p = data as PlannedWorkout | null;
   if (!p) throw new Error("Sesión no encontrada");
@@ -158,7 +159,7 @@ export async function sendWorkout(id: string): Promise<SentInfo> {
  */
 export async function syncPlanToIntervals(): Promise<{ sent: number; removed: number; errors: string[] }> {
   const out = { sent: 0, removed: 0, errors: [] as string[] };
-  if (!intervalsEnabled()) return out;
+  if (!(await intervalsEnabled())) return out;
   const today = localDate();
   const { data } = await db().from("planned_workouts").select("*").gte("date", today).lte("date", addDays(today, 13));
   const all = (data || []) as PlannedWorkout[];

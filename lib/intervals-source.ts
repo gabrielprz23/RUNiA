@@ -1,33 +1,33 @@
 import "server-only";
 import { gunzipSync } from "fflate";
+import { userKeys } from "./keys";
 
 // Intervals.icu como FUENTE de datos (para relojes que no son Garmin: Amazfit, Huawei, Polar, Coros, Suunto…).
 // Se traduce todo al mismo formato que llega de Garmin, así el resto de la app no cambia.
 
 type Obj = Record<string, unknown>;
 const BASE = "https://intervals.icu/api/v1";
-const creds = () => ({ key: process.env.INTERVALS_API_KEY?.trim() || "", athlete: process.env.INTERVALS_ATHLETE_ID?.trim() || "" });
+const creds = async () => { const k = await userKeys(); return { key: k.intervals || "", athlete: k.intervals_id || "" }; };
 
-/** ¿De dónde salen los entrenos y la salud? DATA_SOURCE manda; si no, Garmin si hay clave, y si no, Intervals.icu. */
-export function dataSource(): "garmin" | "intervals" {
-  const forced = (process.env.DATA_SOURCE || "").trim().toLowerCase();
-  if (forced === "garmin" || forced === "intervals") return forced;
-  if (process.env.GARMIN_API_KEY?.trim()) return "garmin";
-  const c = creds();
-  return c.key && c.athlete ? "intervals" : "garmin";
+/** ¿De dónde salen los entrenos y la salud? Lo que haya elegido; si no, Garmin si hay clave, y si no, Intervals.icu. */
+export async function dataSource(): Promise<"garmin" | "intervals"> {
+  const k = await userKeys();
+  if (k.fuente === "garmin" || k.fuente === "intervals") return k.fuente;
+  if (k.garmin) return "garmin";
+  return k.intervals && k.intervals_id ? "intervals" : "garmin";
 }
-export const usingIntervals = () => dataSource() === "intervals";
+export const usingIntervals = async () => (await dataSource()) === "intervals";
 
 async function iget(path: string, params?: Record<string, string>, raw = false): Promise<unknown> {
-  const { key, athlete } = creds();
-  if (!key || !athlete) throw new Error("Faltan INTERVALS_API_KEY e INTERVALS_ATHLETE_ID");
+  const { key, athlete } = await creds();
+  if (!key || !athlete) throw new Error("Falta conectar Intervals.icu");
   const url = `${BASE}${path.replace("{a}", encodeURIComponent(athlete))}${params ? "?" + new URLSearchParams(params) : ""}`;
   const res = await fetch(url, {
     headers: { Authorization: `Basic ${Buffer.from(`API_KEY:${key}`).toString("base64")}`, Accept: raw ? "*/*" : "application/json" },
     cache: "no-store",
     signal: AbortSignal.timeout(20000),
   });
-  if (res.status === 401 || res.status === 403) throw new Error("Intervals.icu no acepta la clave: revisa INTERVALS_API_KEY e INTERVALS_ATHLETE_ID");
+  if (res.status === 401 || res.status === 403) throw new Error("Intervals.icu no acepta la clave: revísala en Perfil → Conexiones");
   if (!res.ok) throw new Error(`Intervals.icu ${path.split("?")[0]} → ${res.status}`);
   if (raw) return new Uint8Array(await res.arrayBuffer());
   const text = await res.text();

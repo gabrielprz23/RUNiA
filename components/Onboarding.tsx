@@ -1,13 +1,14 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import WeekTemplateEditor from "./WeekTemplateEditor";
+import KeysForm from "./KeysForm";
+import InstallHint from "./InstallHint";
 import type { SportDef, WeekTemplate } from "@/lib/sports";
 import { EMPTY_ONBOARDING, type OnboardingData } from "@/lib/onboarding-data";
 
 // Bienvenida: la primera vez que alguien abre su RUNiA.
-// Le explica la app, comprueba la instalación, trae su historial de Garmin y le pregunta lo que Garmin no sabe.
+// Le explica la app, conecta su reloj y su IA, trae su historial de Garmin y le pregunta lo que Garmin no sabe.
 
-interface Check { key: string; label: string; ok: boolean; optional?: boolean; info: string }
 interface Caps {
   desde: string | null; actividades: number; carreras: number;
   km_semana_media: number | null; km_semana_max: number | null; carreras_semana: number | null;
@@ -113,14 +114,15 @@ function Intro({ onNext }: { onNext: () => void }) {
         <p className="muted" style={{ margin: 0, lineHeight: 1.5 }}>Tu entrenador personal de running, conectado a tu reloj.</p>
       </div>
       <section className="card">
-        <p style={{ margin: 0, lineHeight: 1.55 }}>Antes de empezar, tu entrenador tiene que conocerte. En unos 5 minutos:</p>
+        <p style={{ margin: 0, lineHeight: 1.55 }}>Antes de empezar, tu entrenador tiene que conocerte. En unos 10 minutos:</p>
         <ul style={{ margin: 0, paddingLeft: 18, lineHeight: 1.7 }}>
-          <li>comprobamos que todo está bien conectado,</li>
+          <li>conectamos tu reloj y tu entrenador,</li>
           <li>traemos tus entrenos del reloj para ver cómo corres,</li>
           <li>y te pregunto lo que tu reloj no sabe: tu experiencia, tu semana y tu objetivo.</li>
         </ul>
         <p className="small muted" style={{ margin: 0 }}>Al final, tu entrenador te escribe su primera valoración y te prepara la semana.</p>
       </section>
+      <InstallHint />
       <Nav onNext={onNext} next="Empezar" />
     </>
   );
@@ -153,40 +155,13 @@ function HowItWorks({ onBack, onNext }: { onBack: () => void; onNext: () => void
 
 // ---------- 3. Conexiones ----------
 function Connections({ onBack, onNext }: { onBack: () => void; onNext: () => void }) {
-  const [checks, setChecks] = useState<Check[] | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-  const run = async () => {
-    setChecks(null); setErr(null);
-    try {
-      const r = await fetch("/api/onboarding/check", { cache: "no-store" });
-      const j = await r.json();
-      if (!r.ok) throw new Error(j.error || `Error ${r.status}`);
-      setChecks(j.checks);
-    } catch (e) { setErr((e as Error).message); }
-  };
-  useEffect(() => { run(); }, []);
-  const blocking = checks?.filter((c) => !c.ok && !c.optional && c.key !== "ai") ?? [];
-  const aiBad = checks?.some((c) => c.key === "ai" && !c.ok);
+  const [ok, setOk] = useState(false);
   return (
     <>
-      <h2 className="h2 display">Comprobando conexiones</h2>
-      <section className="card" style={{ gap: 12 }}>
-        {!checks && !err && <span className="small muted">Comprobando… (unos segundos)</span>}
-        {err && <span className="error">{err}</span>}
-        {checks?.map((c) => (
-          <div key={c.key} className="row" style={{ alignItems: "flex-start", gap: 10 }}>
-            <span aria-hidden="true" style={{ width: 22, height: 22, borderRadius: 11, flex: "none", display: "grid", placeItems: "center", fontSize: 13, fontWeight: 700, color: "#fff", background: c.ok ? "var(--ok)" : c.optional ? "var(--muted)" : "var(--danger)" }}>{c.ok ? "✓" : c.optional ? "–" : "!"}</span>
-            <div className="stack" style={{ gap: 2 }}>
-              <b className="small">{c.label}{c.optional ? <span className="muted" style={{ fontWeight: 400 }}> · opcional</span> : null}</b>
-              <span className="xs muted" style={{ lineHeight: 1.45 }}>{c.info}</span>
-            </div>
-          </div>
-        ))}
-      </section>
-      {blocking.length > 0 && <p className="small" style={{ margin: 0, lineHeight: 1.5 }}>Arregla lo marcado en rojo siguiendo la guía de instalación y vuelve a comprobar.</p>}
-      {!blocking.length && aiBad && <p className="small" style={{ margin: 0, lineHeight: 1.5 }}>Puedes seguir, pero sin la IA tu entrenador no podrá escribirte. Arréglalo antes del último paso.</p>}
-      <button type="button" className="btn secondary" onClick={run}>Volver a comprobar</button>
-      <Nav onBack={onBack} onNext={onNext} disabled={!checks || blocking.length > 0} />
+      <h2 className="h2 display">Tus conexiones</h2>
+      <p className="small muted" style={{ margin: 0, lineHeight: 1.5 }}>Son gratis y se hacen una sola vez. Tus claves se guardan cifradas.</p>
+      <KeysForm onReady={setOk} />
+      <Nav onBack={onBack} onNext={onNext} disabled={!ok} />
     </>
   );
 }

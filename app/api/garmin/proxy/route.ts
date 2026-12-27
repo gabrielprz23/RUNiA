@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { timingSafeEqual } from "node:crypto";
 import { garminGetDirect, garminGetBytesDirect } from "@/lib/garmin";
 import { env } from "@/lib/env";
+import { asUser } from "@/lib/user";
 
 // Esta función corre en Washington (iad1, ver vercel.json): desde ahí Garmin sí da el token.
 // Solo la usa la propia app (cabecera secreta); no es pública.
@@ -21,7 +22,12 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  if (!allowed(request)) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
+  const user = request.headers.get("x-runia-user");
+  if (!allowed(request) || !user) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
+  return asUser(user, () => serve(request));
+}
+
+async function serve(request: Request) {
   const b = await request.json().catch(() => null);
   const path = typeof b?.path === "string" ? b.path : "";
   // Solo rutas de la API de Garmin (nada de URLs completas)

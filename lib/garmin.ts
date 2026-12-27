@@ -1,6 +1,9 @@
 import "server-only";
 import { env } from "./env";
 import { kvGet, kvSet } from "./db";
+import { userKeys } from "./keys";
+import { currentUserId } from "./user";
+import { isOldCopy } from "./multi/moved";
 
 // Endpoints tomados del cliente oficial de Garmin (github.com/garmin/connect-personal-api-python)
 const BASE = "https://personal.connectapi.garmin.com";
@@ -21,9 +24,11 @@ function jwtExp(token: string): number {
 }
 
 async function fetchNewToken(): Promise<CachedToken> {
+  const key = (await userKeys()).garmin;
+  if (!key) throw new Error("Falta tu clave de Garmin");
   const res = await fetch(BASE + TOKEN_PATH, {
     method: "POST",
-    headers: { Accept: "*/*", Authorization: `ApiKey ${env.garminApiKey}` },
+    headers: { Accept: "*/*", Authorization: `ApiKey ${key}` },
     cache: "no-store",
   });
   if (!res.ok) {
@@ -96,7 +101,7 @@ function proxyUrl(): string | null {
 async function viaProxy(url: string, body: { path: string; params?: Record<string, string | number>; bytes?: boolean }): Promise<Response> {
   const res = await fetch(url, {
     method: "POST",
-    headers: { "Content-Type": "application/json", "x-runia-secret": env.authSecret },
+    headers: { "Content-Type": "application/json", "x-runia-secret": env.authSecret, ...(isOldCopy() ? {} : { "x-runia-user": await currentUserId() }) },
     body: JSON.stringify(body),
     cache: "no-store",
     signal: AbortSignal.timeout(55000),

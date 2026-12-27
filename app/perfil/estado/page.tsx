@@ -1,3 +1,5 @@
+import { notFound } from "next/navigation";
+import { currentAccount } from "@/lib/user";
 import Link from "next/link";
 import TabBar from "@/components/TabBar";
 import { IconBack } from "@/components/icons";
@@ -8,6 +10,7 @@ export const maxDuration = 30;
 
 /** Estado de la instalación: qué está bien conectado y qué falta (útil para quien monta su propia RUNiA). */
 export default async function Estado() {
+  if ((await currentAccount()).rol !== "dueno") notFound();
   const checks = await checkSetup();
   const sha = process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7);
   const msg = process.env.VERCEL_GIT_COMMIT_MESSAGE?.split("\n")[0];

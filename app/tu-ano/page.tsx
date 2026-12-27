@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { after } from "next/server";
+import { later } from "@/lib/user";
 import Preparing from "@/components/wrapped/Preparing";
 import StoryPlayer from "@/components/wrapped/Story";
 import { getProfile } from "@/lib/queries";
@@ -21,6 +21,6 @@ export default async function TuAno({ searchParams }: { searchParams: Promise<{ 
   if (!state || state.pending > 0) return <Preparing year={year} back={back} />;
   const [routes, coach, profile] = await Promise.all([wrappedRoutes(year), coachLine(year), getProfile()]);
   // Si ha entrenado desde la última vez, se pone al día en segundo plano
-  if (year === season) after(async () => { if (await isStale(year, state).catch(() => false)) await buildWrapped(year, 200_000).catch(() => null); });
+  if (year === season) await later(async () => { if (await isStale(year, state).catch(() => false)) await buildWrapped(year, 200_000).catch(() => null); });
   return <StoryPlayer story={buildStory({ name: (profile.name || "").split(" ")[0] || "corredor", year, acts: state.acts, routes, coach })} back={back} />;
 }

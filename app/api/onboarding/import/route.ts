@@ -29,7 +29,7 @@ export async function POST(request: Request) {
       await syncWellness(addDays(today, -30), today).catch((e) => errores.push(`salud: ${(e as Error).message}`));
     }
     const [custom, overrides, template] = await Promise.all([getCustomSports(), getSportOverrides(), getWeekTemplate()]);
-    const list = usingIntervals() ? await icuActivities(from, to) : asArray(await garmin.searchActivities(from, to, 500));
+    const list = (await usingIntervals()) ? await icuActivities(from, to) : asArray(await garmin.searchActivities(from, to, 500));
     const ids = list.map((a) => Number(a.activityId)).filter(Boolean);
     const { data: existing } = ids.length ? await db().from("activities").select("id").in("id", ids) : { data: [] };
     const known = new Set((existing || []).map((r) => Number(r.id)));
@@ -44,7 +44,7 @@ export async function POST(request: Request) {
   }
   const last = chunk === CHUNKS - 1;
   // Con Intervals la FC máx. se comprueba con sus entrenos reales: se repite cuando ya está todo el historial
-  if (last && usingIntervals()) await syncGarminHr(true).catch((e) => errores.push(`pulso: ${(e as Error).message}`));
+  if (last && (await usingIntervals())) await syncGarminHr(true).catch((e) => errores.push(`pulso: ${(e as Error).message}`));
   if (last) await kvSet("last_sync", { at: new Date().toISOString(), result: { nuevas, bienvenida: true } });
   return NextResponse.json({ chunk, total: CHUNKS, desde: from, nuevas, errores, capacidades: last ? await computeCapabilities() : null });
 }

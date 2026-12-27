@@ -1,20 +1,24 @@
 import { NextResponse } from "next/server";
-import { checkPassword, sessionToken, SESSION_COOKIE } from "@/lib/auth";
+import { checkAppPassword, legacyToken, makeSession, SESSION_COOKIE, sessionCookie } from "@/lib/auth";
+import { login, UserError } from "@/lib/accounts";
+import { isOldCopy } from "@/lib/multi/moved";
 
 export async function POST(request: Request) {
-  const form = await request.formData();
+  const form = await request.formData(), url = new URL(request.url), secure = url.protocol === "https:";
   const password = String(form.get("password") || "");
-  const url = new URL(request.url);
-  if (!checkPassword(password)) {
-    return NextResponse.redirect(new URL("/login?error=1", url), 303);
+  const go = (path: string) => NextResponse.redirect(new URL(path, url), 303);
+  if (isOldCopy()) {
+    if (!checkAppPassword(password)) return go("/login?error=Contraseña incorrecta");
+    const res = go("/");
+    res.cookies.set(SESSION_COOKIE, legacyToken(), sessionCookie(secure));
+    return res;
   }
-  const res = NextResponse.redirect(new URL("/", url), 303);
-  res.cookies.set(SESSION_COOKIE, sessionToken(), {
-    httpOnly: true,
-    secure: url.protocol === "https:",
-    sameSite: "lax",
-    path: "/",
-    maxAge: 60 * 60 * 24 * 365,
-  });
-  return res;
+  try {
+    const a = await login(form.get("email"), password, (request.headers.get("x-forwarded-for") || "").split(",")[0].trim());
+    const res = go("/");
+    res.cookies.set(SESSION_COOKIE, makeSession(a.id, a.sesion), sessionCookie(secure));
+    return res;
+  } catch (e) {
+    return go(`/login?error=${encodeURIComponent(e instanceof UserError ? e.message : "No se ha podido entrar. Prueba otra vez.")}`);
+  }
 }

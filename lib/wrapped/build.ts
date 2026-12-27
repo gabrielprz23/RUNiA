@@ -75,7 +75,7 @@ async function collect(year: string, today: string, prev: WState | null): Promis
     kvGet<ImportedHistory>("history_import").catch(() => null),
     getEvents(), getCustomSports(), getSportOverrides(), getWeekTemplate(),
     db().from("planned_workouts").select("activity_id").gte("date", from).lte("date", to).not("activity_id", "is", null),
-    (usingIntervals() ? icuActivities(from, to) : garmin.yearActivities(year, to)).catch((e) => { console.error("[tu año] lista:", (e as Error).message); return null; }),
+    ((await usingIntervals()) ? icuActivities(from, to) : garmin.yearActivities(year, to)).catch((e) => { console.error("[tu año] lista:", (e as Error).message); return null; }),
   ]);
   // Si el reloj no responde, se conserva lo que ya se había traído; y la primera vez, se espera a que responda
   if (!remote && !prev) throw new Error("Garmin no responde ahora mismo");
@@ -191,11 +191,11 @@ async function routeOf(id: number): Promise<WRoutes[string]> {
   const cached = await kvGet<Streams>(`streams:${id}`).catch(() => null);
   if (cached && "track" in cached && cached.track?.length > 8) return { p: thin(cached.track) };
   try {
-    const fit = usingIntervals() ? await icuFit(id) : fitBytesFromDownload(await garminGetBytes(`/download-service/files/activity/${id}`));
+    const fit = (await usingIntervals()) ? await icuFit(id) : fitBytesFromDownload(await garminGetBytes(`/download-service/files/activity/${id}`));
     const { streams, splits } = parseFit(fit, null), best = bestsOf({}, splits);
     return streams.track.length > 8 ? { p: thin(streams.track), best } : { x: 9, best };
   } catch (e) {
-    if (!usingIntervals()) { const p = await routeFromDetails(id).catch(() => []); if (p.length > 8) return { p: thin(p) }; }
+    if (!(await usingIntervals())) { const p = await routeFromDetails(id).catch(() => []); if (p.length > 8) return { p: thin(p) }; }
     throw e;
   }
 }

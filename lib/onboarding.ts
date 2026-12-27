@@ -1,6 +1,6 @@
 import "server-only";
 import { db, kvGet, kvSet } from "./db";
-import { env } from "./env";
+import { userKeys } from "./keys";
 import { garmin } from "./garmin";
 import { generate } from "./ai";
 import { intervalsEnabled } from "./intervals";
@@ -27,61 +27,58 @@ export const markOnboarded = () => kvSet("onboarding", { done: true, at: new Dat
 // ---------- Comprobación de la instalación ----------
 export interface Check { key: string; label: string; ok: boolean; optional?: boolean; info: string }
 
-const has = (name: string) => !!process.env[name]?.trim();
+const GARMIN_BAD = "Garmin rechaza la clave: puede estar mal copiada o haber caducado.";
 
-export async function checkSetup(opts: { ai?: boolean } = {}): Promise<Check[]> {
+/** Las conexiones de cada persona: su reloj, su IA y el envío al reloj. */
+export async function checkKeys(only?: ("garmin" | "ai" | "intervals")[]): Promise<Check[]> {
+  const k = await userKeys(), icu = await usingIntervals(), out: Check[] = [], want = (x: "garmin" | "ai" | "intervals") => !only || only.includes(x);
+  const today = localDate();
+  const label = icu ? "Tu reloj (con Intervals.icu)" : "Garmin";
+  const watch = async (): Promise<Check> => {
+    if (!icu && !k.garmin) return { key: "garmin", label: "Tu reloj", ok: false, info: "Sin conectar." };
+    try {
+      if (icu) {
+        const n = (await icuActivities(addDays(today, -30), today)).length;
+        return { key: "garmin", label, ok: true, info: n ? `Conectado: ${n} actividades en los últimos 30 días.` : "Conectado, pero no hay actividades del último mes. ¿Está enlazado tu reloj en Intervals.icu (Settings → Connections)?" };
+      }
+      await garmin.searchActivities(addDays(today, -7), today, 1);
+      return { key: "garmin", label, ok: true, info: "Conectado." };
+    } catch (e) {
+      const m = (e as Error).message;
+      return { key: "garmin", label, ok: false, info: /40[013]/.test(m) && !icu ? GARMIN_BAD : m };
+    }
+  };
+  const ai = async (): Promise<Check> => {
+    if (!k.gemini) return { key: "ai", label: "Entrenador", ok: false, info: "Falta tu clave de Google." };
+    try {
+      const r = await generate({ system: "Responde solo con la palabra OK.", messages: [{ role: "user", content: "¿Funcionas?" }], maxTokens: 20 });
+      return { key: "ai", label: "Entrenador", ok: !!r, info: "Conectado." };
+    } catch (e) {
+      const m = (e as Error).message;
+      return { key: "ai", label: "Entrenador", ok: false, info: /API key|40[013]/i.test(m) ? "Google rechaza la clave: revisa que esté bien copiada." : /429|quota|cupo|límite/i.test(m) ? "La clave funciona, pero hoy se ha agotado el cupo gratis; mañana se renueva." : `No responde: ${m}` };
+    }
+  };
+  const toWatch = async (): Promise<Check> => {
+    const base = { key: "intervals", label: "Entrenos al reloj", optional: true };
+    if (!(await intervalsEnabled())) return { ...base, ok: false, info: "Sin conectar." };
+    try { await icuActivities(addDays(today, -2), today); return { ...base, ok: true, info: "Conectado con Intervals.icu." }; } catch (e) { return { ...base, ok: false, info: (e as Error).message }; }
+  };
+  out.push(...(await Promise.all([want("garmin") ? watch() : null, want("ai") ? ai() : null, want("intervals") && !icu ? toWatch() : null])).filter((x): x is Check => !!x));
+  return out;
+}
+
+/** Todo, para el dueño: además de sus conexiones, la base de datos, las actualizaciones y la sincronización automática. */
+export async function checkSetup(): Promise<Check[]> {
   const out: Check[] = [];
-
-  const icu = usingIntervals();
-  const missing = ["APP_PASSWORD", "AUTH_SECRET", "CRON_SECRET", "SUPABASE_URL", "SUPABASE_SECRET_KEY", ...(icu ? ["INTERVALS_API_KEY", "INTERVALS_ATHLETE_ID"] : ["GARMIN_API_KEY"]), "GEMINI_API_KEY"].filter((n) => !has(n));
-  out.push({ key: "env", label: "Variables de Vercel", ok: !missing.length, info: missing.length ? `Faltan: ${missing.join(", ")}. Añádelas en Vercel → Settings → Environment Variables y vuelve a publicar (Redeploy).` : "Están todas." });
-
-  // Base de datos
   try {
     const { error } = await db().from("profile").select("id").limit(1);
     if (error) throw new Error(error.message);
-    const { error: e2 } = await db().from("kv").select("key").limit(1);
-    if (e2) throw new Error(e2.message);
     out.push({ key: "db", label: "Base de datos (Supabase)", ok: true, info: "Conectada y con sus tablas." });
   } catch (e) {
     const m = (e as Error).message;
     out.push({ key: "db", label: "Base de datos (Supabase)", ok: false, info: /does not exist|relation|schema cache/i.test(m) ? "Conecta, pero faltan las tablas: ejecuta supabase/schema.sql en el SQL Editor de Supabase." : `No conecta: ${m}. Revisa SUPABASE_URL y SUPABASE_SECRET_KEY.` });
   }
-
-  // Reloj: Garmin directo, o cualquier otro a través de Intervals.icu
-  if (icu) {
-    try {
-      const today = localDate();
-      const n = (await icuActivities(addDays(today, -30), today)).length;
-      out.push({ key: "garmin", label: "Tu reloj (vía Intervals.icu)", ok: true, info: n ? `Conectado: ${n} actividades en los últimos 30 días.` : "Conectado, pero no hay actividades del último mes. ¿Está enlazado tu reloj en Intervals.icu (Settings → Connections)?" });
-    } catch (e) {
-      out.push({ key: "garmin", label: "Tu reloj (vía Intervals.icu)", ok: false, info: (e as Error).message });
-    }
-  } else if (env.hasGarmin()) {
-    try {
-      const today = localDate();
-      await garmin.searchActivities(addDays(today, -7), today, 1);
-      out.push({ key: "garmin", label: "Garmin", ok: true, info: "Conectado: la app puede leer tus entrenos." });
-    } catch (e) {
-      const m = (e as Error).message;
-      out.push({ key: "garmin", label: "Garmin", ok: false, info: /40[13]/.test(m) ? "Garmin rechaza la clave: revisa GARMIN_API_KEY (¿caducada o mal copiada?)." : `No responde: ${m}` });
-    }
-  } else {
-    out.push({ key: "garmin", label: "Garmin", ok: false, info: "Falta GARMIN_API_KEY." });
-  }
-
-  // IA
-  if (opts.ai !== false && has("GEMINI_API_KEY")) {
-    try {
-      const r = await generate({ system: "Responde solo con la palabra OK.", messages: [{ role: "user", content: "¿Funcionas?" }], maxTokens: 20 });
-      out.push({ key: "ai", label: "Entrenador (IA)", ok: !!r, info: "Responde correctamente." });
-    } catch (e) {
-      const m = (e as Error).message;
-      out.push({ key: "ai", label: "Entrenador (IA)", ok: false, info: /API key|40[013]/i.test(m) ? "Google rechaza la clave: revisa GEMINI_API_KEY." : /429|quota|cupo/i.test(m) ? "La clave funciona pero hoy se ha agotado el cupo gratis; prueba mañana." : `No responde: ${m}` });
-    }
-  } else if (!has("GEMINI_API_KEY")) {
-    out.push({ key: "ai", label: "Entrenador (IA)", ok: false, info: "Falta GEMINI_API_KEY." });
-  }
+  out.push(...(await checkKeys()));
 
   // Actualizaciones de la base de datos
   const mig = await runMigrations().catch((e) => ({ applied: 0, pending: 0, error: (e as Error).message, canRun: false }));
@@ -93,7 +90,5 @@ export async function checkSetup(opts: { ai?: boolean } = {}): Promise<Check[]> 
   const recent = cronSeen && Date.now() - Date.parse(cronSeen) < 2 * 3600_000;
   out.push({ key: "cron", label: "Sincronización automática", ok: !!recent, optional: true, info: recent ? "Funciona (cada 20 minutos)." : last ? "Aún no ha llegado ninguna sincronización automática: revisa el paso de supabase/cron.sql." : "Se activa con supabase/cron.sql (puedes hacerlo después)." });
 
-  // Opcionales
-  out.push({ key: "intervals", label: "Entrenos al reloj (Intervals.icu)", ok: intervalsEnabled(), optional: true, info: intervalsEnabled() ? "Conectado." : "Opcional: añade INTERVALS_API_KEY e INTERVALS_ATHLETE_ID para mandar los entrenos al reloj." });
   return out;
 }

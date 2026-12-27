@@ -9,7 +9,7 @@ export const maxDuration = 60;
 // Prueba de SOLO LECTURA de Intervals.icu como fuente (no guarda nada): qué llegaría a la app.
 export async function GET() {
   const today = localDate();
-  const out: Record<string, unknown> = { fuente_actual: dataSource() };
+  const out: Record<string, unknown> = { fuente_actual: (await dataSource()) };
   try {
     const acts = await icuActivities(addDays(today, -21), today);
     out.actividades = acts.length;

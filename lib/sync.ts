@@ -40,7 +40,7 @@ export async function syncGarmin(opts: { analyze?: boolean | "later" } = {}): Pr
     const hints = (plans || []) as PlanHint[];
     const [custom, overrides, template] = await Promise.all([getCustomSports(), getSportOverrides(), getWeekTemplate()]);
     const sportCtx = { custom, overrides, template };
-    const icu = usingIntervals();
+    const icu = (await usingIntervals());
     const list = icu ? await icuActivities(from, today) : asArray(await garmin.searchActivities(from, today, firstRun ? 200 : 50));
     // De la más antigua a la más nueva: el día de carrera hay que saber qué fue antes y qué después
     list.sort((a, b) => String(a.startTimeLocal ?? "").localeCompare(String(b.startTimeLocal ?? "")));
@@ -145,7 +145,7 @@ async function linkToPlan(activityId: number, date: string, sport: string, act: 
 }
 
 export async function syncWellness(from: string, to: string): Promise<number> {
-  if (usingIntervals()) {
+  if ((await usingIntervals())) {
     const rows = await icuWellness(from, to);
     if (rows.length) {
       const { error } = await db().from("wellness_daily").upsert(rows);

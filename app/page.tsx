@@ -1,3 +1,6 @@
+import { IconNext } from "@/components/icons";
+import { currentAccount } from "@/lib/user";
+import { isOldCopy } from "@/lib/multi/moved";
 import { foldRaceDay, partOf } from "@/lib/race-day";
 import { trainingPhase } from "@/lib/coach/workouts";
 import Link from "next/link";
@@ -55,7 +58,7 @@ export default async function Hoy() {
   let streakBase = await kvGet<StreakBase>("streak_base").catch(() => null);
   // Racha que traían de Strava (una sola vez, en las apps de Gabriel y Jaime; semana del 14-dic-2026)
   if (!streakBase) {
-    const seed = ({ "ru-ni-a.vercel.app": 20, "runia-jaime.vercel.app": 39 } as Record<string, number>)[process.env.VERCEL_PROJECT_PRODUCTION_URL || ""];
+    const seed = isOldCopy() ? ({ "runia-jaime.vercel.app": 39 } as Record<string, number>)[process.env.VERCEL_PROJECT_PRODUCTION_URL || ""] : (await currentAccount()).rol === "dueno" ? 20 : 0;
     if (seed) {
       streakBase = { weeks: seed, week: "2026-12-14" };
       await kvSet("streak_base", streakBase).catch(() => null);
@@ -93,6 +96,11 @@ export default async function Hoy() {
             <Link href="/perfil" className="icon-btn" aria-label="Perfil y ajustes"><IconUser /></Link>
           </div>
         </header>
+        {isOldCopy() && (
+          <Link href="/mudanza" className="card between" style={{ flexDirection: "row", alignItems: "center", color: "var(--ink)" }}>
+            <span className="stack" style={{ gap: 2 }}><b>RUNiA se muda</b><span className="small muted">Llévate tus datos a la app nueva</span></span><IconNext />
+          </Link>
+        )}
         <h1 className="h1 display" style={{ marginTop: -6 }}>{greeting()}{profile.name ? `, ${profile.name}` : ""}</h1>
 
         {season && yearsReady.includes(season) && (

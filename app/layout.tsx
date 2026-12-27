@@ -1,6 +1,12 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { getCustomSports } from "@/lib/kvdata";
+import { readSession, SESSION_COOKIE } from "@/lib/auth";
+import { sessionUserId } from "@/lib/user";
+import { kvGet } from "@/lib/db";
+import { homeUrl, isOldCopy } from "@/lib/multi/moved";
 import { customKey, sportVar } from "@/lib/sports";
 
 export const metadata: Metadata = {
@@ -25,8 +31,12 @@ export const viewport: Viewport = {
 const themeScript = `(function(){try{var t=localStorage.getItem('runia-theme');var d=t?t==='dark':window.matchMedia('(prefers-color-scheme: dark)').matches;document.documentElement.dataset.theme=d?'dark':'light';}catch(e){}})();`;
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const old = isOldCopy(), signed = !old && !!readSession((await cookies()).get(SESSION_COOKIE)?.value);
+  // Cookie buena pero cuenta en pausa o con la contraseña cambiada: fuera
+  if (signed && (await sessionUserId().catch(() => "?")) == null) redirect("/salir");
+  const moved = old && !!(await kvGet("mudanza").catch(() => null));
   // Colores de los deportes propios como variables CSS (--sport-…)
-  const custom = await getCustomSports().catch(() => []);
+  const custom = signed || old ? await getCustomSports().catch(() => []) : [];
   const sportCss = custom.length ? `:root{${custom.map((c) => `${sportVar(customKey(c.label))}:${c.color}`).join(";")}}` : "";
   return (
     <html lang="es" suppressHydrationWarning>
@@ -43,7 +53,15 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body>
         {/* La app llega hasta arriba: velo bajo la hora y la batería para que se lean */}
         <div className="statusbar-scrim" aria-hidden="true" />
-        <div className="app">{children}</div>
+        <div className="app">{moved ? (
+          <main className="screen no-tabs" style={{ justifyContent: "center", minHeight: "100dvh" }}>
+            <section className="card">
+              <h1 className="h3 display">RUNiA se ha mudado</h1>
+              <p className="body small" style={{ margin: 0 }}>Tus datos ya están en la app nueva. Ábrela, añádela a tu pantalla de inicio y quita este icono.</p>
+              <a className="btn" href={homeUrl()}>Abrir la app nueva</a>
+            </section>
+          </main>
+        ) : children}</div>
       </body>
     </html>
   );
