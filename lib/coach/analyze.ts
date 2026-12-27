@@ -4,16 +4,19 @@ import { generateJson } from "../ai";
 import { ANALYSIS_INSTRUCTIONS, COACH_SYSTEM } from "./prompts";
 import { activityLine, buildContext } from "./context";
 import type { Activity, Analysis } from "../types";
-import { getBoard, getBoards } from "../kvdata";
+import { raceMeters } from "../predict";
+import { getBoard, getBoards, getEvents } from "../kvdata";
 import type { Split } from "../types";
 import { ensureStreams } from "../streams";
-import { metricsText, sessionShape, Similar } from "../activity-metrics";
+import { metricsText, sessionShape, splitStats, Similar } from "../activity-metrics";
 import { buildSteps } from "../laps";
 import { planStepsFor } from "../queries";
 import { addDays } from "../dates";
 import { forgetLearned, upsertLearned } from "./notes";
 import { sportLabel } from "../sports";
 import { effortRules } from "./effort";
+import { judgeOf, judgeText, sessionType, splitsNote } from "./judge";
+import type { PlanStep } from "../laps";
 import { blocksText, cleanBlocks } from "../strength";
 import { reportAilment, type AilmentReport } from "./ailments";
 
@@ -28,12 +31,17 @@ export function blamesPace(r: Partial<AnalysisResponse>): boolean {
   return /(?<!\p{L})(fren(o|ó|a|as|aste|ado|azo|ando|ar|arte)(?!\p{L})|afloj|apag(a|á|ó|o|u)|desinfl|baj[oó]n|irregular|aceler|(baj(a|ó|as|aste|ado|ar|ando)|cae[rs]?|ca[ií]ste|cay[oó]|ca[ií]do|perd\p{L}*|pierdes?)\s+(el |de |tu |mucho el |un poco el )?ritmo|(km|kil[oó]metros?) m[aá]s lentos?|m[aá]s lentos? (en|del) (el )?(km|kil))/iu.test(text);
 }
 
-/** Últimas sesiones del mismo tipo y distancia parecida, para comparar. */
-async function similarSessions(a: Activity): Promise<Similar[]> {
-  if (!a.distance_m) return [];
+type PlanRow = { activity_id?: number | null; sport: string; title: string; details: string | null; target: Record<string, unknown> | null };
+const typeOfRun = (name: string | null | undefined, p: PlanRow | undefined, race: boolean, varied = false) =>
+  sessionType({ tipo: p?.target?.tipo, title: p?.title, details: p?.details, name, pasos: Array.isArray(p?.target?.pasos) ? (p.target.pasos as PlanStep[]) : null, planned: !!p, race, varied });
+
+/** Últimas sesiones comparables: distancia parecida y el MISMO tipo de sesión (un rodaje no se compara con unas series). */
+async function similarSessions(a: Activity, type: string): Promise<Similar[]> {
+  const patron = judgeOf(type).patron;
+  if (!a.distance_m || patron === "free") return [];
   const { data } = await db()
     .from("activities")
-    .select("local_date,distance_m,avg_speed,avg_hr")
+    .select("id,name,local_date,distance_m,avg_speed,avg_hr,splits")
     .eq("sport", a.sport)
     .neq("id", a.id)
     .gte("local_date", addDays(a.local_date, -75))
@@ -41,13 +49,20 @@ async function similarSessions(a: Activity): Promise<Similar[]> {
     .gte("distance_m", a.distance_m * 0.7)
     .lte("distance_m", a.distance_m * 1.3)
     .order("start_time", { ascending: false })
-    .limit(4);
-  return ((data || []) as { local_date: string; distance_m: number; avg_speed: number | null; avg_hr: number | null }[]).map((x) => ({
-    date: x.local_date,
-    km: Number(x.distance_m) / 1000,
-    pace: x.avg_speed ? 1000 / x.avg_speed : null,
-    hr: x.avg_hr,
-  }));
+    .limit(16);
+  const rows = (data || []) as { id: number; name: string | null; local_date: string; distance_m: number; avg_speed: number | null; avg_hr: number | null; splits: Split[] | null }[];
+  if (!rows.length) return [];
+  const [{ data: plans }, events] = await Promise.all([
+    db().from("planned_workouts").select("activity_id,sport,title,details,target").in("activity_id", rows.map((r) => r.id)),
+    getEvents(),
+  ]);
+  const same = rows.filter((r) => {
+    const t = typeOfRun(r.name, ((plans || []) as PlanRow[]).find((p) => Number(p.activity_id) === Number(r.id) && p.sport === "running"), events.some((e) => e.date === r.local_date));
+    if (judgeOf(t).patron !== "steady") return t === type;
+    // Sin plan y con km muy desiguales: no se sabe qué fue, no sirve para comparar
+    return patron === "steady" && !(t === "continuo" && (splitStats(r.splits ?? [])?.cv ?? 0) > 7);
+  });
+  return same.slice(0, 4).map((x) => ({ date: x.local_date, km: Number(x.distance_m) / 1000, pace: x.avg_speed ? 1000 / x.avg_speed : null, hr: x.avg_hr }));
 }
 
 /** Resumen de los tramos de carrera de un hybrid/CrossFit: ritmo y FC medios (ponderados por tiempo). */
@@ -105,11 +120,11 @@ export async function analyzeActivity(activityId: number): Promise<Analysis & { 
   if (error || !data) throw new Error("Actividad no encontrada");
   const activity = data as Activity;
   const run = activity.sport === "running";
-  const [ctx, board, similar, history] = await Promise.all([
+  const [ctx, board, history, events] = await Promise.all([
     buildContext({ blindActivityId: activityId, compact: true }),
     getBoard(activityId),
-    run ? similarSessions(activity) : Promise.resolve([]),
     run ? Promise.resolve("") : sportHistory(activity).catch(() => ""),
+    getEvents(),
   ]);
 
   const { data: planned } = await db().from("planned_workouts").select("*").eq("date", activity.local_date);
@@ -120,10 +135,18 @@ export async function analyzeActivity(activityId: number): Promise<Analysis & { 
   const pasos = run ? await planStepsFor(activity).catch(() => null) : null;
   const steps = buildSteps(streams?.laps, pasos);
   // El plan enlazado a esta actividad (o el de correr de ese día) y el nombre dicen si llevaba cambios de ritmo
-  const runPlan = (planned || []).filter((p) => p.sport === "running");
+  const runPlan = (planned || []).filter((p) => p.sport === "running" && (p.status !== "skipped" || Number(p.activity_id) === activityId));
   const shape = run ? sessionShape({ splits: activity.splits, pasos, steps, series: streams?.series ?? null, text: [activity.name, activity.user_note, ...runPlan.map((p) => `${p.title} ${p.details ?? ""}`)].join(" ") }) : null;
+  // Qué tipo de sesión era y cómo se juzga
+  const mine = ((runPlan.find((p) => Number(p.activity_id) === activityId) ?? runPlan[0]) ?? undefined) as PlanRow | undefined;
+  const race = run && events.some((e) => { const m = raceMeters(e.distance, e.name); return e.date === activity.local_date && (m ? (activity.distance_m ?? 0) >= m * 0.8 : (activity.distance_m ?? 0) > 2500); });
+  const type = run ? typeOfRun(activity.name, mine, race, shape?.varied) : null;
+  const pattern = type ? judgeOf(type).patron : null;
+  if (shape && (pattern === "race" || pattern === "free")) shape.varied = false; // en una carrera sí se mira el reparto
+  const similar = run ? await similarSessions(activity, type!).catch(() => []) : [];
   const metrics = metricsText({
     shape,
+    pattern,
     sport: activity.sport,
     series: streams?.series ?? null,
     zones: streams?.zones ?? null,
@@ -141,7 +164,7 @@ export async function analyzeActivity(activityId: number): Promise<Analysis & { 
     messages: [
       {
         role: "user",
-        content: `CONTEXTO:\n${ctx.text}\n\n## ACTIVIDAD A ANALIZAR\n${activityLine(activity, board, { blind: true, noSplits: !!shape?.varied })}\n\n## MÉTRICAS CALCULADAS (exactas)\n${metrics}${history ? `\n\n## SUS ÚLTIMAS SESIONES DE ${sportLabel(activity.sport).toUpperCase()} (para comparar)\n${history}` : ""}\n\n## PLANIFICADO ESE DÍA\n${plannedText}\n\n${effortRules(activity.sport, sportLabel(activity.sport))}\n\n${ANALYSIS_INSTRUCTIONS}${DEEP.has(activity.sport) ? "" : `\n\nOJO: esta actividad es de ${sportLabel(activity.sport)}, no de running. Haz un análisis CORTO (cada campo en 1-2 frases, "claves" con 2-3 puntos como mucho): intensidad y carga por la FC y la duración, y qué le aporta. No propongas suavizar los próximos entrenos por esto salvo que haya un choque claro. No analices técnica ni ritmos de ese deporte.`}`,
+        content: `CONTEXTO:\n${ctx.text}\n\n## ACTIVIDAD A ANALIZAR\n${activityLine(activity, board, { blind: true, noSplits: !!shape?.varied, splitsNote: type ? splitsNote(type) : "" })}\n\n## MÉTRICAS CALCULADAS (exactas)\n${metrics}${history ? `\n\n## SUS ÚLTIMAS SESIONES DE ${sportLabel(activity.sport).toUpperCase()} (para comparar)\n${history}` : ""}\n\n## PLANIFICADO ESE DÍA\n${plannedText}\n\n${judgeText(activity.sport, type)}\n\n${effortRules(activity.sport, sportLabel(activity.sport))}\n\n${ANALYSIS_INSTRUCTIONS}${DEEP.has(activity.sport) ? "" : `\n\nOJO: esta actividad es de ${sportLabel(activity.sport)}, no de running. Haz un análisis CORTO (cada campo en 1-2 frases, "claves" con 2-3 puntos como mucho): intensidad y carga por la FC y la duración, y qué le aporta. No propongas suavizar los próximos entrenos por esto salvo que haya un choque claro. No analices técnica ni ritmos de ese deporte.`}`,
       },
     ],
     maxTokens: 3500,
@@ -149,13 +172,14 @@ export async function analyzeActivity(activityId: number): Promise<Analysis & { 
     slow: true,
   });
 
-  // Última comprobación: en una sesión con cambios de ritmo, que no haya tomado una recuperación por un bajón
-  if (shape?.varied && Date.now() - started < 130_000 && blamesPace(result)) {
+  // Última comprobación: donde el ritmo cambia a propósito, que no haya tomado por un fallo lo que se le pedía
+  const uneven = pattern === "varied" || pattern === "hills" || pattern === "progressive" || pattern === "blocks" || pattern === "free" || !!shape?.varied;
+  if (run && uneven && Date.now() - started < 130_000 && blamesPace(result)) {
     const fixed = await generateJson<AnalysisResponse>({
       system: COACH_SYSTEM,
       messages: [{
         role: "user",
-        content: `Este análisis tuyo es de una sesión con CAMBIOS DE RITMO (fartlek, series, rectas…). Repásalo y corrige SOLO las frases que tomen por un fallo ir más lento en una recuperación, en el calentamiento o en el enfriamiento, o más rápido en la parte fuerte, y las que hablen de irregularidad o de caída de ritmo comparando km con km. Quítalas o cámbialas por algo que sí se sostenga con los datos. Lo que compare repeticiones fuertes entre sí es válido: déjalo. El resto, igual.\n\n## DATOS\n${metrics}\n\n## PLANIFICADO ESE DÍA\n${plannedText}\n\n## TU ANÁLISIS\n${JSON.stringify(result)}\n\nDevuelve SOLO el JSON completo, con los mismos campos.`,
+        content: `Repasa este análisis tuyo de una sesión en la que el ritmo cambia A PROPÓSITO. Léelo y corrige SOLO las frases que tomen por un fallo ir más lento en una recuperación, en una bajada, en el calentamiento o en el enfriamiento, o más rápido en la parte fuerte o al final de un progresivo, y las que hablen de irregularidad o de caída de ritmo comparando km con km. Quítalas o cámbialas por algo que sí se sostenga con los datos. Lo que compare repeticiones fuertes entre sí es válido: déjalo. El resto, igual.\n\n${judgeText(activity.sport, type)}\n\n## DATOS\n${metrics}\n\n## PLANIFICADO ESE DÍA\n${plannedText}\n\n## TU ANÁLISIS\n${JSON.stringify(result)}\n\nDevuelve SOLO el JSON completo, con los mismos campos.`,
       }],
       maxTokens: 3500,
       thinking: "medium",

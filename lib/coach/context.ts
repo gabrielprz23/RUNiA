@@ -1,5 +1,5 @@
 import "server-only";
-import { isVaried } from "../activity-metrics";
+import { sessionType, splitsNote } from "./judge";
 import type { PlanStep } from "../laps";
 import { db } from "../db";
 import { addDays, DAY_NAMES, localDate, localTime, weekStart, weekdayIndex } from "../dates";
@@ -26,7 +26,7 @@ export interface CoachContext {
   refs: Map<string, string>; // "p1" → uuid del entreno planificado
 }
 
-export function activityLine(a: Activity, board?: Parameters<typeof normalizeParts>[0] & { notas?: string | null } | null, opts: { blind?: boolean; varied?: boolean; noSplits?: boolean } = {}): string {
+export function activityLine(a: Activity, board?: Parameters<typeof normalizeParts>[0] & { notas?: string | null } | null, opts: { blind?: boolean; splitsNote?: string; noSplits?: boolean } = {}): string {
   const parts = [
     `${a.local_date} (${DAY_NAMES[weekdayIndex(a.local_date)]}) ${localTime(a.start_time)}`,
     SPORT_LABEL[a.sport] ?? a.sport,
@@ -52,8 +52,8 @@ export function activityLine(a: Activity, board?: Parameters<typeof normalizePar
         "tramos de carrera entre estaciones: " +
           a.splits.map((s) => `${s.n}) ${km(s.distance_m, 2)} km en ${clock(s.duration_s)} a ${pace(s.distance_m / s.duration_s)}/km${s.avg_hr ? ` FC ${s.avg_hr}${s.max_hr ? `/${s.max_hr}` : ""}` : ""}`).join("; "),
       );
-    } else {
-      parts.push((opts.varied ? "parciales por km (sesión con cambios de ritmo: los km lentos llevan las recuperaciones que tocaban, no son bajones): " : "parciales por km: ") + a.splits.map((s) => `${s.n}:${pace(s.distance_m / s.duration_s)}${s.avg_hr ? `@${s.avg_hr}` : ""}`).join(" "));
+    } else if (a.sport === "running") {
+      parts.push(`parciales por km${opts.splitsNote ?? ""}: ` + a.splits.map((s) => `${s.n}:${pace(s.distance_m / s.duration_s)}${s.avg_hr ? `@${s.avg_hr}` : ""}`).join(" "));
     }
   }
   return parts.filter(Boolean).join(" · ");
@@ -156,15 +156,16 @@ export async function buildContext(opts: { focusWeek?: string; messages?: number
     .map((p) => lineOf.get(p.id)!);
   // Actividades: en compacto, detalle de los últimos 7 días y una línea corta del resto (la que se analiza va aparte)
   const detailFrom = addDays(today, -7);
-  // Sesiones que llevaban series, fartlek o rectas: sus km lentos son recuperaciones
-  const variedRun = (a: Activity) => {
-    if (a.sport !== "running") return false;
-    const linked = plan.filter((p) => p.activity_id === a.id), ps = linked.length ? linked : plan.filter((p) => p.date === a.local_date && p.sport === "running");
-    return isVaried([a.name, ...ps.map((p) => `${p.title} ${p.details ?? ""}`)].join(" "), ps.flatMap((p) => (Array.isArray(p.target?.pasos) ? (p.target.pasos as PlanStep[]) : [])));
+  // Junto a los parciales, qué tipo de sesión era: en un fartlek o un progresivo, los km desiguales son lo pedido
+  const noteOf = (a: Activity) => {
+    if (a.sport !== "running") return "";
+    const linked = plan.filter((p) => p.activity_id === a.id), p = linked[0] ?? plan.find((x) => x.date === a.local_date && x.sport === "running");
+    const race = events.some((e) => e.date === a.local_date && (a.distance_m ?? 0) > 2500);
+    return splitsNote(sessionType({ tipo: p?.target?.tipo, title: p?.title, details: p?.details, name: a.name, pasos: Array.isArray(p?.target?.pasos) ? (p.target.pasos as PlanStep[]) : null, planned: !!p, race }));
   };
   const actLines = acts
     .filter((a) => !(opts.compact && a.id === opts.blindActivityId))
-    .map((a) => (opts.compact && a.local_date < detailFrom ? briefLine(a) : activityLine(a, boards.get(a.id), { blind: a.id === opts.blindActivityId, varied: variedRun(a) })));
+    .map((a) => (opts.compact && a.local_date < detailFrom ? briefLine(a) : activityLine(a, boards.get(a.id), { blind: a.id === opts.blindActivityId, splitsNote: noteOf(a) })));
   // En el chat: lo que le dijiste en los análisis de los últimos días (para poder hablar de ellos y corregirlos)
   const analysisLines = opts.compact ? [] : acts
     .filter((a) => a.analysis && a.local_date >= addDays(today, -4))

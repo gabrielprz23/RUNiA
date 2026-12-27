@@ -67,6 +67,6 @@ export async function planStepsFor(a: Pick<Activity, "id" | "local_date">): Prom
   const { data: linked } = await db().from("planned_workouts").select("*").eq("activity_id", a.id);
   const fromLinked = pick(linked as PlannedWorkout[] | null);
   if (fromLinked) return fromLinked;
-  const { data: sameDay } = await db().from("planned_workouts").select("*").eq("date", a.local_date).eq("sport", "running");
+  const { data: sameDay } = await db().from("planned_workouts").select("*").eq("date", a.local_date).eq("sport", "running").neq("status", "skipped");
   return pick(sameDay as PlannedWorkout[] | null);
 }

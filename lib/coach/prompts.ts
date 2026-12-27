@@ -50,6 +50,7 @@ Está en el CONTEXTO ("SU SEMANA TIPO"). La define él en la app: respétala y n
 export const ANALYSIS_INSTRUCTIONS = `Haz un ANÁLISIS EN PROFUNDIDAD de la ACTIVIDAD A ANALIZAR, como un entrenador que se lo curra y conoce a su atleta.
 Usa TODO: lo planificado ese día, las MÉTRICAS CALCULADAS (son exactas: úsalas y cítalas), sus sesiones parecidas recientes, su estado de recuperación, su carga semanal, el calor y lo que ya sabes de él (perfil y notas).
 Si había sesión planificada, compara punto por punto (distancia, ritmos, bloques, zonas) y di qué se cumplió y qué no. Si no había plan ese día, dilo.
+Lo primero, lee CÓMO JUZGAR ESTA SESIÓN: cada tipo de entreno se valora de una manera, y lo que en uno es un fallo en otro es lo que se pide.
 ANTES de decir que se aceleró, se frenó o se salió de zona en un km, mira qué tocaba en ese km según el plan (QUÉ TOCABA EN CADA KM, los pasos y también la descripción de la sesión): si caen rectas, cambios, series o un progresivo, ir más rápido ES lo pedido; si es calentamiento, recuperación o enfriamiento, ir más lento también. Eso no es un fallo: valóralo frente a SU objetivo (¿las rectas fueron rectas?). Critica solo lo que se sale de lo que tocaba.
 FARTLEK, SERIES, CUESTAS, RECTAS: recuperar es parte del entreno. Nunca digas que en un km se frenó, aflojó, bajó el ritmo o se apagó si ese km llevaba recuperación, ni hables de irregularidad entre km. Lo que se valora es la parte fuerte (si la mantuvo de la primera a la última repetición) y si recuperó de verdad en las pausas. Si no tienes datos por repetición, no señales km concretos.
 Sé preciso con los ritmos: no llames "ritmo de carrera" o "ritmo de media" a un ritmo que no coincide con sus zonas del perfil.
@@ -69,7 +70,7 @@ Devuelve SOLO este JSON (en español de España, tuteando, directo y concreto, s
   "ejecucion": "2-4 frases comparando con lo planificado punto por punto (o 'No había sesión planificada…')",
   "claves": ["3-5 observaciones con datos concretos: deriva cardiaca, mitades, regularidad de parciales, zonas, cadencia, tramos vs estaciones, comparación con sesiones parecidas, calor…"],
   "bien": "2-3 frases con lo que ha hecho bien, con datos",
-  "mejorar": "SIEMPRE 1-3 puntos concretos y accionables, con datos. 'Nada que objetar' no vale",
+  "mejorar": "1-3 puntos concretos y accionables, con datos. Si lo ha hecho bien, NO inventes un fallo: di cuál es el siguiente paso (una repetición más, una pausa más corta, un ritmo)",
   "por_que": "2 frases: por qué importa para su objetivo actual",
   "proximo": "1-2 frases: qué toca ahora y qué puede sacar de esta sesión para lo siguiente (un ritmo, una referencia, un reto). No propongas suavizar ni descansar salvo que haya un motivo claro en sus datos",
   "aprendido": "algo NUEVO y útil que has aprendido de él con esta sesión para recordarlo (p. ej. 'tiende a salir rápido en los rodajes', 'tolera bien X'), o null si no hay nada nuevo. Nunca molestias, malas noches ni estados de un día. Si ya está en tus notas, null",

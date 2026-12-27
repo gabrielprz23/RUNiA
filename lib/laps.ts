@@ -14,12 +14,15 @@ export interface StepRow {
   avg_hr: number | null;
   max_hr: number | null;
   speed: number | null;
+  step?: number | null;           // paso del entreno al que pertenece
   parts: Lap[];                   // vueltas de dentro (solo si hay más de una)
 }
 
 export interface StepsView {
   rows: StepRow[];
   series: { count: number; speed: number | null; avg_hr: number | null } | null;
+  /** Si las series no son todas iguales (escalera, 100 y 400…), la media por grupos. */
+  groups?: { count: number; label: string; speed: number | null; avg_hr: number | null }[] | null;
 }
 
 const lower = (s?: string) => (s ?? "").toLowerCase();
@@ -30,6 +33,18 @@ function targetOf(obj?: string | null): string | null {
   return m[2] ? `${m[1]}-${m[2]}` : m[1];
 }
 
+const REST_TIPO = ["recuperacion", "descanso"];
+const midPace = (o?: string | null) => { const m = (o ?? "").match(PACE); if (!m) return null; const f = (x: string) => { const [a, b] = x.split(":").map(Number); return a * 60 + b; }; return m[2] ? (f(m[1]) + f(m[2])) / 2 : f(m[1]); };
+/** Dentro de una repetición: ¿este paso es la parte suave? Lo dice su tipo o, si van dos "carrera" seguidas (fuerte/suave), su objetivo. */
+export function isEasyStep(s: PlanStep, group: PlanStep[]): boolean {
+  const t = lower(s.tipo);
+  if (REST_TIPO.includes(t)) return true;
+  if (!group.some((x) => x !== s && !REST_TIPO.includes(lower(x.tipo)))) return false; // es la única parte que se corre
+  if (t === "rodaje" || /suave|trote|trotando|f[aá]cil|c[oó]modo|andando|caminando|recupera|\bz[12]\b/i.test(s.objetivo ?? "")) return true;
+  const mine = midPace(s.objetivo), best = Math.min(...group.map((x) => midPace(x.objetivo) ?? Infinity));
+  return mine != null && mine > best * 1.2; // menos diferencia es otro ritmo de trabajo (p. ej. alternar por encima y por debajo del umbral)
+}
+
 type Template = { tipo: string; inRepeat: boolean; target: string | null };
 
 /** Pasos "distintos" del plan en orden de aparición (dentro de una repetición, cada hijo es uno). */
@@ -37,7 +52,7 @@ function templates(pasos: PlanStep[]): Template[] {
   const out: Template[] = [];
   for (const s of pasos) {
     if (lower(s.tipo) === "repetir" && Array.isArray(s.pasos)) {
-      for (const c of s.pasos) out.push({ tipo: lower(c.tipo), inRepeat: true, target: targetOf(c.objetivo) });
+      for (const c of s.pasos) out.push({ tipo: isEasyStep(c, s.pasos) ? "recuperacion" : lower(c.tipo), inRepeat: true, target: targetOf(c.objetivo) });
     } else {
       out.push({ tipo: lower(s.tipo), inRepeat: false, target: targetOf(s.objetivo) });
     }
@@ -131,7 +146,7 @@ export function buildSteps(laps: LapsData, pasos?: PlanStep[] | null): StepsView
     else if (kind === "rest") name = "Recuperación";
     else if (isSerie) name = `Serie ${++serieN}`;
     else name = plainRuns > 1 ? `Carrera ${++runN}` : "Carrera";
-    return { name, kind, target: t?.target ?? null, ...sum(g.parts), parts: g.parts.length > 1 ? g.parts : [] };
+    return { name, kind, target: t?.target ?? null, step: g.step, ...sum(g.parts), parts: g.parts.length > 1 ? g.parts : [] };
   });
 
   // Lo que se corre después de acabar un paso (p. ej. 80 m tras el enfriamiento) va con ese paso
@@ -146,7 +161,19 @@ export function buildSteps(laps: LapsData, pasos?: PlanStep[] | null): StepsView
   rows.splice(0, rows.length, ...merged);
 
   const series = rows.filter((r) => r.name.startsWith("Serie "));
-  const agg = series.length ? sum(series.flatMap((r) => (r.parts.length ? r.parts : [rowAsLap(r)]))) : null;
+  const lapsOf = (rs: StepRow[]) => sum(rs.flatMap((r) => (r.parts.length ? r.parts : [rowAsLap(r)])));
+  const agg = series.length ? lapsOf(series) : null;
+  // Series de distinta medida no se pueden promediar juntas
+  const near = (x: number, y: number) => Math.abs(x - y) <= Math.max(x, y) * 0.12;
+  const same: StepRow[][] = [];
+  for (const r of series) {
+    const g = same.find(([f]) => f.target === r.target && (f.step === r.step || Math.abs((f.speed ?? 0) - (r.speed ?? 0)) <= (r.speed ?? 0) * 0.07) && (near(f.distance_m, r.distance_m) || near(f.duration_s, r.duration_s)));
+    if (g) g.push(r); else same.push([r]);
+  }
+  if (same.length > 1) {
+    const label = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(m % 1000 < 50 ? 0 : 1)} km` : `${Math.round(m / 10) * 10} m`);
+    return { rows, series: null, groups: same.map((g) => { const x = lapsOf(g); return { count: g.length, label: `${label(x.distance_m / g.length)}${g[0].target ? ` (objetivo ${g[0].target})` : ""}`, speed: x.speed, avg_hr: x.avg_hr }; }) };
+  }
   return { rows, series: agg && series.length > 1 ? { count: series.length, speed: agg.speed, avg_hr: agg.avg_hr } : null };
 }
 
@@ -161,5 +188,6 @@ export function stepsText(view: StepsView): string {
     return [head, ...sub].join("\n");
   });
   if (view.series) lines.push(`Media de las ${view.series.count} series: ${fmtP(view.series.speed)}${view.series.avg_hr ? `, FC ${view.series.avg_hr}` : ""}`);
+  if (view.groups) lines.push(`No todas las series son iguales (distinta medida o distinto ritmo a propósito); compara solo las de cada grupo: ${view.groups.map((g) => `${g.count} de ~${g.label} a ${fmtP(g.speed)}${g.avg_hr ? ` (FC ${g.avg_hr})` : ""}`).join("; ")}.`);
   return lines.join("\n");
 }
