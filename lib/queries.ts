@@ -1,6 +1,6 @@
 import "server-only";
 import { checkSteps } from "./steps-check";
-import { partOf, partOrder } from "./race-day";
+import { isExtra, partOf, partOrder } from "./race-day";
 import { workoutSize } from "./workout-size";
 import { db } from "./db";
 import { addDays } from "./dates";
@@ -52,9 +52,10 @@ export function weekStats(days: DayView[]) {
     .flatMap((d) => d.plans)
     .filter((p) => p.sport === "running")
     .reduce((s, p) => s + (workoutSize(p.target).km ?? 0), 0);
-  const plannedSessions = days.flatMap((d) => d.plans).filter((p) => p.sport !== "descanso").length;
+  const plannedSessions = days.flatMap((d) => d.plans).filter((p) => p.sport !== "descanso" && !isExtra(p)).length;
+  const extras = new Set(days.flatMap((d) => d.plans).filter((p) => isExtra(p) && p.activity_id).map((p) => p.activity_id)); // calentar y soltar en una carrera no son otro entreno
   const totalSeconds = acts.reduce((s, a) => s + Number(a.elapsed_s || a.duration_s || 0), 0);
-  return { runKm, plannedKm, done: acts.length, plannedSessions, totalSeconds };
+  return { runKm, plannedKm, done: acts.filter((a) => !extras.has(a.id)).length, plannedSessions, totalSeconds };
 }
 
 /** Paso a paso planificado de una actividad (la sesión enlazada o, si no, la de running de ese día). */

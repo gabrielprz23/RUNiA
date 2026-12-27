@@ -1,3 +1,4 @@
+import { foldRaceDay, partOf } from "@/lib/race-day";
 import { trainingPhase } from "@/lib/coach/workouts";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -154,9 +155,9 @@ export default async function Hoy() {
               <h2 className="h2 display">Hoy</h2>
               <Link href="/plan#hoy" className="small" style={{ fontWeight: 700 }}>Ver entreno</Link>
             </div>
-            {todayView.plans.map((p) => {
+            {foldRaceDay(todayView.plans).map(({ plan: p, before, after }) => {
               const act = todayView.activities.find((x) => x.id === p.activity_id);
-              return <TodaySummary key={p.id} plan={p} activity={act} heat={heat.get(p.id)} watch={watchFor(p)} missingBoard={!!act && needsBoard(act.sport) && !boards.has(act.id)} />;
+              return <TodaySummary key={p.id} plan={p} activity={act} heat={heat.get(p.id)} watch={watchFor(p)} extras={act ? [] : [before, after].flatMap((x) => (x && !x.activity_id ? [{ plan: x, watch: watchFor(x) }] : []))} missingBoard={!!act && needsBoard(act.sport) && !boards.has(act.id)} />;
             })}
           </section>
         )}
@@ -273,7 +274,7 @@ function WeekBars({ days, today }: { days: import("@/lib/queries").DayView[]; to
 }
 
 /** El entreno de hoy de un vistazo. La explicación completa está en Plan. */
-function TodaySummary({ plan, activity, heat, watch, missingBoard }: { plan: PlannedWorkout; activity?: Activity; heat?: HeatAdvice; watch?: { id: string; sentAt: string | null; failed?: boolean } | null; missingBoard?: boolean }) {
+function TodaySummary({ plan, activity, heat, watch, missingBoard, extras = [] }: { extras?: { plan: PlannedWorkout; watch: { id: string; sentAt: string | null; failed?: boolean } | null }[]; plan: PlannedWorkout; activity?: Activity; heat?: HeatAdvice; watch?: { id: string; sentAt: string | null; failed?: boolean } | null; missingBoard?: boolean }) {
   const t = (plan.target || {}) as { distancia_km?: number; duracion_min?: number; ritmo?: string; zona?: string; pasos?: never[] };
   const done = plan.status === "done" || !!activity;
   const rest = plan.sport === "descanso";
@@ -322,7 +323,20 @@ function TodaySummary({ plan, activity, heat, watch, missingBoard }: { plan: Pla
         </div>
       )}
       {!done && paceLine && <span className="small muted" style={{ marginTop: -4 }}>Ritmo <b style={{ color: "var(--ink)", fontVariantNumeric: "tabular-nums" }}>{paceLine}</b></span>}
-      {!done && <WorkoutGraph steps={t.pasos} />}
+      {!done && (partOf(plan) !== "carrera" || (t.pasos?.length ?? 0) > 1) && <WorkoutGraph steps={t.pasos} />}
+      {!done && extras.length > 0 && (
+        <div className="stack" style={{ gap: 0 }}>
+          {extras.map((x) => {
+            const mins = minText(workoutSize(x.plan.target));
+            return (
+              <div key={x.plan.id} className="between" style={{ borderTop: "1px solid var(--border)", padding: "6px 0", minHeight: 48, flexWrap: "wrap", marginRight: -8 }}>
+                <span className="small"><b>{x.plan.title}</b>{mins && <span className="muted"> · {mins}</span>}</span>
+                {x.watch && <SendToWatch id={x.watch.id} sentAt={x.watch.sentAt} failed={x.watch.failed} />}
+              </div>
+            );
+          })}
+        </div>
+      )}
       {!done && blocks && (
         <div className="stack" style={{ gap: 8 }}>
           <div aria-hidden="true" style={{ display: "flex", gap: 3 }}>

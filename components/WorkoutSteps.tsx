@@ -60,14 +60,26 @@ export function WorkoutGraph({ steps, height = 56 }: { steps?: Step[] | null; he
   );
 }
 
-/** La sesión paso a paso, tal cual se mete en Garmin Connect. */
-export default function WorkoutSteps({ steps, watch }: { steps?: Step[] | null; watch?: { id: string; sentAt: string | null; failed?: boolean } | null }) {
+/** La sesión paso a paso, tal cual se mete en Garmin Connect. Con `title`, una de las partes del día de carrera. */
+export default function WorkoutSteps({ steps, watch, title }: { steps?: Step[] | null; watch?: { id: string; sentAt: string | null; failed?: boolean } | null; title?: string }) {
   if (!Array.isArray(steps) || !steps.length) return null;
   steps = normalizeSteps(steps);
+  const one = title && steps.length === 1 && !steps[0].pasos ? steps[0] : null;
+  if (one) return (
+    <div className="inset" style={{ gap: 10 }}>
+      <div className="between" style={{ flexWrap: "wrap", gap: 6 }}>
+        <div className="stack" style={{ gap: 4 }}>
+          <span className="label">{title}</span>
+          <span className="small"><b>{one.distancia || one.duracion || "hasta pulsar vuelta"}</b>{one.objetivo && <span className="muted"> · {one.objetivo}</span>}</span>
+        </div>
+        {watch && <SendToWatch id={watch.id} sentAt={watch.sentAt} failed={watch.failed} />}
+      </div>
+    </div>
+  );
   return (
     <div className="inset" style={{ gap: 10 }}>
       <div className="between" style={{ flexWrap: "wrap", gap: 6 }}>
-        <span className="label">Paso a paso</span>
+        <span className="label">{title ?? "Paso a paso"}</span>
         {watch && <SendToWatch id={watch.id} sentAt={watch.sentAt} failed={watch.failed} />}
       </div>
       <div aria-hidden="true" style={{ display: "flex", gap: 3 }}>

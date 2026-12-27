@@ -1,3 +1,4 @@
+import { foldRaceDay, partOf } from "@/lib/race-day";
 import { FAMILY_LABEL, workoutById } from "@/lib/coach/workouts";
 import Link from "next/link";
 import TabBar from "@/components/TabBar";
@@ -141,9 +142,10 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
                 <div className="stack-md" style={{ flex: 1, gap: 8, minWidth: 0, paddingBottom: i < days.length - 1 ? 18 : 0 }}>
                   <span className="label" style={{ color: isToday ? "var(--accent-ink)" : "var(--muted)" }}>{DAY_ABBR[i]} {Number(d.date.slice(8))}{isToday ? " · hoy" : ""}</span>
                   {d.plans.length === 0 && unplannedActs.length === 0 && <div className="session"><span className="session-title">{hasPlan ? "Descanso" : <span className="muted">Sin plan</span>}</span></div>}
-                  {d.plans.map((p) => (
-                    <PlanItem key={p.id} plan={p} activity={d.activities.find((a) => a.id === p.activity_id)} heat={heat.get(p.id)} watch={watchFor(p)} open={isToday} />
-                  ))}
+                  {foldRaceDay(d.plans).map(({ plan: p, before, after }) => {
+                    const part = (x: PlannedWorkout | null) => (x ? <RacePart plan={x} activity={d.activities.find((a) => a.id === x.activity_id)} watch={watchFor(x)} raceDone={p.status !== "planned" && p.status !== "changed"} /> : null);
+                    return <PlanItem key={p.id} plan={p} activity={d.activities.find((a) => a.id === p.activity_id)} heat={heat.get(p.id)} watch={watchFor(p)} open={isToday} before={part(before)} after={part(after)} />;
+                  })}
                   {unplannedActs.map((a) => (
                     <Link key={a.id} href={`/actividades/${a.id}`} className="session" style={{ color: "var(--ink)" }}>
                       <span className="session-title">{a.name || SPORT_LABEL[a.sport]} <span className="xs muted">(fuera de plan)</span></span>
@@ -184,7 +186,21 @@ function actSummary(a: Activity): string {
   return parts.join(" · ");
 }
 
-function PlanItem({ plan, activity, heat, watch, open }: { plan: PlannedWorkout; activity?: Activity; heat?: HeatAdvice; watch?: { id: string; sentAt: string | null; failed?: boolean } | null; open?: boolean }) {
+/** Calentamiento o enfriamiento de una carrera: su recuadro, con su propio envío al reloj. Si no lo hace, no pasa nada. */
+function RacePart({ plan, activity, watch, raceDone }: { plan: PlannedWorkout; activity?: Activity; watch: { id: string; sentAt: string | null; failed?: boolean } | null; raceDone: boolean }) {
+  if (activity) return (
+    <Link href={`/actividades/${activity.id}`} className="inset" style={{ color: "var(--ink)" }}>
+      <span className="between"><span className="label">{plan.title}</span><IconCheck color="var(--ok)" /></span>
+      <span className="small muted">{actSummary(activity)}</span>
+    </Link>
+  );
+  if (raceDone) return null;
+  const pasos = (plan.target as { pasos?: never[] } | null)?.pasos;
+  if (!pasos?.length) return plan.details ? <div className="inset" style={{ gap: 4 }}><span className="label">{plan.title}</span><span className="small">{plan.details}</span></div> : null;
+  return <WorkoutSteps steps={pasos} watch={watch} title={plan.title} />;
+}
+
+function PlanItem({ plan, activity, heat, watch, open, before, after }: { before?: React.ReactNode; after?: React.ReactNode; plan: PlannedWorkout; activity?: Activity; heat?: HeatAdvice; watch?: { id: string; sentAt: string | null; failed?: boolean } | null; open?: boolean }) {
   const color = sportColor(plan.sport);
   const status = plan.status;
   const blocks = plan.sport === "fuerza" ? cleanBlocks((plan.target as { bloques?: unknown } | null)?.bloques) : null;
@@ -213,7 +229,9 @@ function PlanItem({ plan, activity, heat, watch, open }: { plan: PlannedWorkout;
             {plan.details && <p className="body small">{plan.details}</p>}
             {!activity && (plan.target as { zapatilla?: string } | null)?.zapatilla && <p className="small muted" style={{ margin: 0 }}>Zapatillas: <b style={{ color: "var(--ink)" }}>{(plan.target as { zapatilla?: string }).zapatilla}</b></p>}
             {!activity && (() => { const t = plan.target as { parte?: string; ritmo?: string | null; pasos?: unknown[] } | null; return t?.parte === "carrera" && t.ritmo && !t.pasos?.length ? <p className="small muted" style={{ margin: 0 }}>Ritmo: <b style={{ color: "var(--ink)" }}>{t.ritmo}</b></p> : null; })()}
-            {!activity && <WorkoutSteps steps={(plan.target as { pasos?: never[] } | null)?.pasos} watch={watch} />}
+            {before}
+            {!activity && <WorkoutSteps steps={(plan.target as { pasos?: never[] } | null)?.pasos} watch={watch} title={partOf(plan) === "carrera" ? "Carrera" : undefined} />}
+            {after}
             {blocks && <StrengthSession blocks={blocks} />}
             {!activity && heat?.text && <div className="note">{heat.text}</div>}
             {(() => { const w = workoutById((plan.target as { tipo?: string } | null)?.tipo); return w ? <span className="xs muted">Trabaja: <b style={{ color: "var(--ink)" }}>{FAMILY_LABEL[w.familia]}</b> · {w.nombre}</span> : null; })()}

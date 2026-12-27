@@ -147,3 +147,9 @@ export function pickPart<P extends { target?: Target; activity_id?: number | nul
   if ((act.distance_m ?? 0) >= m * 0.7) return open("carrera");
   return raceStart && act.start > raceStart ? open("enfriamiento") : open("calentamiento");
 }
+
+/** Para las pantallas: el día de carrera es UNA sesión (la carrera) con su calentamiento y su enfriamiento dentro. */
+export function foldRaceDay<P extends { target?: Target; status?: string }>(plans: P[]): { plan: P; before: P | null; after: P | null }[] {
+  const race = plans.find((p) => partOf(p) === "carrera"), part = (x: Part) => plans.find((p) => partOf(p) === x && p.status !== "skipped") ?? null;
+  return plans.filter((p) => !race || !isExtra(p)).map((plan) => ({ plan, before: plan === race ? part("calentamiento") : null, after: plan === race ? part("enfriamiento") : null }));
+}
