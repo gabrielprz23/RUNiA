@@ -1,4 +1,5 @@
 "use client";
+import { APP_NAME } from "@/lib/brand";
 import { useEffect, useState } from "react";
 
 function b64ToBytes(b64: string) {
@@ -51,8 +52,8 @@ export default function NotificationsToggle() {
           : state === "off" ? <button className="btn small" onClick={enable}>Activar</button>
           : <span className="small muted">{state === "loading" ? "…" : state === "denied" ? "Bloqueadas" : state === "needs-install" ? "Añádela a inicio" : "No disponible"}</span>}
       </div>
-      {state === "needs-install" && <span className="xs muted">En iPhone solo funcionan si abres RUNiA desde el icono de la pantalla de inicio (Safari → compartir → Añadir a pantalla de inicio).</span>}
-      {state === "denied" && <span className="xs muted">Las has bloqueado. Actívalas en Ajustes del iPhone → Notificaciones → RUNiA.</span>}
+      {state === "needs-install" && <span className="xs muted">En iPhone solo funcionan si abres {APP_NAME} desde el icono de la pantalla de inicio (Safari → compartir → Añadir a pantalla de inicio).</span>}
+      {state === "denied" && <span className="xs muted">Las has bloqueado. Actívalas en Ajustes del iPhone → Notificaciones → {APP_NAME}.</span>}
       {msg && <span className="xs muted">{msg}</span>}
     </div>
   );

@@ -11,8 +11,8 @@ export default function InstallHint() {
   if (!show) return null;
   return (
     <section className="card" style={{ gap: 6 }}>
-      <b>Ponla en tu móvil</b>
-      <span className="small muted" style={{ lineHeight: 1.5 }}>{show === "ios" ? "En Safari, pulsa Compartir → Añadir a pantalla de inicio. Ábrela desde el icono, entra con tu correo y sigue allí." : "En Chrome, menú ⋮ → Añadir a pantalla de inicio. Ábrela desde el icono y sigue allí."}</span>
+      <b>Instalación en el móvil</b>
+      <span className="small muted" style={{ lineHeight: 1.5 }}>{show === "ios" ? "En Safari: Compartir → Añadir a pantalla de inicio. Continúa la configuración desde la app instalada." : "En Chrome: menú ⋮ → Añadir a pantalla de inicio. Continúa la configuración desde la app instalada."}</span>
     </section>
   );
 }

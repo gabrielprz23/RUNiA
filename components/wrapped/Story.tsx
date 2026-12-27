@@ -1,4 +1,5 @@
 "use client";
+import { APP_NAME } from "@/lib/brand";
 import "./wrapped.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -123,7 +124,7 @@ function Share({ story }: { story: Story }) {
     void loadFonts().then(() => {
       if (dead.current || !ref.current) return;
       const c = ref.current.getContext("2d")!; c.setTransform(870 / 390, 0, 0, 870 / 390, 0, 0); drawCard(c, story);
-      cardCanvas(story).toBlob((b) => { if (b && !dead.current) setImage(new File([b], `RUNiA ${story.year}.png`, { type: "image/png" })); }, "image/png");
+      cardCanvas(story).toBlob((b) => { if (b && !dead.current) setImage(new File([b], `${APP_NAME} ${story.year}.png`, { type: "image/png" })); }, "image/png");
     });
     return () => { dead.current = true; };
   }, [story]);

@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import { APP_NAME, APP_TAGLINE } from "@/lib/brand";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getCustomSports } from "@/lib/kvdata";
@@ -10,10 +11,10 @@ import { homeUrl, isOldCopy } from "@/lib/multi/moved";
 import { customKey, sportVar } from "@/lib/sports";
 
 export const metadata: Metadata = {
-  title: "RUNiA",
-  description: "Tu entrenador personal de running",
+  title: APP_NAME,
+  description: APP_TAGLINE,
   manifest: "/manifest.webmanifest",
-  appleWebApp: { capable: true, title: "RUNiA", statusBarStyle: "black-translucent" },
+  appleWebApp: { capable: true, title: APP_NAME, statusBarStyle: "black-translucent" },
   icons: { icon: "/icons/icon-192.png", apple: "/apple-touch-icon.png" },
 };
 
@@ -56,9 +57,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <div className="app">{moved ? (
           <main className="screen no-tabs" style={{ justifyContent: "center", minHeight: "100dvh" }}>
             <section className="card">
-              <h1 className="h3 display">RUNiA se ha mudado</h1>
-              <p className="body small" style={{ margin: 0 }}>Tus datos ya están en la app nueva. Ábrela, añádela a tu pantalla de inicio y quita este icono.</p>
-              <a className="btn" href={homeUrl()}>Abrir la app nueva</a>
+              <h1 className="h3 display">Esta app ha cambiado de dirección</h1>
+              <p className="body small" style={{ margin: 0 }}>Tus datos están en la nueva. Añádela a tu pantalla de inicio y elimina este icono.</p>
+              <a className="btn" href={homeUrl()}>Abrir</a>
             </section>
           </main>
         ) : children}</div>

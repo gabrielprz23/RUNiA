@@ -1,4 +1,5 @@
 // Dibujo en canvas de la animación del año y de la imagen para compartir. Solo navegador.
+import { APP_NAME } from "@/lib/brand";
 import type { ReplayEvent, Story } from "./types";
 
 const INK = "#0B0B0C", WHT = "#F5F5F3", YEL = "#D4F53C", BLU = "#2F45E8", DOTS = { run: WHT, box: "#FF8A3D", third: "#6374FF", other: "#9A9DA3" } as const;
@@ -92,7 +93,7 @@ export function drawCard(c: Ctx, story: Story) {
   c.globalAlpha = 1; c.fillStyle = BLU; c.fillRect(0, 0, 390, 694);
   c.textBaseline = "alphabetic"; c.textAlign = "left"; spacing(c, -0.2);
   c.fillStyle = "#FFFFFF"; c.font = font(700, 18); c.fillText(`${story.name} · ${story.year}`, 30, 74);
-  c.textAlign = "right"; c.font = font(800, 18); c.fillText("RUNiA", 360, 74);
+  c.textAlign = "right"; c.font = font(800, 18); c.fillText(APP_NAME, 360, 74);
   c.textAlign = "left"; c.fillStyle = YEL; c.font = font(900, 50); spacing(c, -2.2);
   story.card.title.split("\n").forEach((l, i) => c.fillText(l, 28, 122 + i * 46));
   const runs = story.events.filter((e) => e.p), cy = 338, k = 0.98, many = runs.length > 120;
@@ -136,5 +137,5 @@ export async function makeVideo(story: Story, onProgress: (p: number) => void, c
     if (i % 6 === 0) { onProgress(i / N); await new Promise((r) => setTimeout(r, 0)); }
   }
   await output.finalize();
-  return new File([target.buffer!], `RUNiA ${story.year}.mp4`, { type: "video/mp4" });
+  return new File([target.buffer!], `${APP_NAME} ${story.year}.mp4`, { type: "video/mp4" });
 }

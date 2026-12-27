@@ -7,9 +7,9 @@ const input = { fontSize: 16 };
 const A = ({ href, children }: { href: string; children: React.ReactNode }) => <a href={href} target="_blank" rel="noreferrer" style={{ fontWeight: 600 }}>{children}</a>;
 
 const HOW: Record<What, React.ReactNode> = {
-  garmin: <><li>Mejor desde un ordenador, entra en <A href="https://connect.garmin.com">connect.garmin.com</A>.</li><li>Busca <b>Personal API Key</b> y pulsa <b>Create Key</b>.</li><li>Elige 1 año de caducidad y cópiala en ese momento: solo se enseña una vez.</li></>,
+  garmin: <><li>Entra en <A href="https://connect.garmin.com">connect.garmin.com</A>, preferiblemente desde un ordenador.</li><li>Busca <b>Personal API Key</b> y pulsa <b>Create Key</b>.</li><li>Selecciona 1 año de caducidad y copia la clave. Solo se muestra una vez.</li></>,
   reloj: <><li>Crea una cuenta en <A href="https://intervals.icu">intervals.icu</A> y conecta tu reloj en <b>Settings → Connections</b>.</li><li>En <b>Settings → Developer Settings</b>, copia tu <b>Athlete ID</b> y crea una <b>API Key</b>.</li></>,
-  ia: <><li>Entra en <A href="https://aistudio.google.com/apikey">aistudio.google.com</A> con tu cuenta de Google. No hace falta ninguna suscripción.</li><li>Pulsa <b>Create API key</b> y cópiala.</li></>,
+  ia: <><li>Entra en <A href="https://aistudio.google.com/apikey">aistudio.google.com</A> con tu cuenta de Google. No requiere suscripción.</li><li>Pulsa <b>Create API key</b> y copia la clave.</li></>,
   intervals: <><li>Crea una cuenta en <A href="https://intervals.icu">intervals.icu</A> y, en <b>Settings → Connections</b>, conecta Garmin y permite subir entrenos.</li><li>En <b>Settings → Developer Settings</b>, copia tu <b>Athlete ID</b> y crea una <b>API Key</b>.</li></>,
 };
 
@@ -28,7 +28,7 @@ export default function KeysForm({ onReady }: { onReady?: (ok: boolean) => void 
   const by = (k: string) => checks.find((c) => c.key === k), watch = by("garmin"), usesIcu = /Intervals/.test(watch?.label ?? "");
   return (
     <>
-      <Box title="Tu reloj" check={watch}>
+      <Box title="Reloj" check={watch}>
         {(open) => <>
           <div className="row" style={{ gap: 8 }}>
             <button type="button" className={`btn small ${other ? "secondary" : ""}`} onClick={() => setOther(false)}>Garmin</button>
@@ -37,8 +37,8 @@ export default function KeysForm({ onReady }: { onReady?: (ok: boolean) => void 
           <KeyInput key={String(other)} what={other ? "reloj" : "garmin"} withId={other} onSaved={(c) => { take(c); open(false); }} />
         </>}
       </Box>
-      <Box title="Tu entrenador" check={by("ai")}>{(open) => <KeyInput what="ia" onSaved={(c) => { take(c); open(false); }} />}</Box>
-      {!usesIcu && watch?.ok && <Box title="Entrenos al reloj" check={by("intervals")} optional>{(open) => <KeyInput what="intervals" withId onSaved={(c) => { take(c); open(false); }} />}</Box>}
+      <Box title="Entrenador" check={by("ai")}>{(open) => <KeyInput what="ia" onSaved={(c) => { take(c); open(false); }} />}</Box>
+      {!usesIcu && watch?.ok && <Box title="Envío de sesiones al reloj" check={by("intervals")} optional>{(open) => <KeyInput what="intervals" withId onSaved={(c) => { take(c); open(false); }} />}</Box>}
     </>
   );
 }
@@ -75,7 +75,7 @@ function KeyInput({ what, withId, onSaved }: { what: What; withId?: boolean; onS
     <form onSubmit={save} className="stack-md" style={{ gap: 12 }}>
       <ol className="small" style={{ margin: 0, paddingLeft: 18, lineHeight: 1.6 }}>{HOW[what]}</ol>
       {withId && <div className="field"><label htmlFor={`id-${what}`}>Athlete ID</label><input id={`id-${what}`} name="id" className="input" style={input} autoCapitalize="none" autoComplete="off" placeholder="i123456" required /></div>}
-      <div className="field"><label htmlFor={`clave-${what}`}>{withId ? "API Key" : "Tu clave"}</label><input id={`clave-${what}`} name="clave" type="password" className="input" style={input} autoCapitalize="none" autoComplete="off" required /></div>
+      <div className="field"><label htmlFor={`clave-${what}`}>{withId ? "API Key" : "Clave"}</label><input id={`clave-${what}`} name="clave" type="password" className="input" style={input} autoCapitalize="none" autoComplete="off" required /></div>
       {err && <span className="error" role="alert">{err}</span>}
       <button className="btn" disabled={busy}>{busy ? "Comprobando…" : "Conectar"}</button>
     </form>

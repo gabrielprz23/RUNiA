@@ -1,3 +1,4 @@
+import { APP_NAME } from "@/lib/brand";
 import Link from "next/link";
 import TabBar from "@/components/TabBar";
 import ThemeToggle from "@/components/ThemeToggle";
@@ -335,7 +336,7 @@ export default async function Perfil() {
                 <span className="small" style={{ fontVariantNumeric: "tabular-nums" }}><b>{claudeSpent.toFixed(2).replace(".", ",")} $</b> <span className="muted">de {claudeMonthlyLimit().toFixed(2).replace(".", ",")} $</span></span>
               </div>
               <div className="progress"><div style={{ width: `${Math.min(100, (claudeSpent / claudeMonthlyLimit()) * 100)}%` }} /></div>
-              <span className="xs muted">Al llegar al tope, RUNiA deja de usar Claude hasta el mes siguiente.</span>
+              <span className="xs muted">Al llegar al tope, {APP_NAME} deja de usar Claude hasta el mes siguiente.</span>
             </div>
           )}
           <div className="between">

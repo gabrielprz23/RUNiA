@@ -98,7 +98,7 @@ export default async function Hoy() {
         </header>
         {isOldCopy() && (
           <Link href="/mudanza" className="card between" style={{ flexDirection: "row", alignItems: "center", color: "var(--ink)" }}>
-            <span className="stack" style={{ gap: 2 }}><b>RUNiA se muda</b><span className="small muted">Llévate tus datos a la app nueva</span></span><IconNext />
+            <span className="stack" style={{ gap: 2 }}><b>Trasladar mi cuenta</b><span className="small muted">Nueva dirección de la app</span></span><IconNext />
           </Link>
         )}
         <h1 className="h1 display" style={{ marginTop: -6 }}>{greeting()}{profile.name ? `, ${profile.name}` : ""}</h1>
