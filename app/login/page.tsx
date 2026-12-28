@@ -12,7 +12,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
           <label htmlFor="password">Contraseña</label>
           <input id="password" name="password" type="password" className="input" autoComplete="current-password" required autoFocus />
         </div>
-        {error && <span className="error" role="alert">Contraseña incorrecta</span>}
+        {error && <span className="error" role="alert">{error === "intentos" ? "Demasiados intentos. Espera 15 minutos." : error === "espera" ? "No se ha podido entrar. Prueba en un minuto." : "Contraseña incorrecta"}</span>}
         <button className="btn">Entrar</button>
       </form>
     </main>
