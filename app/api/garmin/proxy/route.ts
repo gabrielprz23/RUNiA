@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
-import { timingSafeEqual } from "node:crypto";
+import { internalToken, safeEqual } from "@/lib/auth";
 import { garminGetDirect, garminGetBytesDirect } from "@/lib/garmin";
-import { env } from "@/lib/env";
 import { asUser } from "@/lib/user";
 
 // Esta función corre en Washington (iad1, ver vercel.json): desde ahí Garmin sí da el token.
@@ -10,10 +9,7 @@ export const maxDuration = 60;
 export const dynamic = "force-dynamic";
 
 function allowed(request: Request): boolean {
-  const got = Buffer.from(request.headers.get("x-runia-secret") || "");
-  let want: Buffer;
-  try { want = Buffer.from(env.authSecret); } catch { return false; }
-  return got.length === want.length && timingSafeEqual(got, want);
+  try { return safeEqual(request.headers.get("x-runia-secret") || "", internalToken()); } catch { return false; }
 }
 
 /** Comprobación sin datos: en qué región corre esta función. */

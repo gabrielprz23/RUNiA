@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getBoard, saveBoard, getCatalog, Board } from "@/lib/kvdata";
 import { canonicalizeParts } from "@/lib/exercises";
 import { analyzeActivity } from "@/lib/coach/analyze";
+import { safeThumb } from "@/lib/files";
 import { sanitizeParts, runMeters } from "@/lib/board";
 
 export const maxDuration = 300; // el análisis completo puede pasar del minuto
@@ -14,7 +15,7 @@ export async function POST(request: Request) {
   const partes = canonicalizeParts(sanitizeParts(b?.partes), await getCatalog());
   if (!partes.length) return NextResponse.json({ error: "Añade al menos un ejercicio" }, { status: 400 });
   const prev = await getBoard(id);
-  const newThumb = typeof b?.thumb === "string" && b.thumb.startsWith("data:image/") ? b.thumb.slice(0, 200_000) : null;
+  const newThumb = safeThumb(b?.thumb, 200_000);
   const board: Board = {
     partes,
     formato: partes.map((p) => p.nombre).filter(Boolean).join(" + ") || "Entreno",

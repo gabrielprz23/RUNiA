@@ -35,6 +35,9 @@ export function readSession(value: string | undefined | null, now = Date.now()):
 }
 export const sessionCookie = (secure: boolean) => ({ httpOnly: true, secure, sameSite: "lax" as const, path: "/", maxAge: SESSION_DAYS * 86400 });
 
+/** Contraseña entre los propios servidores de la app: derivada, para que la llave maestra no salga nunca. */
+export const internalToken = () => sign("interno", "garmin");
+
 /** Pase corto para una sola cosa (traer los datos desde una copia antigua). */
 export function makePass(purpose: string, id: string, minutes: number, now = Date.now()): string {
   const body = `${id}.${Math.floor(now / 1000) + minutes * 60}`;

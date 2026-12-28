@@ -42,39 +42,49 @@ export class UserError extends Error {}
 function checkNew(email: string, password: string) {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) throw new UserError("Ese correo no parece correcto");
   if (password.length < 8) throw new UserError("La contraseña debe tener al menos 8 caracteres");
+  // Las que se prueban primero: repetidas, seguidas, las de siempre o el propio correo
+  const p = password.toLowerCase(), name = email.split("@")[0];
+  if (/^(.)\1+$/.test(p) || "01234567890123456789".includes(p) || /^(password|contrase[ñn]a|qwerty|iloveyou|tequiero)\W?\d{0,4}$/.test(p) || p === email || (name.length > 4 && p.replace(/\d+$/, "") === name)) throw new UserError("Esa contraseña es demasiado fácil de adivinar");
   if (password.length > 200) throw new UserError("La contraseña es demasiado larga");
 }
 
 // ---------- Entrar ----------
 const WINDOW_MIN = 15, MAX_FAILS = 8;
-async function tooMany(who: string): Promise<boolean> {
-  const since = new Date(Date.now() - WINDOW_MIN * 60_000).toISOString();
-  const { count } = await adminDb().from("intentos").select("quien", { count: "exact", head: true }).eq("quien", who).gte("cuando", since);
-  return (count ?? 0) >= MAX_FAILS;
-}
-async function fail(...who: string[]) {
-  await adminDb().from("intentos").insert(who.map((quien) => ({ quien })));
-  if (Math.random() < 0.05) await adminDb().from("intentos").delete().lt("cuando", new Date(Date.now() - 864e5).toISOString());
+/** Apunta el intento ANTES de comprobar la contraseña (mandar muchos a la vez tampoco sirve) y corta si ya van demasiados. */
+async function attempt(...who: string[]): Promise<{ ok: () => Promise<void> }> {
+  const since = new Date(Date.now() - WINDOW_MIN * 60_000).toISOString(), t = () => adminDb().from("intentos");
+  const over = async (max: number) => (await Promise.all(who.map(async (quien) => {
+    const { count, error } = await t().select("quien", { count: "exact", head: true }).eq("quien", quien).gte("cuando", since);
+    if (error || count == null) throw new Error(error?.message ?? "sin recuento");
+    return count > max;
+  }))).some(Boolean);
+  const stop = new UserError(`Demasiados intentos. Espera ${WINDOW_MIN} minutos.`);
+  if (await over(MAX_FAILS - 1)) throw stop;
+  const { error } = await t().insert(who.map((quien) => ({ quien })));
+  if (error) throw new Error(error.message);
+  if (await over(MAX_FAILS)) throw stop;
+  if (Math.random() < 0.05) await t().delete().lt("cuando", new Date(Date.now() - 864e5).toISOString());
+  return { ok: async () => { await t().delete().in("quien", who); } };
 }
 const huella = (s: string) => createHash("sha256").update(s).digest("hex").slice(0, 32);
 
 export async function login(emailRaw: unknown, password: string, ip: string): Promise<Account> {
-  const email = cleanEmail(emailRaw), who = [`correo:${huella(email)}`, `ip:${huella(ip)}`];
-  if ((await Promise.all([tooMany(who[0]), tooMany(who[1] + ":")])).some(Boolean)) throw new UserError(`Demasiados intentos. Espera ${WINDOW_MIN} minutos.`);
+  const email = cleanEmail(emailRaw), tried = await attempt(`correo:${huella(email)}`, `ip:${huella(ip)}`);
   const { data } = await adminDb().from("cuentas").select("*").eq("email", email).maybeSingle();
   const a = data as Account | null;
-  if (!(await verifyPassword(password, a?.clave_hash)) || !a) { await fail(who[0], who[1] + ":"); throw new UserError("Correo o contraseña incorrectos"); }
+  if (!(await verifyPassword(password, a?.clave_hash)) || !a) throw new UserError("Correo o contraseña incorrectos");
+  await tried.ok();
   if (!a.activa) throw new UserError("Tu acceso está en pausa");
   return a;
 }
 
 /** La primera vez, el dueño pone su correo y una contraseña nueva (demostrando que sabe la de siempre). */
 export async function activateOwner(current: string, emailRaw: unknown, password: string, ip: string): Promise<Account> {
-  const who = `ip:${huella(ip)}:`;
-  if (await tooMany(who)) throw new UserError(`Demasiados intentos. Espera ${WINDOW_MIN} minutos.`);
   const o = await getOwner();
   if (!o || o.clave_hash) throw new UserError("Esta cuenta ya está activada");
-  if (!checkAppPassword(current)) { await fail(who); throw new UserError("Tu contraseña actual no es correcta"); }
+  const tried = await attempt(`activar:${huella(ip)}`, "activar");
+  if (!checkAppPassword(current)) throw new UserError("Tu contraseña actual no es correcta");
+  await tried.ok();
   const email = cleanEmail(emailRaw);
   checkNew(email, password);
   const { data, error } = await adminDb().from("cuentas").update({ email, clave_hash: await hashPassword(password) }).eq("id", o.id).is("clave_hash", null).select("*").maybeSingle();
@@ -85,9 +95,9 @@ export async function activateOwner(current: string, emailRaw: unknown, password
 
 export async function changePassword(id: string, current: string, next: string): Promise<Account> {
   const a = await getAccount(id);
-  const who = `clave:${id}`;
-  if (await tooMany(who)) throw new UserError(`Demasiados intentos. Espera ${WINDOW_MIN} minutos.`);
-  if (!a || !(await verifyPassword(current, a.clave_hash))) { await fail(who); throw new UserError("Tu contraseña actual no es correcta"); }
+  const tried = await attempt(`clave:${id}`);
+  if (!a || !(await verifyPassword(current, a.clave_hash))) throw new UserError("Tu contraseña actual no es correcta");
+  await tried.ok();
   return setPassword(a, next);
 }
 async function setPassword(a: Account, next: string): Promise<Account> {

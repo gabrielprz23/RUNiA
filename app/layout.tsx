@@ -38,7 +38,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const moved = old && !!(await kvGet("mudanza").catch(() => null));
   // Colores de los deportes propios como variables CSS (--sport-…)
   const custom = signed || old ? await getCustomSports().catch(() => []) : [];
-  const sportCss = custom.length ? `:root{${custom.map((c) => `${sportVar(customKey(c.label))}:${c.color}`).join(";")}}` : "";
+  const good = custom.filter((c) => /^#[0-9a-f]{6}$/i.test(c.color)), sportCss = good.length ? `:root{${good.map((c) => `${sportVar(customKey(c.label))}:${c.color}`).join(";")}}` : "";
   return (
     <html lang="es" suppressHydrationWarning>
       <head>

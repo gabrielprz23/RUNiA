@@ -2,13 +2,14 @@ import { NextResponse } from "next/server";
 import { makeSession, SESSION_COOKIE, sessionCookie } from "@/lib/auth";
 import { activateOwner, changePassword, codeFrom, redeemInvite, UserError, type Account } from "@/lib/accounts";
 import { sessionUserId } from "@/lib/user";
+import { clientIp } from "@/lib/attempts";
 import { isOldCopy } from "@/lib/multi/moved";
 
 /** activar: el dueño, la primera vez · invitacion: cuenta nueva o contraseña olvidada · clave: cambiar la contraseña. */
 export async function POST(request: Request, { params }: { params: Promise<{ accion: string }> }) {
   if (isOldCopy()) return NextResponse.json({ error: "No disponible" }, { status: 404 });
   const { accion } = await params, b = await request.json().catch(() => ({}));
-  const ip = (request.headers.get("x-forwarded-for") || "").split(",")[0].trim();
+  const ip = clientIp(request);
   try {
     let a: Account;
     if (accion === "activar") a = await activateOwner(String(b.actual || ""), b.email, String(b.password || ""), ip);

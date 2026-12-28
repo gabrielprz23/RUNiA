@@ -25,7 +25,7 @@ export async function readRows(table: MoveTable, from: number): Promise<{ rows: 
     const s = Buffer.byteLength(JSON.stringify(r));
     if (out.length && size + s > MAX_BYTES) break;
     size += s; used++;
-    if (table !== "kv" || !SKIP_KEYS.includes(String(r.key))) out.push(r);
+    if (table !== "kv" || !(SKIP_KEYS.includes(String(r.key)) || String(r.key).startsWith("intento:"))) out.push(r);
   }
   return { rows: out, next: used < all.length || all.length === PAGE ? from + used : null };
 }

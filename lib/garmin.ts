@@ -1,5 +1,5 @@
 import "server-only";
-import { env } from "./env";
+import { internalToken } from "./auth";
 import { kvGet, kvSet } from "./db";
 import { userKeys } from "./keys";
 import { currentUserId } from "./user";
@@ -101,7 +101,7 @@ function proxyUrl(): string | null {
 async function viaProxy(url: string, body: { path: string; params?: Record<string, string | number>; bytes?: boolean }): Promise<Response> {
   const res = await fetch(url, {
     method: "POST",
-    headers: { "Content-Type": "application/json", "x-runia-secret": env.authSecret, ...(isOldCopy() ? {} : { "x-runia-user": await currentUserId() }) },
+    headers: { "Content-Type": "application/json", "x-runia-secret": internalToken(), ...(isOldCopy() ? {} : { "x-runia-user": await currentUserId() }) },
     body: JSON.stringify(body),
     cache: "no-store",
     signal: AbortSignal.timeout(55000),

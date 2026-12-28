@@ -56,7 +56,7 @@ export default async function Hoy() {
     season ? wrappedYears(today).catch(() => [] as string[]) : Promise.resolve([] as string[]),
   ]);
   let streakBase = await kvGet<StreakBase>("streak_base").catch(() => null);
-  // Racha que traían de Strava (una sola vez, en las apps de Gabriel y Jaime; semana del 14-dic-2026)
+  // Racha que traían de Strava (una sola vez, semana del 14-dic-2026)
   if (!streakBase) {
     const seed = isOldCopy() ? ({ "runia-jaime.vercel.app": 39 } as Record<string, number>)[process.env.VERCEL_PROJECT_PRODUCTION_URL || ""] : (await currentAccount()).rol === "dueno" ? 20 : 0;
     if (seed) {
