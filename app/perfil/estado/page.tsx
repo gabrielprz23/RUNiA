@@ -3,12 +3,13 @@ import { currentAccount } from "@/lib/user";
 import Link from "next/link";
 import TabBar from "@/components/TabBar";
 import { IconBack } from "@/components/icons";
+import { isOldCopy } from "@/lib/multi/moved";
 import { checkSetup } from "@/lib/onboarding";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
 
-/** Estado de la instalación: qué está bien conectado y qué falta (útil para quien monta su propia RUNiA). */
+/** Estado de la instalación: qué está bien conectado y qué falta. */
 export default async function Estado() {
   if ((await currentAccount()).rol !== "dueno") notFound();
   const checks = await checkSetup();
@@ -32,6 +33,7 @@ export default async function Estado() {
             </div>
           ))}
         </section>
+        {!isOldCopy() && <section className="card tight"><div className="between"><span className="body">Copias de seguridad</span><Link href="/perfil/copias" className="small" style={{ fontWeight: 600 }}>Ver</Link></div></section>}
         {sha && (
           <section className="card tight">
             <div className="between small"><span className="muted">Versión</span><b>{sha}</b></div>

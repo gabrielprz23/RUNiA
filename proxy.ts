@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { isLegacySession, makeSession, readSession, SESSION_COOKIE, SESSION_DAYS, sessionCookie } from "./lib/auth";
-import { isOldCopy } from "./lib/multi/moved";
+import { isOldCopy, isOldHome } from "./lib/multi/moved";
 
-const PUBLIC = ["/login", "/salir", "/invitacion/", "/api/login", "/api/cuenta/", "/api/importar", "/api/cron/", "/api/garmin/proxy", "/manifest.webmanifest", "/sw.js", "/maplibre-gl-worker.mjs"];
+const PUBLIC = ["/login", "/direccion", "/salir", "/invitacion/", "/api/login", "/api/cuenta/", "/api/importar", "/api/cron/", "/api/garmin/proxy", "/manifest.webmanifest", "/sw.js", "/maplibre-gl-worker.mjs"];
 
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+  if (isOldHome(request.headers.get("host")) && !pathname.startsWith("/api/") && !/\.\w+$/.test(pathname)) return NextResponse.rewrite(new URL("/direccion", request.url));
   if (PUBLIC.some((p) => pathname === p || (p.endsWith("/") && pathname.startsWith(p)))) return NextResponse.next();
   const cookie = request.cookies.get(SESSION_COOKIE)?.value;
   if (isOldCopy()) {

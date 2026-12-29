@@ -4,6 +4,7 @@ import Intro, { introScript, startupImages } from "@/components/Intro";
 import { APP_NAME, APP_TAGLINE } from "@/lib/brand";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import NewAddress from "@/components/NewAddress";
 import { getCustomSports } from "@/lib/kvdata";
 import { readSession, SESSION_COOKIE } from "@/lib/auth";
 import { sessionUserId } from "@/lib/user";
@@ -56,15 +57,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <Intro />
         {/* La app llega hasta arriba: velo bajo la hora y la batería para que se lean */}
         <div className="statusbar-scrim" aria-hidden="true" />
-        <div className="app">{moved ? (
-          <main className="screen no-tabs" style={{ justifyContent: "center", minHeight: "100dvh" }}>
-            <section className="card">
-              <h1 className="h3 display">Esta app ha cambiado de dirección</h1>
-              <p className="body small" style={{ margin: 0 }}>Tus datos están en la nueva. Añádela a tu pantalla de inicio y elimina este icono.</p>
-              <a className="btn" href={homeUrl()}>Abrir</a>
-            </section>
-          </main>
-        ) : children}</div>
+        <div className="app">{moved ? <NewAddress to={homeUrl()} auto={false} /> : children}</div>
       </body>
     </html>
   );

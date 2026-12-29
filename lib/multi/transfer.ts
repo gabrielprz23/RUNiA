@@ -11,7 +11,7 @@ type Row = Record<string, unknown>;
 const ORDER: Record<MoveTable, string> = { profile: "id", activities: "id", wellness_daily: "date", planned_workouts: "id", messages: "id", kv: "key" };
 const CONFLICT: Partial<Record<MoveTable, string>> = { profile: "user_id", activities: "user_id,id", wellness_daily: "user_id,date", planned_workouts: "id", kv: "user_id,key" };
 /** Cosas de la copia que no valen en otro sitio: avisos del móvil de la app antigua, pases caducables y su propia marca. */
-export const SKIP_KEYS = ["push_subs", "vapid", "garmin_token", "cron_seen", "db_version", "mudanza"];
+export const SKIP_KEYS = ["push_subs", "vapid", "garmin_token", "cron_seen", "db_version", "mudanza", "copia"];
 export const MAX_BYTES = 2_500_000;
 
 /** Filas a partir de una posición, sin pasarse de tamaño. next = null cuando no hay más. */

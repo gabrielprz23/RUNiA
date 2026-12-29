@@ -3,6 +3,7 @@ import { safeEqual } from "@/lib/auth";
 import { env } from "@/lib/env";
 import { runAnalyses, syncGarmin } from "@/lib/sync";
 import { runScheduledJobs } from "@/lib/jobs";
+import { weeklyBackup } from "@/lib/backup";
 import { kvGet, kvSet } from "@/lib/db";
 import { isOnboarded } from "@/lib/onboarding";
 import { keepWrapped } from "@/lib/wrapped/build";
@@ -26,6 +27,7 @@ async function forOne(): Promise<{ error: string | null }> {
     runAnalyses(toAnalyze ?? []).catch(() => null),
     runScheduledJobs().catch((e) => { errores.push(`avisos: ${(e as Error).message}`); }),
   ]);
+  if (!isOldCopy()) await weeklyBackup().catch((e) => console.error("[copia]", (e as Error).message));
   await keepWrapped().catch((e) => console.error("[tu año]", (e as Error).message));
   return { error: errores[0] ?? null };
 }
