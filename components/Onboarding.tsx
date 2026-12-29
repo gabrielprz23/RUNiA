@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import WeekTemplateEditor from "./WeekTemplateEditor";
 import KeysForm from "./KeysForm";
 import InstallHint from "./InstallHint";
-import { APP_INITIAL, APP_NAME, APP_TAGLINE } from "@/lib/brand";
+import { Logo, Wordmark } from "@/components/Brand";
+import { APP_TAGLINE } from "@/lib/brand";
 import type { SportDef, WeekTemplate } from "@/lib/sports";
 import { EMPTY_ONBOARDING, type OnboardingData } from "@/lib/onboarding-data";
 
@@ -109,8 +110,8 @@ function Intro({ onNext }: { onNext: () => void }) {
   return (
     <>
       <div className="stack" style={{ alignItems: "center", gap: 8, marginTop: 24, textAlign: "center" }}>
-        <span className="avatar display" style={{ width: 64, height: 64, fontSize: 26, borderRadius: 18 }}>{APP_INITIAL}</span>
-        <h1 className="h1 display">{APP_NAME}</h1>
+        <Logo size={76} />
+        <h1 style={{ margin: "10px 0 4px" }}><Wordmark /></h1>
         <p className="muted" style={{ margin: 0, lineHeight: 1.5 }}>{APP_TAGLINE}</p>
       </div>
       <section className="card">

@@ -1,0 +1,26 @@
+import { APP_LABEL } from "@/lib/brand";
+import { WORDMARK } from "@/lib/wordmark";
+
+/** El icono de la app: dos barras y el punto. */
+export function Logo({ size = 64 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden="true" style={{ display: "block", flex: "none" }}>
+      <rect width="100" height="100" rx="22.5" fill="#2F45E8" />
+      <g transform="translate(50 49) skewX(-16) translate(-50 -50)">
+        <path d="M20 28h14v46H20zM42 28h14v46H42z" fill="#fff" />
+        <path d="M66 28h14v14H66z" fill="#D4F53C" />
+      </g>
+    </svg>
+  );
+}
+
+/** El nombre dibujado. Los puntos, en lima sobre negro y en azul sobre blanco (el lima ahí no se ve). */
+export function Wordmark({ height = 34 }: { height?: number }) {
+  const { width: w, height: h, letters, dots } = WORDMARK, m = 4;
+  return (
+    <svg role="img" aria-label={APP_LABEL} height={height} width={(height * w) / (h + m)} viewBox={`0 ${-h} ${w} ${h + m}`} style={{ display: "block" }}>
+      <path d={letters} fill="currentColor" />
+      <path d={dots} fill="var(--logo-dot)" />
+    </svg>
+  );
+}

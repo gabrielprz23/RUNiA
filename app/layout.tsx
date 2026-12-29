@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
-import { APP_NAME, APP_TAGLINE } from "@/lib/brand";
+import { APP_LABEL, APP_TAGLINE } from "@/lib/brand";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getCustomSports } from "@/lib/kvdata";
@@ -11,10 +11,10 @@ import { homeUrl, isOldCopy } from "@/lib/multi/moved";
 import { customKey, sportVar } from "@/lib/sports";
 
 export const metadata: Metadata = {
-  title: APP_NAME,
+  title: APP_LABEL,
   description: APP_TAGLINE,
   manifest: "/manifest.webmanifest",
-  appleWebApp: { capable: true, title: APP_NAME, statusBarStyle: "black-translucent" },
+  appleWebApp: { capable: true, title: APP_LABEL, statusBarStyle: "black-translucent" },
   icons: { icon: "/icons/icon-192.png", apple: "/apple-touch-icon.png" },
 };
 

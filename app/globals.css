@@ -9,6 +9,7 @@
   --border-strong: #D5D5CF;
   --track: #E6E6E2;
   --accent: #2F45E8;
+  --logo-dot: #2F45E8;
   --accent-ink: #2F45E8;
   --accent-soft: #E9ECFF;
   --yellow: #D4F53C;
@@ -37,6 +38,7 @@
 }
 
 [data-theme="dark"] {
+  --logo-dot: #D4F53C;
   --bg: #000000;
   --surface: #141517;
   --sunken: #1E1F22;

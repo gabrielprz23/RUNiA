@@ -1,10 +1,10 @@
-import { APP_NAME, APP_TAGLINE } from "@/lib/brand";
+import { APP_LABEL, APP_TAGLINE } from "@/lib/brand";
 
 export const dynamic = "force-static";
 
 const manifest = {
-  "name": APP_NAME,
-  "short_name": APP_NAME,
+  "name": APP_LABEL,
+  "short_name": APP_LABEL,
   "description": APP_TAGLINE,
   "start_url": "/",
   "display": "standalone",
@@ -23,7 +23,7 @@ const manifest = {
       "type": "image/png"
     },
     {
-      "src": "/icons/icon-512.png",
+      "src": "/icons/icon-maskable-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

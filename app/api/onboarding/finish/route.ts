@@ -50,7 +50,7 @@ export async function POST(request: Request) {
     "",
     "EXPERIENCIA (lo que cuenta él)",
     t(d.years) && `- Lleva corriendo: ${t(d.years)}.`,
-    t(d.plan_before) && `- Antes de RUNiA: ${t(d.plan_before)}.`,
+    t(d.plan_before) && `- Antes de esta app: ${t(d.plan_before)}.`,
     marks.length ? `- Sus marcas: ${marks.join(" · ")}.` : "- No ha dado marcas.",
     t(d.other_races) && `- Otras carreras o deporte que ha hecho: ${t(d.other_races)}`,
     "",

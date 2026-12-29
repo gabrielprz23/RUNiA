@@ -1,4 +1,5 @@
-import { APP_INITIAL, APP_NAME, APP_TAGLINE } from "@/lib/brand";
+import { Logo, Wordmark } from "@/components/Brand";
+import { APP_TAGLINE } from "@/lib/brand";
 import AccountForm from "@/components/AccountForm";
 import { getOwner } from "@/lib/accounts";
 import { ensureShared } from "@/lib/migrations";
@@ -14,8 +15,8 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
   return (
     <main className="screen no-tabs" style={{ justifyContent: "center", minHeight: "100dvh" }}>
       <div className="stack" style={{ alignItems: "center", gap: 8, marginBottom: 12 }}>
-        <span className="avatar display" style={{ width: 64, height: 64, fontSize: 26, borderRadius: 18 }}>{APP_INITIAL}</span>
-        <h1 className="h1 display">{APP_NAME}</h1>
+        <Logo size={76} />
+        <h1 style={{ margin: "10px 0 4px" }}><Wordmark /></h1>
         <span className="small muted">{first ? "Activa tu cuenta" : APP_TAGLINE}</span>
       </div>
       {!base.ok ? <section className="card"><span className="body">Estamos actualizando la app. Vuelve a abrirla en un minuto.</span><span className="xs muted">{base.error}</span></section>
