@@ -1,4 +1,4 @@
-import { APP_LABEL } from "@/lib/brand";
+import { APP_NAME } from "@/lib/brand";
 import { WORDMARK } from "@/lib/wordmark";
 
 /** El icono de la app: dos barras y el punto. */
@@ -14,13 +14,13 @@ export function Logo({ size = 64 }: { size?: number }) {
   );
 }
 
-/** El nombre dibujado. Los puntos, en lima sobre negro y en azul sobre blanco (el lima ahí no se ve). */
+/** El nombre dibujado. El brazo de la r, en lima sobre negro y en azul sobre blanco (el lima ahí no se ve). */
 export function Wordmark({ height = 34 }: { height?: number }) {
-  const { width: w, height: h, letters, dots } = WORDMARK, m = 4;
+  const { width: w, height: h, letters, arm } = WORDMARK, m = 4;
   return (
-    <svg role="img" aria-label={APP_LABEL} height={height} width={(height * w) / (h + m)} viewBox={`0 ${-h} ${w} ${h + m}`} style={{ display: "block" }}>
+    <svg role="img" aria-label={APP_NAME} height={height} width={(height * w) / (h + m)} viewBox={`0 ${-h} ${w} ${h + m}`} style={{ display: "block" }}>
+      <path d={arm} fill="var(--logo-dot)" />
       <path d={letters} fill="currentColor" />
-      <path d={dots} fill="var(--logo-dot)" />
     </svg>
   );
 }

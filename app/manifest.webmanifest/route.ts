@@ -1,14 +1,14 @@
-import { APP_LABEL, APP_TAGLINE } from "@/lib/brand";
+import { APP_NAME, APP_TAGLINE } from "@/lib/brand";
 
 export const dynamic = "force-static";
 
 const manifest = {
-  "name": APP_LABEL,
-  "short_name": APP_LABEL,
+  "name": APP_NAME,
+  "short_name": APP_NAME,
   "description": APP_TAGLINE,
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#F4F4F1",
+  "background_color": "#2F45E8",
   "theme_color": "#2F45E8",
   "lang": "es",
   "icons": [

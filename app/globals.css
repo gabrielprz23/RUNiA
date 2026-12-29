@@ -313,3 +313,23 @@ input[type="date"].input::-webkit-date-and-time-value { text-align: left; }
 /* Ejercicios de fuerza: la fila entera se despliega */
 .ex > summary { list-style: none; cursor: pointer; }
 .ex > summary::-webkit-details-marker { display: none; }
+
+/* Apertura de la app (components/Intro.tsx): icono → el punto se une al palo → nombre → la app */
+.intro { display: none; }
+[data-intro] .intro {
+  display: flex; align-items: center; justify-content: center; position: fixed; inset: 0; z-index: 1000; background: #2F45E8;
+  animation: intro-out 0.28s 1.7s ease-in both;
+}
+[data-intro] body { overflow: hidden; }
+.intro path, .intro rect, .intro g { transform-origin: 0 0; }
+.intro-all { animation: intro-all 0.5s 0.68s cubic-bezier(0.65, 0, 0.2, 1) both; }
+.intro-arm { transform-box: fill-box; animation: intro-arm 0.36s 0.36s cubic-bezier(0.6, 0, 0.15, 1) both; }
+.intro-left { animation: intro-left 0.42s 0.84s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.intro-right { animation: intro-right 0.42s 0.84s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.intro-idot { animation: intro-idot 0.32s 0.98s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+@keyframes intro-all { from { transform: var(--intro-start); } to { transform: translate(0, 0) scale(1) translate(0, 0); } }
+@keyframes intro-arm { from { transform: translateX(24.7px) scaleX(0.707); } to { transform: translateX(0) scaleX(1); } }
+@keyframes intro-left { from { opacity: 0; transform: translateX(46px); } to { opacity: 1; transform: none; } }
+@keyframes intro-right { from { opacity: 0; transform: translateX(-46px); } to { opacity: 1; transform: none; } }
+@keyframes intro-idot { from { transform: translate(-13.2px, 46px); } to { transform: none; } }
+@keyframes intro-out { from { opacity: 1; } to { opacity: 0; visibility: hidden; } }

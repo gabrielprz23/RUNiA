@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
-import { APP_LABEL, APP_TAGLINE } from "@/lib/brand";
+import Intro, { introScript, startupImages } from "@/components/Intro";
+import { APP_NAME, APP_TAGLINE } from "@/lib/brand";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getCustomSports } from "@/lib/kvdata";
@@ -11,10 +12,10 @@ import { homeUrl, isOldCopy } from "@/lib/multi/moved";
 import { customKey, sportVar } from "@/lib/sports";
 
 export const metadata: Metadata = {
-  title: APP_LABEL,
+  title: APP_NAME,
   description: APP_TAGLINE,
   manifest: "/manifest.webmanifest",
-  appleWebApp: { capable: true, title: APP_LABEL, statusBarStyle: "black-translucent" },
+  appleWebApp: { capable: true, title: APP_NAME, statusBarStyle: "black-translucent", startupImage: startupImages },
   icons: { icon: "/icons/icon-192.png", apple: "/apple-touch-icon.png" },
 };
 
@@ -42,7 +43,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="es" suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        <script dangerouslySetInnerHTML={{ __html: themeScript + introScript }} />
         {sportCss && <style dangerouslySetInnerHTML={{ __html: sportCss }} />}
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
@@ -52,6 +53,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         />
       </head>
       <body>
+        <Intro />
         {/* La app llega hasta arriba: velo bajo la hora y la batería para que se lean */}
         <div className="statusbar-scrim" aria-hidden="true" />
         <div className="app">{moved ? (

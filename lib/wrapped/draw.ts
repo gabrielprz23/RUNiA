@@ -94,7 +94,7 @@ export function drawCard(c: Ctx, story: Story) {
   c.globalAlpha = 1; c.fillStyle = BLU; c.fillRect(0, 0, 390, 694);
   c.textBaseline = "alphabetic"; c.textAlign = "left"; spacing(c, -0.2);
   c.fillStyle = "#FFFFFF"; c.font = font(700, 18); c.fillText(`${story.name} · ${story.year}`, 30, 74);
-  c.save(); c.translate(360 - WORDMARK.width * 0.155, 74); c.scale(0.155, 0.155); c.fill(new Path2D(WORDMARK.letters)); c.fillStyle = YEL; c.fill(new Path2D(WORDMARK.dots)); c.restore();
+  c.save(); c.translate(360 - WORDMARK.width * 0.155, 74); c.scale(0.155, 0.155); c.fillStyle = YEL; c.fill(new Path2D(WORDMARK.arm)); c.fillStyle = "#FFFFFF"; c.fill(new Path2D(WORDMARK.letters)); c.restore();
   c.textAlign = "left"; c.fillStyle = YEL; c.font = font(900, 50); spacing(c, -2.2);
   story.card.title.split("\n").forEach((l, i) => c.fillText(l, 28, 122 + i * 46));
   const runs = story.events.filter((e) => e.p), cy = 338, k = 0.98, many = runs.length > 120;
