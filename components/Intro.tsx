@@ -5,27 +5,32 @@ import { WORDMARK as M } from "@/lib/wordmark";
 const WIDTH = 232, ZOOM = 2.2;
 
 /** Apertura: el icono en grande, el punto se une al palo para formar la r y aparece el nombre. Es solo CSS (globals.css, .intro);
- *  la app se va cargando debajo. Se ve al abrir la app, no al cambiar de pantalla: lo decide introScript. */
+ *  la app se va cargando debajo. Se ve al abrir la app, no al cambiar de pantalla: lo decide introScript.
+ *  Cada pieza es un elemento suelto y todo está dibujado en grande y se reduce: así lo mueve la gráfica del móvil
+ *  (no da tirones aunque la app esté cargando) y se ve nítido desde el principio. */
 export default function Intro() {
-  const { x, y, width, height } = M.armRect;
-  const start = `translate(${M.center.x}px, ${M.center.y}px) scale(${ZOOM}) translate(${-M.logo.x}px, ${-M.logo.y}px)`;
+  const u = (WIDTH * ZOOM) / M.width, H = M.height + 3, { x, y, width, height } = M.armRect;
+  const piece = (cls: string, d: string) => (
+    <svg className={cls} viewBox={`0 ${-M.height} ${M.width} ${H}`}><path d={d} fill="#fff" /></svg>
+  );
+  const vars = { "--u": `${u}px`, "--end": 1 / ZOOM, "--dx": `${(M.center.x - M.logo.x) * u}px`, "--dy": `${(M.center.y - M.logo.y) * u}px`, width: M.width * u, height: H * u, transformOrigin: `${M.logo.x * u}px ${(M.logo.y + M.height) * u}px` };
+  // El brazo, sin inclinar, colocado por su esquina de arriba (la inclinación se la da el CSS)
+  const arm = { left: (x - 3 + Math.tan((16 * Math.PI) / 180) * -y) * u, top: (y + M.height) * u, width: (width + 3) * u, height: height * u };
   return (
     <div className="intro" aria-hidden="true">
-      <svg width={WIDTH} height={(WIDTH * (M.height + 3)) / M.width} viewBox={`0 ${-M.height} ${M.width} ${M.height + 3}`} style={{ overflow: "visible" }}>
-        <g className="intro-all" style={{ "--intro-start": start } as React.CSSProperties}>
-          <path className="intro-left" d={M.h + M.a} fill="#fff" />
-          <path className="intro-right" d={M.e} fill="#fff" />
-          <path className="intro-idot" d={M.iDot} fill="#fff" />
-          <g transform="skewX(-16)"><rect className="intro-arm" x={x - 3} y={y} width={width + 3} height={height} fill="#D4F53C" /></g>
-          <path d={M.bars} fill="#fff" />
-        </g>
-      </svg>
+      <div className="intro-all" style={vars as React.CSSProperties}>
+        {piece("intro-left", M.h + M.a)}
+        {piece("intro-right", M.e)}
+        {piece("intro-idot", M.iDot)}
+        <div className="intro-arm" style={arm} />
+        {piece("", M.bars)}
+      </div>
     </div>
   );
 }
 
 /** Va en la cabecera, antes de pintar nada. sessionStorage se vacía al cerrar la app: una vez por apertura. Tocar la salta. */
-export const introScript = `(function(){try{var d=document.documentElement;if(sessionStorage.getItem('intro')||matchMedia('(prefers-reduced-motion: reduce)').matches)return;sessionStorage.setItem('intro','1');d.dataset.intro='';var end=function(){delete d.dataset.intro;removeEventListener('pointerdown',end)};addEventListener('pointerdown',end);setTimeout(end,2050);}catch(e){}})();`;
+export const introScript = `(function(){try{var d=document.documentElement;if(sessionStorage.getItem('intro')||matchMedia('(prefers-reduced-motion: reduce)').matches)return;sessionStorage.setItem('intro','1');d.dataset.intro='';var end=function(){delete d.dataset.intro;removeEventListener('pointerdown',end)};addEventListener('pointerdown',end);setTimeout(end,2700);}catch(e){}})();`;
 
 /** Lo que enseña el iPhone mientras arranca la app: el mismo primer fotograma, para que no haya un salto en blanco. */
 export const startupImages = ([[375, 667, 2], [414, 896, 2], [375, 812, 3], [414, 896, 3], [390, 844, 3], [428, 926, 3], [393, 852, 3], [430, 932, 3], [402, 874, 3], [420, 912, 3], [440, 956, 3]] as const).map(([w, h, k]) => ({
