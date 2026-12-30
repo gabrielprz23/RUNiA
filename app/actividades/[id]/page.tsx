@@ -104,7 +104,7 @@ export default async function ActividadDetalle({ params }: { params: Promise<{ i
               <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 4, background: "var(--coach-acc)" }} />
               <span className="small" style={{ fontWeight: 700, color: "var(--coach-muted)" }}>Tu entrenador</span>
             </div>
-            {an.resumen && <p className="h4" style={{ color: "var(--coach-ink)" }}>{an.resumen}</p>}
+            {an.resumen && <p className="lead" style={{ color: "var(--coach-ink)" }}>{an.resumen}</p>}
             {an.ejecucion && <Block label="Frente al plan" color="var(--coach-acc)" text={an.ejecucion} />}
             {an.claves && an.claves.length > 0 && (
               <div className="stack" style={{ gap: 6 }}>
@@ -126,7 +126,7 @@ export default async function ActividadDetalle({ params }: { params: Promise<{ i
               <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 4, background: "var(--coach-acc)" }} />
               <span className="small" style={{ fontWeight: 700, color: "var(--coach-muted)" }}>Tu entrenador</span>
             </div>
-            <p className="h4" style={{ color: "var(--coach-ink)" }}>¡Entreno hecho! Falta la pizarra para el análisis.</p>
+            <p className="lead" style={{ color: "var(--coach-ink)" }}>¡Entreno hecho! Falta la pizarra para el análisis.</p>
             <a href="#pizarra" className="small" style={{ color: "var(--coach-acc)", fontWeight: 700 }}>Añadir pizarra</a>
           </section>
         ) : (

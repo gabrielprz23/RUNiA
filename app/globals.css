@@ -76,7 +76,7 @@ html, body { margin: 0; padding: 0; }
 body {
   background: var(--bg);
   color: var(--ink);
-  font-family: "Inter Tight", "Inter", system-ui, -apple-system, sans-serif;
+  font-family: var(--f-text);
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
 }
@@ -93,17 +93,34 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .display { font-weight: 800; letter-spacing: -0.02em; }
 .glass { background: var(--glass); -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%); border: 1px solid var(--glass-border); box-shadow: var(--glass-shadow), inset 0 1px 0 rgba(255,255,255,0.35); }
 /* ── Escala tipográfica ───────────────────────────────────────────
-   Títulos:  h1 25,5 pantalla · h2 20 sección · h3 20 tarjeta · h4 17 elemento
+   Títulos:  h1 25,5 pantalla · h2 20 sección · h3 18,5 tarjeta · h4 16,5 elemento
    Texto:    body 15 lectura · small 13 secundario · xs 12 pie/eje · label 11 etiqueta · micro 10 gráficas
    Datos:    num-hero 56 dato principal de la pantalla · num-lg 34 dato destacado · num-md 22 dato de tarjeta · val 15 valor en lista */
 .h1 { margin: 0; font-size: 25.5px; line-height: 1.1; }
 .h2 { margin: 0; font-size: 20px; line-height: 1.15; }
-/* Pantallas y secciones, con la letra del nombre de la app (Archivo ancha en cursiva, public/fonts). Las cifras no la llevan. */
+/* ── Letras (public/fonts) ────────────────────────────────────────
+   Titulos     pantallas y secciones: Archivo ancha en cursiva, la del nombre de la app
+   Subtitulos  tarjetas y sesiones: Archivo recta y algo ancha · Etiquetas: la misma, sin ensanchar
+   Textos      lectura, botones y formularios: Hanken Grotesk
+   Inter Tight todas las cifras. Digitos la pone en cada número, esté en el texto que esté. */
 @font-face { font-family: "Titulos"; src: url("/fonts/titulos.woff2") format("woff2"); font-weight: 800; font-style: italic; font-display: swap; }
-.h1.display, .h2.display { font-family: "Titulos", "Inter Tight", "Inter", system-ui, sans-serif; font-style: italic; font-weight: 800; letter-spacing: -0.035em; text-wrap: balance; }
-.h3 { margin: 0; font-size: 20px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.15; }
-.h4 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.25; }
-.label { font-size: 11px; font-weight: 800; letter-spacing: 0.12em; color: var(--muted); text-transform: uppercase; }
+@font-face { font-family: "Subtitulos"; src: url("/fonts/subtitulos.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+@font-face { font-family: "Etiquetas"; src: url("/fonts/etiquetas.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+@font-face { font-family: "Textos"; src: url("/fonts/textos.woff2") format("woff2"); font-weight: 400 800; font-display: swap; size-adjust: 102%; }
+@font-face { font-family: "Inter Tight"; src: url("/fonts/numeros.woff2") format("woff2"); font-weight: 400 900; font-display: swap; }
+@font-face { font-family: "Digitos"; src: url("/fonts/numeros.woff2") format("woff2"); font-weight: 400 900; font-display: swap; unicode-range: U+30-39; }
+:root {
+  --f-num: "Inter Tight", "Inter", system-ui, sans-serif;
+  --f-text: "Digitos", "Textos", "Inter Tight", system-ui, -apple-system, sans-serif;
+  --f-sub: "Digitos", "Subtitulos", "Textos", system-ui, sans-serif;
+  --f-label: "Digitos", "Etiquetas", "Textos", system-ui, sans-serif;
+}
+.num-hero, .num-lg, .num-md, .val, .stat-value, .wr { font-family: var(--f-num); }
+.h1.display, .h2.display { font-family: "Titulos", "Textos", system-ui, sans-serif; font-style: italic; font-weight: 800; letter-spacing: -0.035em; text-wrap: balance; }
+.h3 { margin: 0; font-family: var(--f-sub); font-size: 18.5px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; }
+.h4 { margin: 0; font-family: var(--f-sub); font-size: 16.5px; font-weight: 700; letter-spacing: -0.015em; line-height: 1.25; }
+.lead { margin: 0; font-size: 17px; font-weight: 600; line-height: 1.35; }
+.label { font-family: var(--f-label); font-size: 11px; font-weight: 700; letter-spacing: 0.1em; color: var(--muted); text-transform: uppercase; }
 .muted { color: var(--muted); }
 .body { font-size: 15px; line-height: 1.5; color: var(--body); margin: 0; white-space: pre-line; }
 .small, .body.small { font-size: 13px; }
@@ -218,7 +235,7 @@ details.session-details summary::-webkit-details-marker { display: none; }
 .tl-dot { width: 16px; height: 16px; border-radius: 50%; border: 3px solid var(--rest); box-sizing: border-box; flex: none; }
 .tl-line { width: 2px; flex: 1; background: var(--border); margin-top: 4px; }
 .timeline .session { border-left: 0; padding-left: 0; }
-.timeline .session-title { font-size: 17px; font-weight: 700; letter-spacing: -0.01em; }
+.timeline .session-title { font-family: var(--f-sub); font-size: 16.5px; font-weight: 700; letter-spacing: -0.015em; }
 details.session-details.today { background: var(--surface); border-radius: 20px; padding: 14px; }
 .status { width: 28px; height: 28px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; flex: none; }
 

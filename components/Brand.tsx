@@ -1,15 +1,24 @@
 import { APP_NAME } from "@/lib/brand";
 import { WORDMARK } from "@/lib/wordmark";
 
+const Bars = () => (
+  <g transform="translate(50 49) skewX(-16) translate(-50 -50)">
+    <path d="M20 28h14v46H20zM42 28h14v46H42z" fill="#fff" />
+    <path d="M66 28h14v14H66z" fill="#D4F53C" />
+  </g>
+);
+
+/** El dibujo del icono sin su fondo, para el círculo del entrenador. */
+export function Mark({ size = 38 }: { size?: number }) {
+  return <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden="true" style={{ display: "block", flex: "none" }}><Bars /></svg>;
+}
+
 /** El icono de la app: dos barras y el punto. */
 export function Logo({ size = 64 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden="true" style={{ display: "block", flex: "none" }}>
       <rect width="100" height="100" rx="22.5" fill="#2F45E8" />
-      <g transform="translate(50 49) skewX(-16) translate(-50 -50)">
-        <path d="M20 28h14v46H20zM42 28h14v46H42z" fill="#fff" />
-        <path d="M66 28h14v14H66z" fill="#D4F53C" />
-      </g>
+      <Bars />
     </svg>
   );
 }

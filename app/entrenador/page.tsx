@@ -1,4 +1,5 @@
 import TabBar from "@/components/TabBar";
+import { Mark } from "@/components/Brand";
 import Composer from "@/components/Composer";
 import PendingBubble from "@/components/PendingBubble";
 import ScrollToBottom from "@/components/ScrollToBottom";
@@ -30,7 +31,7 @@ export default async function Entrenador() {
       {/* Franja fija arriba: el fondo tapa la barra de estado y funde el chat que pasa por debajo de la tarjeta */}
       <div style={{ position: "sticky", top: 0, zIndex: 10, padding: "calc(env(safe-area-inset-top) + 8px) 14px 0", pointerEvents: "none" }}>
       <header className="row glass" style={{ borderRadius: 32, padding: "10px 18px 10px 10px", overflow: "hidden", pointerEvents: "auto", clipPath: "inset(0 round 32px)", WebkitClipPath: "inset(0 round 32px)" }}>
-        <span className="avatar display" style={{ width: 46, height: 46, fontSize: 19, position: "relative" }}>R<span aria-hidden="true" style={{ position: "absolute", right: 4, top: 6, width: 8, height: 8, borderRadius: 4, background: "var(--yellow)" }} /></span>
+        <span className="avatar" style={{ width: 46, height: 46 }}><Mark /></span>
         <div className="stack" style={{ gap: 2 }}>
           <h1 className="h3 display">Tu entrenador</h1>
           <span className="xs muted">Conoce tu plan, tu historial y tus marcas</span>

@@ -47,12 +47,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <script dangerouslySetInnerHTML={{ __html: themeScript + introScript }} />
         {sportCss && <style dangerouslySetInnerHTML={{ __html: sportCss }} />}
         <link rel="preload" href="/fonts/titulos.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
-        <link
-          rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700;800;900&display=swap"
-        />
+        <link rel="preload" href="/fonts/textos.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
+        <link rel="preload" href="/fonts/numeros.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
+        <link rel="preload" href="/fonts/subtitulos.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
       </head>
       <body>
         <Intro />
