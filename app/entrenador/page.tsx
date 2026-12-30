@@ -1,4 +1,5 @@
 import TabBar from "@/components/TabBar";
+import { Mark } from "@/components/Brand";
 import Composer from "@/components/Composer";
 import PendingBubble from "@/components/PendingBubble";
 import ScrollToBottom from "@/components/ScrollToBottom";
@@ -29,8 +30,13 @@ export default async function Entrenador() {
     <>
       {/* El chat se funde al llegar a la hora y la batería */}
       <div className="chat-fade" aria-hidden="true" />
-      <main className="screen" style={{ gap: 12, paddingBottom: "calc(env(safe-area-inset-bottom) + 170px + var(--composer-extra, 0px))" }}>
-        <h1 className="sr-only">Tu entrenador</h1>
+      <div className="chat-top">
+        <header className="glass">
+          <span className="avatar"><Mark size={30} /></span>
+          <h1 className="h2 display">Entrenador</h1>
+        </header>
+      </div>
+      <main className="screen" style={{ paddingTop: 14, gap: 12, paddingBottom: "calc(env(safe-area-inset-bottom) + 170px + var(--composer-extra, 0px))" }}>
         {msgs.length === 0 && (
           <div className="bubble coach-b">¡Hola! Soy tu entrenador. Cuéntame cómo estás, o pídeme que prepare tu semana. Si me cuentas algo que deba recordar (un cambio de horario, un objetivo nuevo…), me lo apunto.</div>
         )}
