@@ -2,14 +2,15 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { IconChat, IconHeart, IconHome, IconPlan, IconPulse } from "./icons";
+import { IconCoach } from "./Brand";
+import { IconHeart, IconHome, IconPlan, IconPulse } from "./icons";
 
 const TABS = [
   { href: "/", label: "Hoy", Icon: IconHome },
   { href: "/plan", label: "Plan", Icon: IconPlan },
   { href: "/actividades", label: "Actividades", Icon: IconPulse },
   { href: "/recuperacion", label: "Recuperación", Icon: IconHeart },
-  { href: "/entrenador", label: "Entrenador", Icon: IconChat },
+  { href: "/entrenador", label: "Entrenador", Icon: IconCoach },
 ];
 
 /** Mensajes del entrenador sin leer (como WhatsApp). Dentro del chat se marcan como leídos. */
@@ -46,7 +47,7 @@ export default function TabBar() {
           <Link key={href} href={href} className={active ? "active" : ""} aria-current={active ? "page" : undefined}
             aria-label={badge ? `${label}, ${badge} sin leer` : undefined}>
             <span className="tab-icon">
-              <Icon />
+              {href === "/entrenador" ? <IconCoach dot={badge === 0} /> : <Icon />}
               {badge > 0 && <span className="tab-badge" aria-hidden="true">{badge > 9 ? "9+" : badge}</span>}
             </span>
             {label}
