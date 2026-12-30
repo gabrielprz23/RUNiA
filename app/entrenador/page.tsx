@@ -1,5 +1,4 @@
 import TabBar from "@/components/TabBar";
-import { Mark } from "@/components/Brand";
 import Composer from "@/components/Composer";
 import PendingBubble from "@/components/PendingBubble";
 import ScrollToBottom from "@/components/ScrollToBottom";
@@ -28,17 +27,10 @@ export default async function Entrenador() {
 
   return (
     <>
-      {/* Franja fija arriba: el fondo tapa la barra de estado y funde el chat que pasa por debajo de la tarjeta */}
-      <div style={{ position: "sticky", top: 0, zIndex: 10, padding: "calc(env(safe-area-inset-top) + 8px) 14px 0", pointerEvents: "none" }}>
-      <header className="row glass" style={{ borderRadius: 32, padding: "10px 18px 10px 10px", overflow: "hidden", pointerEvents: "auto", clipPath: "inset(0 round 32px)", WebkitClipPath: "inset(0 round 32px)" }}>
-        <span className="avatar" style={{ width: 46, height: 46 }}><Mark /></span>
-        <div className="stack" style={{ gap: 2 }}>
-          <h1 className="h3 display">Tu entrenador</h1>
-          <span className="xs muted">Conoce tu plan, tu historial y tus marcas</span>
-        </div>
-      </header>
-      </div>
-      <main className="screen" style={{ paddingTop: 14, gap: 12, paddingBottom: "calc(env(safe-area-inset-bottom) + 170px + var(--composer-extra, 0px))" }}>
+      {/* El chat se funde al llegar a la hora y la batería */}
+      <div className="chat-fade" aria-hidden="true" />
+      <main className="screen" style={{ gap: 12, paddingBottom: "calc(env(safe-area-inset-bottom) + 170px + var(--composer-extra, 0px))" }}>
+        <h1 className="sr-only">Tu entrenador</h1>
         {msgs.length === 0 && (
           <div className="bubble coach-b">¡Hola! Soy tu entrenador. Cuéntame cómo estás, o pídeme que prepare tu semana. Si me cuentas algo que deba recordar (un cambio de horario, un objetivo nuevo…), me lo apunto.</div>
         )}
