@@ -183,7 +183,7 @@ const untilText = (d: number) => (d === 0 ? "¡Hoy!" : d === 1 ? "mañana" : d <
 /** El objetivo: la carrera A (o la próxima, si no hay A) con su cuenta atrás y la fase. Sin carreras, un enlace para añadirla. */
 function GoalBlock({ goal, isA, today, phase, before }: { goal: Goal | null; isA: boolean; today: string; phase: string | null; before: Goal | null }) {
   if (!goal) {
-    return <Link href="/perfil" className="small" style={{ fontWeight: 700 }}>Añade tu próxima carrera para que el plan vaya hacia ella →</Link>;
+    return <Link href="/perfil" className="small" style={{ fontWeight: 700 }}>Añade tu próxima carrera para que el plan vaya hacia ella&nbsp;→</Link>;
   }
   const days = daysBetween(today, goal.date);
   const n = days <= 14 ? days : Math.ceil(days / 7);

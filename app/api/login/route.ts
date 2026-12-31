@@ -7,7 +7,8 @@ import { isOldCopy } from "@/lib/multi/moved";
 export async function POST(request: Request) {
   const form = await request.formData(), url = new URL(request.url), secure = url.protocol === "https:";
   const password = String(form.get("password") || "");
-  const go = (path: string) => NextResponse.redirect(new URL(path, url), 303);
+  // Sin nombre de dirección: sirve igual en cualquiera
+  const go = (path: string) => { const to = new URL(path, url); return new NextResponse(null, { status: 303, headers: { Location: to.pathname + to.search } }); };
   if (isOldCopy()) {
     const attempt = await tryLogin(clientIp(request)).catch(() => null);
     if (!attempt) return go("/login?error=No se ha podido entrar. Prueba en un minuto.");

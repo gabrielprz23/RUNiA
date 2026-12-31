@@ -171,7 +171,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
           <PlanButton week={ws} label="Regenerar el plan de la semana" subtle />
         )}
       </main>
-      <Composer placeholder="¿Has cambiado algo? Cuéntaselo…" goToChat />
+      <Composer placeholder="¿Algún cambio? Cuéntaselo…" goToChat />
       <TabBar />
     </>
   );
