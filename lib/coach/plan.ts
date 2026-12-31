@@ -5,6 +5,7 @@ import { strengthPlanning } from "./strength-planning";
 import { hybridFormat } from "../hybrid-race";
 import { ensureSteps } from "./steps-fix";
 import { partOf, separateRaceDays } from "../race-day";
+import { duplicateIds } from "../plan-dupes";
 import { cleanShoePick } from "../shoe-pick";
 import { isKnownSport } from "../sports";
 import { syncPlanToIntervals } from "../intervals";
@@ -101,6 +102,8 @@ export async function generateWeek(weekStartDate: string, fromDate?: string): Pr
     })), await getEvents())
     .map((r) => ({ date: r.date, slot: r.slot, sport: r.sport, title: r.title, details: r.details ?? null, why: r.why ?? null, target: r.target ?? null, status: "planned" }))
     .filter((r) => !taken(r));
+  const dupes = new Set(duplicateIds(rows.map((r, i) => ({ ...r, id: String(i) }))));
+  if (dupes.size) rows.splice(0, rows.length, ...rows.filter((_, i) => !dupes.has(String(i))));
   // Los pasos que irán al reloj, revisados uno a uno antes de guardarlos
   await Promise.all(rows.map(async (r) => { r.target = (await ensureSteps(r)).target as typeof r.target; }));
   if (rows.length) {
