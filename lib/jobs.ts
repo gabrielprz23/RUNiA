@@ -16,6 +16,7 @@ import { syncPlanToIntervals } from "./intervals";
 import { dropUnrecordedExtras, separateRaceDaysInPlan } from "./coach/race-day";
 import { isExtra, partOrder } from "./race-day";
 import { raceEveJob } from "./coach/race-eve";
+import { dropDuplicatePlans } from "./coach/dupes";
 import type { PlannedWorkout } from "./types";
 
 const QUALITY = /series|tempo|umbral|fartlek|ritmo|calidad|cuestas|intervalo|cruise|test|progresiv/i;
@@ -41,6 +42,7 @@ export async function runScheduledJobs(now = new Date()): Promise<string[]> {
   if (await syncGarminHr().catch(() => false)) done.push("datos de pulso de Garmin");
   { const n = await separateRaceDaysInPlan().catch((e) => { console.error("[carrera]", (e as Error).message); return 0; }); if (n) done.push(`día de carrera separado: ${n}`); }
   await dropUnrecordedExtras().catch(() => 0);
+  { const n = await dropDuplicatePlans().catch(() => 0); if (n) done.push(`sesiones repetidas quitadas: ${n}`); }
   {
     const r = await syncPlanToIntervals().catch((e) => ({ sent: 0, removed: 0, errors: [(e as Error).message] }));
     if (r.sent || r.removed) done.push(`reloj: ${r.sent} enviadas, ${r.removed} quitadas`);

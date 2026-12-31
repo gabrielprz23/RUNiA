@@ -7,6 +7,7 @@ import { getCustomSports, getShoes } from "../kvdata";
 import { cleanTipo } from "./workouts";
 import { ensureSteps } from "./steps-fix";
 import { separateRaceDaysInPlan } from "./race-day";
+import { dropDuplicatePlans } from "./dupes";
 import { partOf } from "../race-day";
 import { cleanShoePick } from "../shoe-pick";
 import { isKnownSport } from "../sports";
@@ -143,6 +144,7 @@ export async function applyPlanChanges(changes: PlanChange[]): Promise<number> {
       // un cambio fallido no debe romper el resto
     }
   }
+  if (n) await dropDuplicatePlans().catch(() => 0); // dos sesiones del mismo día que han acabado siendo la misma
   if (n) await separateRaceDaysInPlan().catch(() => null); // el calentamiento de una carrera va aparte
   if (n) await syncPlanToIntervals().catch(() => null); // los cambios llegan también al reloj
   return n;
