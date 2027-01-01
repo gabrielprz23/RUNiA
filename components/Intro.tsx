@@ -29,8 +29,9 @@ export default function Intro() {
   );
 }
 
-/** Va en la cabecera, antes de pintar nada. sessionStorage se vacía al cerrar la app: una vez por apertura. Tocar la salta. */
-export const introScript = `(function(){try{var d=document.documentElement;if(sessionStorage.getItem('intro')||matchMedia('(prefers-reduced-motion: reduce)').matches)return;sessionStorage.setItem('intro','1');d.dataset.intro='';var end=function(){delete d.dataset.intro;removeEventListener('pointerdown',end)};addEventListener('pointerdown',end);setTimeout(end,2700);}catch(e){}})();`;
+/** Va en la cabecera, antes de pintar nada. sessionStorage se vacía al cerrar la app: una vez por apertura. Tocar la salta.
+ *  Sale también con «Reducir movimiento» activado, a propósito: lo pidió Gabriel, es corta y se puede saltar. */
+export const introScript = `(function(){try{var d=document.documentElement;if(sessionStorage.getItem('intro'))return;sessionStorage.setItem('intro','1');d.dataset.intro='';var end=function(){delete d.dataset.intro;removeEventListener('pointerdown',end)};addEventListener('pointerdown',end);setTimeout(end,2700);}catch(e){}})();`;
 
 /** Lo que enseña el iPhone mientras arranca la app: el mismo primer fotograma, para que no haya un salto en blanco. */
 export const startupImages = ([[375, 667, 2], [414, 896, 2], [375, 812, 3], [414, 896, 3], [390, 844, 3], [428, 926, 3], [393, 852, 3], [430, 932, 3], [402, 874, 3], [420, 912, 3], [440, 956, 3]] as const).map(([w, h, k]) => ({
