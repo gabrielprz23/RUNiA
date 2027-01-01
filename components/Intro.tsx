@@ -30,8 +30,9 @@ export default function Intro() {
 }
 
 /** Va en la cabecera, antes de pintar nada. sessionStorage se vacía al cerrar la app: una vez por apertura. Tocar la salta.
+ *  Guarda cuándo empezó: si la app cambia de página a mitad (de Hoy a la bienvenida), sigue por donde iba (--ya).
  *  Sale también con «Reducir movimiento» activado, a propósito: lo pidió Gabriel, es corta y se puede saltar. */
-export const introScript = `(function(){try{var d=document.documentElement;if(sessionStorage.getItem('intro'))return;sessionStorage.setItem('intro','1');d.dataset.intro='';var end=function(){delete d.dataset.intro;removeEventListener('pointerdown',end)};addEventListener('pointerdown',end);setTimeout(end,2700);}catch(e){}})();`;
+export const introScript = `(function(){try{var d=document.documentElement,s=sessionStorage,t=s.getItem('intro'),ya=t===null?0:Date.now()-Number(t);if(ya<0||ya>2500)return;if(t===null)s.setItem('intro',String(Date.now()));d.style.setProperty('--ya',ya+'ms');d.dataset.intro='';var fin=function(){delete d.dataset.intro;d.style.removeProperty('--ya');removeEventListener('pointerdown',salta)},salta=function(){s.setItem('intro','0');fin()};addEventListener('pointerdown',salta);setTimeout(fin,2700-ya);}catch(e){}})();`;
 
 /** Lo que enseña el iPhone mientras arranca la app: el mismo primer fotograma, para que no haya un salto en blanco. */
 export const startupImages = ([[375, 667, 2], [414, 896, 2], [375, 812, 3], [414, 896, 3], [390, 844, 3], [428, 926, 3], [393, 852, 3], [430, 932, 3], [402, 874, 3], [420, 912, 3], [440, 956, 3]] as const).map(([w, h, k]) => ({
