@@ -153,6 +153,7 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .coach .body { color: var(--coach-ink); }
 .coach a { color: var(--coach-acc); font-weight: 700; font-size: 15px; }
 .coach .label { color: var(--coach-acc); }
+.coach .btn.secondary { background: rgba(255, 255, 255, 0.12); color: var(--coach-ink); border-color: rgba(255, 255, 255, 0.2); }
 .coach p, .coach li { text-align: justify; hyphens: auto; -webkit-hyphens: auto; }
 .streak { display: inline-flex; align-items: center; gap: 4px; font-size: 14px; font-weight: 800; color: var(--accent-ink); }
 [data-theme="dark"] .streak { color: var(--yellow); }
@@ -364,3 +365,10 @@ input[type="date"].input::-webkit-date-and-time-value { text-align: left; }
 @keyframes intro-right { from { opacity: 0; transform: translateX(calc(var(--u) * -26)); } to { opacity: 1; transform: translateX(0); } }
 @keyframes intro-idot { from { transform: translate(calc(var(--u) * -13.2), calc(var(--u) * 46)); } to { transform: translate(0, 0); } }
 @keyframes intro-out { from { opacity: 1; } to { opacity: 0; visibility: hidden; } }
+
+/* Catálogo de relojes */
+.watch-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.watch-pick { min-height: 46px; padding: 6px 8px; border-radius: 14px; border: 1px solid var(--border-strong); background: transparent; color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; line-height: 1.15; cursor: pointer; }
+.watch-pick:last-child { grid-column: 1 / -1; }
+.watch-pick.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.watch-info { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-radius: 16px; background: var(--sunken); border: 1px solid var(--border); }

@@ -2,6 +2,9 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { saveKeys, userKeys, type Keys } from "@/lib/keys";
 import { checkKeys } from "@/lib/onboarding";
+import { kvSet } from "@/lib/db";
+import { findWatch } from "@/lib/watches";
+import { myWatch } from "@/lib/watch-brand";
 import { isOldCopy } from "@/lib/multi/moved";
 
 export const maxDuration = 60;
@@ -10,7 +13,7 @@ const clean = (v: unknown) => String(v ?? "").trim().replace(/\s+/g, "").slice(0
 
 /** Qué tiene conectado y si funciona. Las claves nunca salen del servidor. */
 export async function GET() {
-  return NextResponse.json({ checks: await checkKeys() }, { headers: { "Cache-Control": "no-store" } });
+  return NextResponse.json({ checks: await checkKeys(), reloj: (await myWatch()).id }, { headers: { "Cache-Control": "no-store" } });
 }
 
 /** Guarda una conexión solo si funciona; si no, se queda lo que había. */
@@ -35,5 +38,7 @@ export async function POST(request: Request) {
     await saveKeys(Object.fromEntries(Object.keys(patch).map((k) => [k, before[k as keyof Keys] ?? ""])) as Keys);
     return NextResponse.json({ error: check?.info ?? "No funciona" }, { status: 400 });
   }
+  const marca = b.que === "garmin" ? "garmin" : b.que === "reloj" ? findWatch(b.marca)?.id ?? "otra" : null;
+  if (marca) await kvSet("reloj", marca);
   return NextResponse.json({ ok: true, checks: await checkKeys() });
 }

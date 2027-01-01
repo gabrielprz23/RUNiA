@@ -116,7 +116,7 @@ export async function runScheduledJobs(now = new Date()): Promise<string[]> {
   if (hour >= 23) {
     const missed = (await plansFor(today)).filter((p) => (p.sport === "running" || p.sport === "hybrid") && p.status === "planned" && !p.activity_id && !isExtra(p));
     if (missed.length && (await onceADay("missed", today))) {
-      const msg = `Hoy tocaba ${missed.map((p) => p.title).join(" y ")} y no me ha llegado nada de Garmin. ¿Qué ha pasado? Cuéntamelo y reajusto la semana.`;
+      const msg = `Hoy tocaba ${missed.map((p) => p.title).join(" y ")} y no me ha llegado nada de tu reloj. ¿Qué ha pasado? Cuéntamelo y reajusto la semana.`;
       await db().from("messages").insert({ role: "coach", kind: "missed", content: msg });
       await sendPush("Tu entrenador", msg, "/entrenador");
       done.push("missed");

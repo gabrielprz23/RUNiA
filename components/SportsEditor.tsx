@@ -73,7 +73,7 @@ export default function SportsEditor({ sports }: { sports: SportDef[] }) {
               </select>
             </label>
             <label className="stack xs muted" style={{ gap: 4, flex: 1.4 }}>
-              Reconocer desde Garmin
+              Reconocer desde el reloj
               <select className="select" style={{ fontSize: F }} value={garmin} onChange={(e) => setGarmin(e.target.value)}>
                 <option value="">No, lo elijo yo</option>
                 {GARMIN_TYPES.map((g) => <option key={g.label} value={g.keys.join(",")}>{g.label}</option>)}

@@ -132,7 +132,7 @@ function Intro({ onNext }: { onNext: () => void }) {
 // ---------- 2. Cómo funciona ----------
 function HowItWorks({ onBack, onNext }: { onBack: () => void; onNext: () => void }) {
   const items: [string, string][] = [
-    ["Plan semanal", "Cada domingo recibes un plan adaptado a tu objetivo, tu disponibilidad y tu estado de forma, que integra todos tus deportes. Las sesiones de carrera se envían a tu reloj."],
+    ["Plan semanal", "Cada domingo recibes un plan adaptado a tu objetivo, tu disponibilidad y tu estado de forma, que integra todos tus deportes. Si tu reloj lo admite, las sesiones de carrera se envían a él."],
     ["Análisis de cada sesión", "Las actividades se sincronizan automáticamente y se comparan con lo planificado."],
     ["Recuperación", "Tu sueño, tu variabilidad cardiaca y tu frecuencia en reposo determinan cada día la intensidad recomendada."],
     ["Entrenador", "Un chat para resolver dudas, comunicar molestias o cambios de agenda y ajustar el plan."],
