@@ -85,6 +85,11 @@ export default async function Hoy() {
   const aWeeks = aRace ? Math.ceil(daysBetween(today, aRace.date) / 7) : null;
   const phase = aRace ? trainingPhase(aWeeks).fase : null; // las fases son las mismas en carrera y en híbrida
 
+  // «Ver entreno»: si queda algo por hacer hoy, al plan; si ya está todo hecho, directo al análisis de la última actividad
+  const pending = todayView.plans.some((p) => p.sport !== "descanso" && !p.activity_id && (p.status === "planned" || p.status === "changed"));
+  const doneToday = todayView.activities.filter((a) => todayView.plans.some((p) => p.activity_id === a.id)).sort((a, b) => String(b.start_time).localeCompare(String(a.start_time)))[0];
+  const todayHref = !pending && doneToday ? `/actividades/${doneToday.id}` : "/plan#hoy";
+
   return (
     <>
       <main className="screen">
@@ -161,7 +166,7 @@ export default async function Hoy() {
           <section className="stack-md" style={{ gap: 10, marginTop: 10 }}>
             <div className="between" style={{ alignItems: "baseline" }}>
               <h2 className="h2 display">Hoy</h2>
-              <Link href="/plan#hoy" className="small" style={{ fontWeight: 700 }}>Ver entreno</Link>
+              <Link href={todayHref} className="small" style={{ fontWeight: 700 }}>Ver entreno</Link>
             </div>
             {foldRaceDay(todayView.plans).map(({ plan: p, before, after }) => {
               const act = todayView.activities.find((x) => x.id === p.activity_id);
