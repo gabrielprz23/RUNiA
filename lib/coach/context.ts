@@ -2,7 +2,7 @@ import "server-only";
 import { myWatch } from "../watch-brand";
 import { sessionType, splitsNote } from "./judge";
 import type { PlanStep } from "../laps";
-import { db } from "../db";
+import { db, kvGet } from "../db";
 import { addDays, DAY_NAMES, localDate, localTime, weekStart, weekdayIndex } from "../dates";
 import { km, pace, clock } from "../format";
 import type { Activity, Message, PlannedWorkout, Profile, Wellness } from "../types";
@@ -11,13 +11,14 @@ import { boardToText, normalizeParts } from "../board";
 import { glossaryFor } from "../exercises";
 import { sportCatalog, weekTemplateText } from "../sports";
 import { getPlanLog } from "./plan-changes";
+import { pacesText, trainingPaces, zonesText } from "./paces";
 import { ailmentsText, getAilments } from "./ailments";
 import { pauseText } from "./strength-planning";
 import { blocksText, cleanBlocks, pausesBetween, strengthCatalogForPrompt } from "../strength";
 import { hrvTrend } from "../readiness";
 import { shoeUsesLabel } from "../shoe-types";
 import { getWeekTemplate, getPauses, getCustomSports, getCatalog, getBoards, getShoes, shoeKms, getCheckin, getAthlete, getEvents, ageOn, pickNextEvent } from "../kvdata";
-import { estimateHybrid, estimateRace, estimateText, hybridText } from "../race-estimate";
+import { currentVdot, estimateHybrid, estimateRace, estimateText, hybridText } from "../race-estimate";
 import { hybridFormat } from "../hybrid-race";
 import { hybridGuide } from "./workouts";
 import { isExtra, partOrder } from "../race-day";
@@ -60,6 +61,16 @@ export function activityLine(a: Activity, board?: Parameters<typeof normalizePar
   }
   return parts.filter(Boolean).join(" · ");
 }
+
+/** Kilómetros y ritmo de una sesión planificada. */
+function planSize(p: PlannedWorkout): string {
+  const t = (p.target ?? {}) as { distancia_km?: unknown; duracion_min?: unknown; ritmo?: unknown }, out: string[] = [];
+  if (Number(t.distancia_km) > 0) out.push(`${String(t.distancia_km).replace(".", ",")} km`);
+  else if (Number(t.duracion_min) > 0) out.push(`${t.duracion_min} min`);
+  if (p.sport === "running" && typeof t.ritmo === "string" && t.ritmo.trim()) out.push(t.ritmo.trim().slice(0, 40));
+  return out.length ? ` · ${out.join(" · ")}` : "";
+}
+const planState = (p: PlannedWorkout, today: string) => p.status === "done" ? "HECHA" : p.status === "skipped" ? "NO la hizo" : p.date < today ? "SIN REGISTRO (ya pasó y no consta que la hiciera)" : "pendiente";
 
 /** Una línea corta de una actividad (sin parciales ni pizarra), para las semanas anteriores. */
 function briefLine(a: Activity): string {
@@ -128,6 +139,8 @@ export async function buildContext(opts: { focusWeek?: string; messages?: number
   const hybridEv = (nextEvent && hybridFormat(nextEvent.distance, nextEvent.name) ? nextEvent : null) ?? events.find((e) => e.date >= today && hybridFormat(e.distance, e.name)) ?? null;
   const hybridFmt = hybridEv ? hybridFormat(hybridEv.distance, hybridEv.name) : null;
   const hybridEst = hybridEv ? await estimateHybrid(hybridEv, today).catch(() => null) : null;
+  const vdot = estimate?.vdot ?? (await currentVdot(today).catch(() => null)), paces = vdot ? trainingPaces(vdot) : null;
+  const zones = zonesText((await kvGet<{ floors: number[] | null }>("hr_zones").catch(() => null))?.floors, athlete.max_hr);
   const age = ageOn(athlete.birth_date, today);
   const [readiness, loadInfo, heat, kms] = await Promise.all([
     getReadiness(today, wellAll),
@@ -144,7 +157,7 @@ export async function buildContext(opts: { focusWeek?: string; messages?: number
     const ref = `p${i + 1}`;
     const blocks = p.sport === "fuerza" ? cleanBlocks((p.target as { bloques?: unknown } | null)?.bloques) : null;
     refs.set(ref, p.id);
-    lineOf.set(p.id, `[${ref}] ${p.date} (${DAY_NAMES[weekdayIndex(p.date)]}${p.slot !== "unico" ? `, ${p.slot}` : ""}) · ${SPORT_LABEL[p.sport] ?? p.sport} · ${p.title} · estado: ${p.status}${p.details ? ` · ${p.details.replace(/\s+/g, " ").slice(0, 220)}` : ""}${blocks ? ` · ejercicios: ${blocksText(blocks)}` : ""}`);
+    lineOf.set(p.id, `[${ref}] ${p.date} (${DAY_NAMES[weekdayIndex(p.date)]}${p.slot !== "unico" ? `, ${p.slot}` : ""}) · ${SPORT_LABEL[p.sport] ?? p.sport} · ${p.title} ${planSize(p)} · ${planState(p, today)}${p.details ? ` · ${p.details.replace(/\s+/g, " ").slice(0, 220)}` : ""}${blocks ? ` · ejercicios: ${blocksText(blocks)}` : ""}`);
   });
   // La semana actual, día a día (también los días sin sesión), para que no se invente lo que hay
   const weekDays = Array.from({ length: 7 }, (_, i) => addDays(thisWeek, i));
@@ -177,23 +190,23 @@ export async function buildContext(opts: { focusWeek?: string; messages?: number
       return `${a.local_date} · ${SPORT_LABEL[a.sport] ?? a.sport}${a.name ? ` (${a.name})` : ""}: ${[an.resumen, an.ejecucion && `frente al plan: ${an.ejecucion}`, an.claves?.length && `claves: ${an.claves.join(" / ")}`, an.mejorar && `a mejorar: ${an.mejorar}`, an.proximo && `próximos: ${an.proximo}`].filter(Boolean).join(" | ")}`;
     });
 
-  // Volumen semanal de carrera (incluye tramos de carrera del hybrid)
-  const weekly = new Map<string, number>();
-  for (const r of (volRes.data || []) as { local_date: string; distance_m: number | null }[]) {
-    const w = weekStart(r.local_date);
-    weekly.set(w, (weekly.get(w) || 0) + Number(r.distance_m || 0));
-  }
-  const volLines = [...weekly.entries()].sort().map(([w, m]) => `semana del ${w}: ${km(m)} km`);
+  // Volumen semanal de carrera: lo corrido a pie y, aparte, los tramos del hybrid. Las semanas a cero también cuentan
+  const volRows = (volRes.data || []) as { local_date: string; distance_m: number | null; sport: string }[];
+  const volLines = Array.from({ length: 9 }, (_, k) => addDays(thisWeek, -7 * (8 - k))).map((w) => {
+    const sum = (sp: string) => volRows.filter((x) => x.sport === sp && weekStart(x.local_date) === w).reduce((n, x) => n + Number(x.distance_m || 0), 0), run = sum("running"), hyb = sum("hybrid");
+    return { w, n: run + hyb, text: `semana del ${w}${w === thisWeek ? " (EN CURSO, aún no ha terminado)" : ""}: ${km(run)} km corriendo${hyb ? ` + ${km(hyb)} km en tramos de hybrid` : ""}` };
+  }).filter((x, k, all) => all.slice(0, k + 1).some((y) => y.n > 0)).map((x) => x.text);
 
   const reloj = await myWatch().catch(() => null);
   const watchLine = !reloj || reloj.id === "garmin" ? "" : `Reloj: ${reloj.name}. ${reloj.sesiones === "no" ? "NO recibe sesiones: nunca digas que se la has mandado al reloj; las consulta en la app." : reloj.sesiones === "parcial" ? "Según el modelo puede no recibir las sesiones: no des por hecho que las tiene en el reloj." : "Recibe las sesiones de carrera."}`;
 
   const text = [
-    `HOY: ${today} (${DAY_NAMES[weekdayIndex(today)]}). Semana actual empieza el ${thisWeek}.`,
+    `HOY: ${today} (${DAY_NAMES[weekdayIndex(today)]}), son las ${localTime(new Date().toISOString())}. Semana actual: del lunes ${thisWeek} al domingo ${addDays(thisWeek, 6)}. MAÑANA: ${DAY_NAMES[weekdayIndex(addDays(today, 1))]} ${addDays(today, 1)}.`,
     "",
     "## PERFIL",
     profile.name ? `Nombre: ${profile.name}` : "",
     [age ? `${age} años` : "", athlete.sex || "", athlete.weight_kg ? `${athlete.weight_kg} kg` : "", athlete.height_cm ? `${athlete.height_cm} cm` : "", athlete.max_hr ? `FC máx. ${athlete.max_hr}` : "", athlete.rest_hr ? `FC reposo ${athlete.rest_hr}` : "", athlete.lthr ? `FC umbral (LTHR) ${athlete.lthr}` : "", athlete.zones_method ? `zonas de Garmin por ${athlete.zones_method}` : ""].filter(Boolean).join(" · "),
+    zones,
     watchLine,
     profile.about ? `Sobre él:\n${profile.about}` : "Sobre él: (aún sin rellenar)",
     profile.goals ? `Objetivos:\n${profile.goals}` : "",
@@ -211,7 +224,8 @@ export async function buildContext(opts: { focusWeek?: string; messages?: number
     hybridEv && hybridFmt ? `\n## COMPETICIÓN HÍBRIDA: ${hybridEv.name} (${hybridEv.date}, prioridad ${hybridEv.priority})\n${hybridGuide(hybridFmt.label, String(hybridFmt.total / 1000).replace(".", ","))}\n${hybridEst ? hybridText(hybridEst) : ""}\n` : "",
     profile.coach_notes ? `Cosas que debes recordar:\n${profile.coach_notes}` : "",
     "",
-    "## VOLUMEN DE CARRERA POR SEMANA (últimas 8)",
+    paces ? `## RITMOS DE ENTRENAMIENTO (calculados por la app con su forma actual: usa estos)\n${pacesText(paces)}\n` : "## RITMOS DE ENTRENAMIENTO\nTodavía no hay datos para calcularlos: usa esfuerzo percibido.\n",
+    "## VOLUMEN DE CARRERA POR SEMANA",
     volLines.join("\n") || "(sin datos)",
     "",
     "## ACTIVIDADES ÚLTIMOS 28 DÍAS",
@@ -256,7 +270,7 @@ export async function buildContext(opts: { focusWeek?: string; messages?: number
     msgs.map((m) => {
       const att = (m.meta as { attachment?: { resumen?: string } } | null)?.attachment;
       const content = opts.compact && m.content.length > 400 ? `${m.content.slice(0, 400)}…` : m.content;
-      return `${m.role === "user" ? "ATLETA" : "TÚ"} (${localDate(m.created_at)}): ${content}${att ? ` [adjuntó: ${att.resumen || "un archivo"}]` : ""}${(m.meta as { plan_changes?: number } | null)?.plan_changes ? " [cambios ya aplicados en el plan]" : ""}`;
+      return `${m.role === "user" ? "ATLETA" : "TÚ"} (${localDate(m.created_at)} ${localTime(m.created_at)}): ${content}${att ? ` [adjuntó: ${att.resumen || "un archivo"}]` : ""}${(m.meta as { plan_changes?: number } | null)?.plan_changes ? " [cambios ya aplicados en el plan]" : ""}`;
     }).join("\n") || "(sin mensajes)",
   ]
     .filter((l) => l !== undefined)

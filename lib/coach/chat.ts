@@ -1,5 +1,5 @@
 import "server-only";
-import { applyPlanChanges, resolveRefs, type PlanChange } from "./plan-changes";
+import { applyPlanChanges, previewChanges, resolveRefs, type PlanChange } from "./plan-changes";
 import { db } from "../db";
 import { generateJson } from "../ai";
 import { CHAT_INSTRUCTIONS, COACH_SYSTEM } from "./prompts";
@@ -7,7 +7,7 @@ import { buildContext } from "./context";
 import { getCustomSports, getEvents, saveEvents, setPause } from "../kvdata";
 import { isKnownSport } from "../sports";
 import { localDate } from "../dates";
-import { isCourtesy, sameReply } from "./chat-guard";
+import { claimsChange, isCourtesy, sameReply } from "./chat-guard";
 import { reportAilment, type AilmentReport } from "./ailments";
 
 interface ChatResponse {
@@ -86,8 +86,24 @@ export async function answerChat(userMsgId: number, editNote = "", attachment: C
     if (again?.respuesta && !sameReply(again.respuesta, before!.content)) res = again;
     else if (thanks) res = { ...res, respuesta: "¡A ti! Cualquier cosa, me escribes." };
   }
-  if (thanks) res = { ...res, ...NO_CHANGES };
+  if (thanks) res = { ...res, ...NO_CHANGES, respuesta: claimsChange(res.respuesta ?? "") || (res.respuesta ?? "").length > 240 ? "¡A ti! Cualquier cosa, me escribes." : res.respuesta };
   else if (soloConsulta) res = { ...res, cambios_plan: [], propuesta: null };
+  // Antes de tocar el plan: que lo que dice y lo que hace cuadren, y que el resultado tenga sentido
+  if (!thanks && !soloConsulta) {
+    const wanted = resolveRefs(res.cambios_plan, ctx.refs), asksAlt = !!res.propuesta?.cambios_plan?.length;
+    const { refused: lost, clashes: clash } = wanted.length ? await previewChanges(wanted).catch(() => ({ refused: [], clashes: [] })) : { refused: [], clashes: [] };
+    const empty = !wanted.length && !asksAlt && claimsChange(res.respuesta ?? "");
+    if (lost.length || clash.length || empty) {
+      const why = [
+        empty ? "En \"respuesta\" dices que cambias el plan, pero \"cambios_plan\" va vacío: o lo pones ahí o no lo digas." : "",
+        lost.length ? `Hay cambios que no se pueden aplicar: ${lost.join("; ")}.` : "",
+        clash.length ? `Con tus cambios quedaría: ${clash.join("; ")}. Si es justo lo que ha pedido él, deja los cambios igual y dile en una frase lo que implica; si no, corrígelos.` : "",
+      ].filter(Boolean).join(" ");
+      const again = await ask(`\n\n## REPASO DE TU PRIMERA RESPUESTA\n${JSON.stringify({ respuesta: res.respuesta, cambios_plan: res.cambios_plan ?? [], propuesta: res.propuesta ?? null })}\n${why}\nDevuelve el JSON completo otra vez.`).catch(() => null);
+      if (again?.respuesta) res = again;
+    }
+  }
+
   if (att && res.adjunto_resumen) {
     await db().from("messages").update({ meta: { attachment: { ...att, resumen: String(res.adjunto_resumen).slice(0, 500) } } }).eq("id", userMsgId);
   }
@@ -96,7 +112,9 @@ export async function answerChat(userMsgId: number, editNote = "", attachment: C
   const alt = resolveRefs(res.propuesta?.cambios_plan, ctx.refs);
   const asked = resolveRefs(res.propuesta?.lo_que_pides, ctx.refs);
   const proposal: Proposal | null = alt.length ? { status: "pending", alt, asked } : null;
-  const changes = proposal ? 0 : await applyPlanChanges(resolveRefs(res.cambios_plan, ctx.refs));
+  const failed: string[] = [];
+  const changes = proposal ? 0 : await applyPlanChanges(resolveRefs(res.cambios_plan, ctx.refs), failed);
+  if (failed.length) console.error("[chat] cambios no aplicados:", failed.join(" · "));
 
   // Carrera nueva contada en el chat → se apunta en sus eventos (la valoración ya va en la respuesta)
   const en = res.evento_nuevo;
@@ -124,12 +142,13 @@ export async function answerChat(userMsgId: number, editNote = "", attachment: C
 
   if (res.recordar && res.recordar.trim()) {
     const { data: p } = await db().from("profile").select("coach_notes").eq("id", 1).single();
-    const line = `- ${new Date().toISOString().slice(0, 10)}: ${res.recordar.trim()}`;
+    const line = `- ${localDate()}: ${res.recordar.trim()}`;
     await db().from("profile").update({ coach_notes: [p?.coach_notes, line].filter(Boolean).join("\n") }).eq("id", 1);
   }
 
-  // Las referencias internas del plan ([p6]) no se le enseñan
-  const reply = (res.respuesta || "").replace(/\s*\[p\d+\]/g, "").trim() || "No he podido responder ahora mismo, prueba otra vez.";
+  // Las referencias internas del plan ([p6]) no se le enseñan. Y si algo no se ha podido hacer, se dice
+  const note = failed.length ? `\n\n${changes ? "Parte de los cambios" : "El cambio"} no se ha podido guardar en el plan (${failed.slice(0, 2).join("; ")}). Dime cómo lo quieres y lo dejo bien.` : "";
+  const reply = `${(res.respuesta || "").replace(/\s*\[p\d+\]/g, "").trim()}${note}`.trim() || "No he podido responder ahora mismo, prueba otra vez.";
   const meta = proposal ? { proposal } : changes ? { plan_changes: changes } : null;
   await db().from("messages").insert({ role: "coach", kind: "chat", content: reply, meta });
   return { reply, changes };

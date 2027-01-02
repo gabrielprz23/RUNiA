@@ -3,7 +3,7 @@ import { isRealFile, safeThumb } from "@/lib/files";
 import type { ChatAttachment } from "@/lib/coach/chat";
 import { retryChat, sendToCoach, watchChat } from "@/lib/coach/chat-task";
 
-export const maxDuration = 120; // la respuesta se escribe en segundo plano
+export const maxDuration = 300; // la respuesta se escribe en segundo plano
 
 /** ¿Sigue escribiendo? */
 export async function GET() {

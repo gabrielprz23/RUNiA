@@ -83,6 +83,9 @@ async function predictFor(meters: number, today: string): Promise<RacePrediction
   return predictRace({ meters, today, runs: x.runs, maxHr: x.maxHr, vo2max: x.watchVo2 ?? x.vo2.at(-1)?.v ?? null });
 }
 
+/** Su forma de hoy (VDOT), para calcular los ritmos de entrenamiento. null si aún no hay datos. */
+export const currentVdot = async (today = localDate()): Promise<number | null> => (await predictFor(10000, today))?.vdot ?? null;
+
 export interface EstimatePoint { date: string; /** Segundos: tiempo final o, en híbrida, ritmo por km de los tramos. */ value: number }
 /** Cómo ha ido cambiando la estimación: la misma cuenta, hecha con lo que se sabía cada uno de esos días. */
 export async function estimateHistory(ev: Pick<RaceEvent, "name" | "distance">, dates: string[]): Promise<EstimatePoint[]> {

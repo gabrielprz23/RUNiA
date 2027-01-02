@@ -129,6 +129,14 @@ async function linkToPlan(activityId: number, date: string, sport: string, act: 
     const raceAct = race?.activity_id ? (await db().from("activities").select("start_time").eq("id", race.activity_id).maybeSingle()).data : null;
     match = pickPart(all.filter((p) => p.activity_id || open.includes(p)), act, raceAct ? String(raceAct.start_time) : null);
   }
+  // Calentó en una actividad aparte y la sesión se quedó con ella: pasa a la que de verdad se parece a lo planificado
+  if (!match && sport === "running" && !all.some(partOf) && act.distance_m) {
+    const p = all.find((x) => x.activity_id && Number(x.target?.distancia_km) > 0), want = Number(p?.target?.distancia_km) * 1000;
+    if (p) {
+      const { data: old } = await db().from("activities").select("distance_m").eq("id", p.activity_id).maybeSingle(), had = Number(old?.distance_m ?? 0);
+      if (had < want * 0.5 && Math.abs(act.distance_m - want) < Math.abs(had - want) * 0.6) match = p;
+    }
+  }
   if (match) {
     await db()
       .from("planned_workouts")

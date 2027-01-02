@@ -1,6 +1,6 @@
 import "server-only";
 import { db, kvGet, kvSet } from "../db";
-import { DAY_NAMES, localDate, weekdayIndex, weekStart } from "../dates";
+import { addDays, DAY_NAMES, localDate, weekdayIndex, weekStart } from "../dates";
 import { syncPlanToIntervals } from "../intervals";
 import type { PlannedWorkout } from "../types";
 import { getCustomSports, getShoes } from "../kvdata";
@@ -8,9 +8,10 @@ import { cleanTipo } from "./workouts";
 import { ensureSteps } from "./steps-fix";
 import { separateRaceDaysInPlan } from "./race-day";
 import { dropDuplicatePlans } from "./dupes";
-import { partOf } from "../race-day";
+import { isExtra, partOf } from "../race-day";
+import { isHard } from "./plan-check";
 import { cleanShoePick } from "../shoe-pick";
-import { isKnownSport } from "../sports";
+import { isKnownSport, RUN_INSIDE } from "../sports";
 
 // Aplica los cambios del plan que decide el entrenador (o que elige el atleta en una propuesta).
 // Reglas: mover = la sesión entera cambia de día; quitar = desaparece; un día sin sesiones ya es descanso;
@@ -68,8 +69,22 @@ function cleanTarget(sport: string | undefined, target: Record<string, unknown> 
   return target ?? undefined;
 }
 
-/** Aplica la lista de cambios. Devuelve cuántos se aplicaron. */
-export async function applyPlanChanges(changes: PlanChange[]): Promise<number> {
+/** Por qué no se puede hacer un cambio. null: se puede. Lo que ya ha hecho es historia, y los días pasados no se planifican. */
+function refuse(c: PlanChange, row: PlannedWorkout | null, today: string, valid: (sp?: string) => boolean): string | null {
+  const what = row ? `«${row.title}» (${dia(row.date)})` : c.title ? `«${c.title}»` : "una sesión";
+  if (!["mover", "modificar", "marcar", "crear", "eliminar"].includes(c.accion)) return `acción desconocida: ${c.accion}`;
+  if (c.accion !== "crear" && !row) return `${c.accion}: esa sesión no está en el plan`;
+  if (row && (row.status === "done" || row.activity_id) && c.accion !== "marcar") return `${c.accion} ${what}: ya está hecha`;
+  if (c.accion === "marcar" && row?.activity_id && c.estado === "skipped") return `marcar ${what} como no hecha: tiene una actividad registrada`;
+  if ((c.accion === "mover" || c.accion === "crear") && !isDate(c.date)) return `${c.accion} ${what}: falta la fecha`;
+  if (["mover", "crear", "modificar"].includes(c.accion) && isDate(c.date) && c.date! < today && c.date !== row?.date) return `${c.accion} ${what} al ${dia(c.date!)}: ese día ya ha pasado`;
+  if (c.accion === "crear" && !c.title) return "crear: falta el título";
+  if (c.accion === "crear" && !valid(c.sport) && c.sport !== "descanso") return `crear ${what}: el deporte "${c.sport}" no existe`;
+  return null;
+}
+
+/** Aplica la lista de cambios. Devuelve cuántos se aplicaron; en `failed` deja los que no se han podido hacer y por qué. */
+export async function applyPlanChanges(changes: PlanChange[], failed: string[] = []): Promise<number> {
   const now = new Date().toISOString();
   const [custom, shoes] = await Promise.all([getCustomSports(), getShoes()]);
   const valid = (sp?: string) => !!sp && isKnownSport(sp, custom);
@@ -78,6 +93,9 @@ export async function applyPlanChanges(changes: PlanChange[]): Promise<number> {
   for (const c of changes) {
     try {
       const row = c.id ? ((await db().from("planned_workouts").select("*").eq("id", c.id).maybeSingle()).data as PlannedWorkout | null) : null;
+
+      const no = refuse(c, row, today, valid);
+      if (no) { failed.push(no); continue; }
 
       if (c.accion === "mover" && row && isDate(c.date)) {
         const to = c.date!;
@@ -148,12 +166,44 @@ export async function applyPlanChanges(changes: PlanChange[]): Promise<number> {
         await log(c.date!, `${c.title} añadido el ${dia(c.date!)}`);
         n++;
       }
-    } catch {
+    } catch (e) {
       // un cambio fallido no debe romper el resto
+      failed.push(`${c.accion}: ${(e as Error).message}`);
     }
   }
   if (n) await dropDuplicatePlans().catch(() => 0); // dos sesiones del mismo día que han acabado siendo la misma
   if (n) await separateRaceDaysInPlan().catch(() => null); // el calentamiento de una carrera va aparte
   if (n) await syncPlanToIntervals().catch(() => null); // los cambios llegan también al reloj
   return n;
+}
+
+/** Sin guardar nada: qué cambios no se podrían hacer y qué choques quedarían en los días tocados. */
+export async function previewChanges(changes: PlanChange[]): Promise<{ refused: string[]; clashes: string[] }> {
+  const today = localDate(), ids = changes.map((c) => c.id).filter((x): x is string => !!x);
+  const [{ data }, own, custom] = await Promise.all([
+    db().from("planned_workouts").select("*").gte("date", today).lte("date", addDays(today, 27)),
+    ids.length ? db().from("planned_workouts").select("*").in("id", ids) : Promise.resolve({ data: [] }), getCustomSports(),
+  ]);
+  const byId = new Map(((own.data || []) as PlannedWorkout[]).map((r) => [r.id, r]));
+  const refused = changes.flatMap((c) => refuse(c, c.id ? byId.get(c.id) ?? null : null, today, (sp) => !!sp && isKnownSport(sp, custom)) ?? []);
+  let rows = ((data || []) as PlannedWorkout[]).map((r) => ({ ...r }));
+  const before = new Set(clashes(rows));
+  for (const c of changes) {
+    const row = rows.find((r) => r.id === c.id);
+    if (c.accion === "eliminar" && row) rows = rows.filter((r) => r !== row);
+    else if ((c.accion === "mover" || c.accion === "modificar") && row) { if (isDate(c.date)) row.date = c.date!; if (c.sport) row.sport = c.sport; if (c.title) row.title = c.title; if (c.target) row.target = c.target; }
+    else if (c.accion === "crear" && isDate(c.date)) { rows.push({ id: `n${rows.length}`, date: c.date!, slot: c.slot ?? "unico", sport: c.sport ?? "", title: c.title ?? "", details: c.details ?? null, why: null, target: c.target ?? null, status: "planned", activity_id: null } as unknown as PlannedWorkout); }
+  }
+  return { refused, clashes: clashes(rows).filter((x) => !before.has(x)) };
+}
+function clashes(rows: PlannedWorkout[]): string[] {
+  const out: string[] = [], live = rows.filter((r) => r.sport !== "descanso" && r.status !== "skipped" && !isExtra(r));
+  for (const d of [...new Set(live.map((r) => r.date))].sort()) {
+    const on = live.filter((r) => r.date === d), runs = on.filter((r) => r.sport === "running"), gym = on.find((r) => RUN_INSIDE.has(r.sport));
+    if (runs.length > 1 && !runs.some((r) => partOf(r) === "carrera")) out.push(`${dia(d)}: ${runs.length} sesiones de running (${runs.map((r) => r.title).join(" y ")})`);
+    if (runs.length && gym) out.push(`${dia(d)}: running (${runs[0].title}) y ${gym.title} el mismo día`);
+    const next = live.filter((r) => r.date === addDays(d, 1) && r.sport === "running" && isHard(r));
+    if (runs.some(isHard) && next.length) out.push(`${dia(d)} y ${dia(addDays(d, 1))}: calidad de running dos días seguidos`);
+  }
+  return out;
 }

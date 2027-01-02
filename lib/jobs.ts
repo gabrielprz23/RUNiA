@@ -4,7 +4,8 @@ import { addDays, localDate, localHour, weekStart, weekdayIndex } from "./dates"
 import { getReadiness, heatForPlans } from "./insights";
 import { onceADay, sendPush } from "./push";
 import { weeklyReview } from "./coach/review";
-import { generateWeek } from "./coach/plan";
+import { generateWeek, weekPlanned } from "./coach/plan";
+import { getAilments, seriousAilment, stopsRunning } from "./coach/ailments";
 import { analyzeActivity } from "./coach/analyze";
 import { waitForBoard } from "./coach/board-wait";
 import { getTask, resumeTasks } from "./coach/tasks";
@@ -122,7 +123,8 @@ export async function runScheduledJobs(now = new Date()): Promise<string[]> {
   // ---- Si no ha entrenado: el entrenador pregunta ----
   if (hour >= 23) {
     const missed = (await plansFor(today)).filter((p) => (p.sport === "running" || p.sport === "hybrid") && p.status === "planned" && !p.activity_id && !isExtra(p));
-    if (missed.length && (await onceADay("missed", today))) {
+    // Con una lesión seria abierta no se le pregunta por qué no ha corrido
+    if (missed.length && !seriousAilment((await getAilments()).filter(stopsRunning), today) && (await onceADay("missed", today))) {
       const msg = `Hoy tocaba ${missed.map((p) => p.title).join(" y ")} y no me ha llegado nada de tu reloj. ¿Qué ha pasado? Cuéntamelo y reajusto la semana.`;
       await db().from("messages").insert({ role: "coach", kind: "missed", content: msg });
       await sendPush("Tu entrenador", msg, "/entrenador");
@@ -130,24 +132,41 @@ export async function runScheduledJobs(now = new Date()): Promise<string[]> {
     }
   }
 
-  // ---- Domingo: revisión de la semana y plan de la siguiente ----
-  if (wd === 6 && hour >= 18 && (await onceADay("weekly-review", today))) {
-    try {
-      const msg = await weeklyReview();
-      if (msg) await sendPush("Revisión de la semana", msg, "/entrenador");
-      done.push("review");
-    } catch (e) {
-      done.push(`review-error: ${(e as Error).message}`);
+  // ---- Lesión seria abierta: el entrenador pregunta cada 4 días (si no, nunca sabría que ya está bien) ----
+  if (hour >= 10 && hour < 13) {
+    const bad = seriousAilment(await getAilments(), today);
+    if (bad && bad.ultima <= addDays(today, -4)) {
+      const key = "lesion_pregunta", last = await kvGet<string>(key).catch(() => null);
+      if (!last || last <= addDays(today, -4)) {
+        await kvSet(key, today);
+        const msg = `¿Cómo sigue tu lesión (${bad.zona})? Cuéntame si puedes caminar y trotar sin dolor, y ajusto el plan a cómo estés.`;
+        await db().from("messages").insert({ role: "coach", kind: "chat", content: msg });
+        await sendPush("Tu entrenador", msg, "/entrenador");
+        done.push("lesion-pregunta");
+      }
     }
-    return done; // el plan va en la siguiente pasada para no pasarnos de tiempo
   }
-  if (wd === 6 && hour >= 18) {
-    const next = addDays(weekStart(today), 7);
-    const { count } = await db().from("planned_workouts").select("id", { count: "exact", head: true }).gte("date", next).lte("date", addDays(next, 6));
-    if (!count && (await onceADay("weekly-plan", today))) {
+
+  // ---- Domingo: revisión de la semana y plan de la siguiente. Si la IA falla, se repite (también el lunes) hasta que salga ----
+  const sunday = wd === 6 && hour >= 18, monday = wd === 0 && hour < 22;
+  if (sunday || monday) {
+    const end = sunday ? today : addDays(today, -1), next = addDays(weekStart(end), 7);
+    const started = sunday || (await weekPlanned(weekStart(end))); // el lunes, solo para quien ya venía con plan
+    if (started && !(await kvGet(`notified:weekly-review:${end}`)) && (await attempt(`revision:${end}`, now))) {
+      try {
+        const msg = await weeklyReview(end);
+        await kvSet(`notified:weekly-review:${end}`, true);
+        if (msg) await sendPush("Revisión de la semana", msg, "/entrenador");
+        done.push("review");
+      } catch (e) {
+        done.push(`review-error: ${(e as Error).message}`);
+      }
+      return done; // el plan va en la siguiente pasada para no pasarnos de tiempo
+    }
+    if (started && (await shouldPlan(next)) && (await attempt(`plan:${next}`, now))) {
       try {
         const resumen = await generateWeek(next);
-        await sendPush("Semana lista", resumen || "Ya tienes el plan de la semana que viene.", "/plan");
+        await sendPush("Semana lista", resumen || "Ya tienes el plan de la semana.", "/plan");
         done.push("plan");
       } catch (e) {
         done.push(`plan-error: ${(e as Error).message}`);
@@ -155,4 +174,17 @@ export async function runScheduledJobs(now = new Date()): Promise<string[]> {
     }
   }
   return done;
+}
+
+/** Hay que preparar esa semana: no se ha preparado nunca. Unas sesiones sueltas (un cambio hablado en el chat) no son un plan. */
+async function shouldPlan(week: string): Promise<boolean> {
+  return !(await weekPlanned(week));
+}
+
+/** Los dos primeros intentos, seguidos; después, uno cada hora. Como mucho 14. */
+async function attempt(what: string, now: Date): Promise<boolean> {
+  const key = `intento:${what}`, st = (await kvGet<{ n: number; at: string }>(key)) ?? { n: 0, at: new Date(0).toISOString() };
+  if (st.n >= 14 || (st.n >= 2 && now.getTime() - Date.parse(st.at) < 55 * 60_000)) return false;
+  await kvSet(key, { n: st.n + 1, at: now.toISOString() });
+  return true;
 }

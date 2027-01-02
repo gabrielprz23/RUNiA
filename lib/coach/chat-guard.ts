@@ -21,3 +21,6 @@ export function sameReply(a: string, b: string | null): boolean {
   const common = [...x].filter((w) => y.has(w)).length;
   return common / (x.size + y.size - common) >= 0.55;
 }
+
+/** ¿Da por hecho un cambio en el plan? («te lo he movido al domingo», «queda quitado») */
+export const claimsChange = (reply: string) => /^(hecho|quitad[oa]|movid[oa]|cambiad[oa]|anadid[oa]|eliminad[oa])\b|\b(te )?(lo|la|los|las|te|ya)? ?(he (movido|cambiado|quitado|eliminado|anadido|puesto|creado|ajustado|pasado|reorganizado|adaptado)|(muevo|cambio|quito|elimino|anado|paso|ajusto|reorganizo) (el|la|los|las|tu|al|a|un|una|otra|otro)|queda (movid|cambiad|quitad|para el|el plan asi)|plan (actualizado|ajustado|cambiado))/.test(plain(reply)) && !/\?\s*$/.test(reply.trim());

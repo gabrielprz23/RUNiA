@@ -9,7 +9,7 @@ import { answerChat, saveUserMessage, type ChatAttachment } from "./chat";
  * Si al terminar no está delante, le llega un aviso. Si falla, la sincronización lo vuelve a intentar.
  */
 export interface ChatTask { estado: "escribiendo" | "error"; at: string; id: number; nota: string; adjunto: boolean; consulta?: boolean; intentos: number; error?: string }
-const KEY = "chat_tarea", FILE = "chat_adjunto", SEEN = "chat_visto", STALE = 3 * 60_000, MAX = 3;
+const KEY = "chat_tarea", FILE = "chat_adjunto", SEEN = "chat_visto", STALE = 5.5 * 60_000, MAX = 3;
 const now = () => new Date().toISOString();
 
 export const chatTask = () => kvGet<ChatTask>(KEY);
