@@ -31,9 +31,9 @@ export default async function Actividades() {
               <div className="stack" style={{ flex: 1, gap: 2 }}>
                 <span className="session-title">{a.name || SPORT_LABEL[a.sport]}</span>
                 <span className="small muted">
-                  {shortDate(a.local_date)} · {SPORT_LABEL[a.sport]}
-                  {a.distance_m ? ` · ${km(a.distance_m)} km` : ""}
-                  {a.sport === "running" && a.avg_speed ? ` · ${pace(a.avg_speed)} /km` : a.duration_s ? ` · ${duration(a.elapsed_s || a.duration_s)}` : ""}
+                  {shortDate(a.local_date)}
+                  {a.distance_m ? ` · ${km(a.distance_m)}\u00a0km` : ""}
+                  {a.sport === "running" && a.avg_speed ? ` · ${pace(a.avg_speed)}\u00a0/km` : a.duration_s ? ` · ${duration(a.elapsed_s || a.duration_s)}` : ""}
                 </span>
               </div>
               {a.rpe && <span className="xs muted" style={{ fontWeight: 600 }}>RPE {a.rpe}</span>}

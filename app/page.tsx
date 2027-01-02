@@ -1,3 +1,6 @@
+import { IconNext } from "@/components/icons";
+import { currentAccount } from "@/lib/user";
+import { isOldCopy } from "@/lib/multi/moved";
 import { foldRaceDay, partOf } from "@/lib/race-day";
 import { trainingPhase } from "@/lib/coach/workouts";
 import Link from "next/link";
@@ -24,6 +27,7 @@ import { cleanBlocks } from "@/lib/strength";
 import { kmText, minText, workoutSize } from "@/lib/workout-size";
 import { needsBoard } from "@/lib/coach/board-wait";
 import { watchInfo } from "@/lib/watch";
+import PhaseBar, { phaseName } from "@/components/PhaseBar";
 import { heatForPlans, getWellness } from "@/lib/insights";
 import { computeReadiness } from "@/lib/readiness";
 import { getBoards, getCheckin, getEvents, pickNextEvent } from "@/lib/kvdata";
@@ -55,7 +59,7 @@ export default async function Hoy() {
   let streakBase = await kvGet<StreakBase>("streak_base").catch(() => null);
   // Racha que traían de Strava (una sola vez, semana del 14-dic-2026)
   if (!streakBase) {
-    const seed = ({ "ru-ni-a.vercel.app": 20, "runia-jaime.vercel.app": 39 } as Record<string, number>)[process.env.VERCEL_PROJECT_PRODUCTION_URL || ""];
+    const seed = isOldCopy() ? ({ "runia-jaime.vercel.app": 39 } as Record<string, number>)[process.env.VERCEL_PROJECT_PRODUCTION_URL || ""] : (await currentAccount()).rol === "dueno" ? 20 : 0;
     if (seed) {
       streakBase = { weeks: seed, week: "2026-12-14" };
       await kvSet("streak_base", streakBase).catch(() => null);
@@ -82,6 +86,11 @@ export default async function Hoy() {
   const aWeeks = aRace ? Math.ceil(daysBetween(today, aRace.date) / 7) : null;
   const phase = aRace ? trainingPhase(aWeeks).fase : null; // las fases son las mismas en carrera y en híbrida
 
+  // «Ver entreno»: si queda algo por hacer hoy, al plan; si ya está todo hecho, directo al análisis de la última actividad
+  const pending = todayView.plans.some((p) => p.sport !== "descanso" && !p.activity_id && (p.status === "planned" || p.status === "changed"));
+  const doneToday = todayView.activities.filter((a) => todayView.plans.some((p) => p.activity_id === a.id)).sort((a, b) => String(b.start_time).localeCompare(String(a.start_time)))[0];
+  const todayHref = !pending && doneToday ? `/actividades/${doneToday.id}` : "/plan#hoy";
+
   return (
     <>
       <main className="screen">
@@ -93,6 +102,11 @@ export default async function Hoy() {
             <Link href="/perfil" className="icon-btn" aria-label="Perfil y ajustes"><IconUser /></Link>
           </div>
         </header>
+        {isOldCopy() && (
+          <Link href="/mudanza" className="card between" style={{ flexDirection: "row", alignItems: "center", color: "var(--ink)" }}>
+            <span className="stack" style={{ gap: 2 }}><b>Trasladar mi cuenta</b><span className="small muted">Nueva dirección de la app</span></span><IconNext />
+          </Link>
+        )}
         <h1 className="h1 display" style={{ marginTop: -6 }}>{greeting()}{profile.name ? `, ${profile.name}` : ""}</h1>
 
         {season && yearsReady.includes(season) && (
@@ -153,7 +167,7 @@ export default async function Hoy() {
           <section className="stack-md" style={{ gap: 10, marginTop: 10 }}>
             <div className="between" style={{ alignItems: "baseline" }}>
               <h2 className="h2 display">Hoy</h2>
-              <Link href="/plan#hoy" className="small" style={{ fontWeight: 700 }}>Ver entreno</Link>
+              <Link href={todayHref} className="small" style={{ fontWeight: 700 }}>Ver entreno</Link>
             </div>
             {foldRaceDay(todayView.plans).map(({ plan: p, before, after }) => {
               const act = todayView.activities.find((x) => x.id === p.activity_id);
@@ -175,18 +189,18 @@ const untilText = (d: number) => (d === 0 ? "¡Hoy!" : d === 1 ? "mañana" : d <
 /** El objetivo: la carrera A (o la próxima, si no hay A) con su cuenta atrás y la fase. Sin carreras, un enlace para añadirla. */
 function GoalBlock({ goal, isA, today, phase, before }: { goal: Goal | null; isA: boolean; today: string; phase: string | null; before: Goal | null }) {
   if (!goal) {
-    return <Link href="/perfil" className="small" style={{ fontWeight: 700 }}>Añade tu próxima carrera para que el plan vaya hacia ella →</Link>;
+    return <Link href="/perfil" className="small" style={{ fontWeight: 700 }}>Añade tu próxima carrera para que el plan vaya hacia ella&nbsp;→</Link>;
   }
   const days = daysBetween(today, goal.date);
   const n = days <= 14 ? days : Math.ceil(days / 7);
   const unit = days === 0 ? "" : days <= 14 ? (days === 1 ? "día" : "días") : "semanas";
   return (
-    <section className="card" style={{ gap: 12, marginTop: 4 }}>
+    <Link href={`/objetivo?id=${encodeURIComponent(goal.id)}`} className="card" style={{ gap: 12, marginTop: 4, color: "var(--ink)" }}>
       <div className="between" style={{ alignItems: "flex-start", gap: 12 }}>
         <div className="stack" style={{ gap: 3, minWidth: 0 }}>
           <span className="label" style={{ color: "var(--accent-ink)" }}>{isA ? "Tu objetivo" : "Próxima carrera"}</span>
           <b className="h3">{goal.name}</b>
-          <span className="small muted">{shortDate(goal.date)}{goal.distance ? ` · ${goal.distance}` : ""}{phase ? ` · ${({ base: "Fase base", desarrollo: "Fase de desarrollo", especifico: "Fase específica" } as Record<string, string>)[phase] ?? "Puesta a punto"}` : ""}</span>
+          <span className="small muted">{shortDate(goal.date)}{goal.distance ? ` · ${goal.distance}` : ""}{phase ? ` · ${phaseName(phase)}` : ""}</span>
         </div>
         <div className="stack" style={{ alignItems: "flex-end", gap: 0, flex: "none" }}>
           <span className="num-lg" style={{ color: "var(--accent-ink)" }}>{days === 0 ? "¡Hoy!" : n}</span>
@@ -197,36 +211,8 @@ function GoalBlock({ goal, isA, today, phase, before }: { goal: Goal | null; isA
       {before && (
         <span className="xs muted">Antes: <b style={{ color: "var(--ink)" }}>{before.name}</b> · {shortDate(before.date)} · {untilText(daysBetween(today, before.date))}</span>
       )}
-    </section>
-  );
-}
-
-const PHASES = [
-  { key: "base", label: "Base", w: 7 },
-  { key: "desarrollo", label: "Desarrollo", w: 8 },
-  { key: "especifico", label: "Específico", w: 6 },
-  { key: "afinamiento", label: "", w: 2 },
-] as const;
-
-/** Barra de fases hasta la carrera A. */
-function PhaseBar({ current }: { current: string }) {
-  const idx = PHASES.findIndex((p) => p.key === current);
-  const cols = PHASES.map((p) => `${p.w}fr`).join(" ");
-  return (
-    <div className="stack" style={{ gap: 6 }} aria-label={`Fase: ${PHASES[idx]?.label || "puesta a punto"}`}>
-      <div style={{ display: "grid", gridTemplateColumns: cols, gap: 4 }}>
-        {PHASES.map((p, i) => (
-          <span key={p.key} style={{ height: 6, borderRadius: 3, background: i <= idx ? "var(--accent)" : "var(--track)", opacity: i < idx ? 0.45 : 1 }} />
-        ))}
-      </div>
-      <div style={{ display: "grid", gridTemplateColumns: cols, gap: 4 }}>
-        {PHASES.map((p, i) => (
-          <span key={p.key} className="xs" style={{ fontWeight: i === idx ? 800 : 500, color: i === idx ? "var(--accent-ink)" : "var(--muted)" }}>
-            {i === 3 && idx === 3 ? "Puesta a punto" : p.label}
-          </span>
-        ))}
-      </div>
-    </div>
+      <span className="small" style={{ fontWeight: 700, color: "var(--accent-ink)" }}>Ver progreso&nbsp;→</span>
+    </Link>
   );
 }
 

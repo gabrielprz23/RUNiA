@@ -1,4 +1,5 @@
 import "server-only";
+import { myWatch } from "../watch-brand";
 import { sessionType, splitsNote } from "./judge";
 import type { PlanStep } from "../laps";
 import { db } from "../db";
@@ -184,12 +185,16 @@ export async function buildContext(opts: { focusWeek?: string; messages?: number
   }
   const volLines = [...weekly.entries()].sort().map(([w, m]) => `semana del ${w}: ${km(m)} km`);
 
+  const reloj = await myWatch().catch(() => null);
+  const watchLine = !reloj || reloj.id === "garmin" ? "" : `Reloj: ${reloj.name}. ${reloj.sesiones === "no" ? "NO recibe sesiones: nunca digas que se la has mandado al reloj; las consulta en la app." : reloj.sesiones === "parcial" ? "Según el modelo puede no recibir las sesiones: no des por hecho que las tiene en el reloj." : "Recibe las sesiones de carrera."}`;
+
   const text = [
     `HOY: ${today} (${DAY_NAMES[weekdayIndex(today)]}). Semana actual empieza el ${thisWeek}.`,
     "",
     "## PERFIL",
     profile.name ? `Nombre: ${profile.name}` : "",
     [age ? `${age} años` : "", athlete.sex || "", athlete.weight_kg ? `${athlete.weight_kg} kg` : "", athlete.height_cm ? `${athlete.height_cm} cm` : "", athlete.max_hr ? `FC máx. ${athlete.max_hr}` : "", athlete.rest_hr ? `FC reposo ${athlete.rest_hr}` : "", athlete.lthr ? `FC umbral (LTHR) ${athlete.lthr}` : "", athlete.zones_method ? `zonas de Garmin por ${athlete.zones_method}` : ""].filter(Boolean).join(" · "),
+    watchLine,
     profile.about ? `Sobre él:\n${profile.about}` : "Sobre él: (aún sin rellenar)",
     profile.goals ? `Objetivos:\n${profile.goals}` : "",
     "",

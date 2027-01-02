@@ -1,6 +1,7 @@
 import "server-only";
 import { env } from "./env";
 import { kvGet, kvSet } from "./db";
+import { userKeys } from "./keys";
 
 // Precio por millón de tokens (USD) según la página de precios de Claude
 const CLAUDE_PRICES: Record<string, { in: number; out: number }> = {
@@ -30,13 +31,15 @@ interface GenerateOptions {
 
 /** Un solo punto de entrada: cambiar de Gemini a Claude es cambiar AI_PROVIDER. */
 export async function generate(opts: GenerateOptions): Promise<string> {
-  if (env.aiProvider === "claude" && !opts.media?.length) return claude(opts);
+  const keys = await userKeys();
+  if (env.aiProvider === "claude" && keys.anthropic && !opts.media?.length) return claude(opts);
+  if (!keys.gemini) throw new Error("Falta tu clave de Gemini (Perfil → Conexiones)");
   try {
     return await gemini(opts);
   } catch (e) {
     // Plan B opcional: si has puesto ANTHROPIC_API_KEY, Claude responde cuando Gemini está caído,
     // pero nunca por encima del tope mensual (1 $ por defecto)
-    if (process.env.ANTHROPIC_API_KEY?.trim() && !opts.media?.length) {
+    if (keys.anthropic && !opts.media?.length) {
       const spent = await claudeSpendThisMonth().catch(() => 0);
       if (spent < claudeMonthlyLimit()) return claude(opts);
     }
@@ -147,12 +150,13 @@ async function geminiOnce({ system, messages, json, maxTokens = 4096, images: pi
   });
   const thinking = (level || process.env.GEMINI_THINKING || "low").trim();
   const ctrl = new AbortController();
+  const key = (await userKeys()).gemini ?? "";
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   let res: Response;
   try {
     res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": env.geminiKey },
+      headers: { "Content-Type": "application/json", "x-goog-api-key": key },
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: system }] },
         contents,
@@ -223,7 +227,7 @@ async function claude({ system, messages, json, maxTokens = 4096, images }: Gene
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      "x-api-key": env.anthropicKey,
+      "x-api-key": (await userKeys()).anthropic ?? "",
       "anthropic-version": "2023-06-01",
     },
     body: JSON.stringify({

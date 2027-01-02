@@ -7,6 +7,8 @@ import { weeklyReview } from "./coach/review";
 import { generateWeek } from "./coach/plan";
 import { analyzeActivity } from "./coach/analyze";
 import { waitForBoard } from "./coach/board-wait";
+import { getTask, resumeTasks } from "./coach/tasks";
+import { resumeChat } from "./coach/chat-task";
 import { ensureStreams } from "./streams";
 import { kvGet, kvSet } from "./db";
 import { dedupeNotesOnce } from "./coach/notes";
@@ -49,11 +51,16 @@ export async function runScheduledJobs(now = new Date()): Promise<string[]> {
     if (r.errors.length) done.push(`reloj-error: ${r.errors[0]}`);
   }
 
+  { const n = await resumeTasks().catch((e) => { console.error("[tareas]", (e as Error).message); return 0; }); if (n) done.push(`pizarras y análisis retomados: ${n}`); }
+
+  if (await resumeChat().catch((e) => { console.error("[chat]", (e as Error).message); return false; })) done.push("respuesta del chat retomada");
+
   // ---- Reintentar análisis que fallaron (p. ej. Gemini saturado o sin cupo) ----
   // Los 3 primeros intentos seguidos; después, uno cada 3 horas (así entra cuando se renueva el cupo a las 9:00)
   {
     const { data } = await db().from("activities").select("id").is("analysis", null).gte("local_date", addDays(today, -3)).not("sport", "in", "(other,descanso)").order("start_time", { ascending: false }).limit(8);
     for (const row of data || []) {
+      if (await getTask(row.id).catch(() => null)) continue; // ya hay un análisis o una pizarra en marcha
       if (await waitForBoard(row.id).catch(() => false)) continue; // espera a la pizarra
       const key = `analysis_retry:${row.id}`;
       const raw = await kvGet<number | { tries: number; last: string }>(key);
@@ -116,7 +123,7 @@ export async function runScheduledJobs(now = new Date()): Promise<string[]> {
   if (hour >= 23) {
     const missed = (await plansFor(today)).filter((p) => (p.sport === "running" || p.sport === "hybrid") && p.status === "planned" && !p.activity_id && !isExtra(p));
     if (missed.length && (await onceADay("missed", today))) {
-      const msg = `Hoy tocaba ${missed.map((p) => p.title).join(" y ")} y no me ha llegado nada de Garmin. ¿Qué ha pasado? Cuéntamelo y reajusto la semana.`;
+      const msg = `Hoy tocaba ${missed.map((p) => p.title).join(" y ")} y no me ha llegado nada de tu reloj. ¿Qué ha pasado? Cuéntamelo y reajusto la semana.`;
       await db().from("messages").insert({ role: "coach", kind: "missed", content: msg });
       await sendPush("Tu entrenador", msg, "/entrenador");
       done.push("missed");

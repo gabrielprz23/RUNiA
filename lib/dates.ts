@@ -64,8 +64,8 @@ export function daysBetween(a: string, b: string): number {
 
 export function greeting(d: Date = new Date()): string {
   const h = localHour(d);
-  if (h < 6) return "Buenas noches";
-  if (h < 14) return "Buenos días";
-  if (h < 21) return "Buenas tardes";
-  return "Buenas noches";
+  if (h < 6) return "Buenas\u00a0noches";
+  if (h < 14) return "Buenos\u00a0días";
+  if (h < 21) return "Buenas\u00a0tardes";
+  return "Buenas\u00a0noches";
 }

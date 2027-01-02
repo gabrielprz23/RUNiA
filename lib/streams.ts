@@ -12,7 +12,7 @@ export async function getZoneFloors(): Promise<number[] | null> {
   if (cached && Date.now() - Date.parse(cached.at) < 7 * 864e5) return cached.floors;
   let floors: number[] | null = null;
   try {
-    if (!usingIntervals()) floors = extractZoneFloors(await garmin.heartRateZones());
+    if (!(await usingIntervals())) floors = extractZoneFloors(await garmin.heartRateZones());
   } catch {
     floors = null;
   }
@@ -42,7 +42,7 @@ export function extractGarminHr(raw: unknown): { max_hr: number | null; rest_hr:
 export async function syncGarminHr(force = false): Promise<boolean> {
   const last = await kvGet<string>("garmin_hr_at");
   if (!force && last && Date.now() - Date.parse(last) < 20 * 3600e3) return false;
-  if (usingIntervals()) {
+  if ((await usingIntervals())) {
     // Otros relojes: FC máx., umbral y reposo de su perfil de Intervals.icu; zonas por % de la FC máx.
     const icu = await icuHr();
     await kvSet("garmin_hr_at", new Date().toISOString());
@@ -88,7 +88,7 @@ export async function ensureStreams(activityId: number): Promise<Streams | null>
   if (cached && "v" in cached && cached.v === 6) return cached;
   if (cached && "error" in cached && Date.now() - Date.parse(cached.at) < RETRY_MS) return null;
   try {
-    const fit = usingIntervals() ? await icuFit(activityId) : fitBytesFromDownload(await garminGetBytes(`/download-service/files/activity/${activityId}`));
+    const fit = (await usingIntervals()) ? await icuFit(activityId) : fitBytesFromDownload(await garminGetBytes(`/download-service/files/activity/${activityId}`));
     const { streams, splits, segments } = parseFit(fit, await getZoneFloors());
     await kvSet(key, streams);
     // En hybrid/CrossFit los parciales por km no tienen sentido (hay pausas): se guardan los tramos de carrera

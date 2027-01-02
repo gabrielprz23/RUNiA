@@ -13,7 +13,7 @@ import { syncPlanToIntervals } from "@/lib/intervals";
 import { geocode } from "@/lib/weather";
 import { customHybrid } from "@/lib/hybrid-race";
 import { cleanUses } from "@/lib/shoe-types";
-import { after } from "next/server";
+import { later } from "@/lib/user";
 import { reviewEvent } from "@/lib/coach/event-review";
 
 export async function updateEffort(formData: FormData) {
@@ -89,7 +89,7 @@ export async function addEvent(formData: FormData) {
   await saveEvents([...(await getEvents()), ev], localDate());
   revalidatePath("/", "layout");
   // El entrenador la valora en segundo plano (le llega al chat y al móvil)
-  after(() => reviewEvent(ev, "nuevo").catch((e) => console.error("valorar carrera", e)));
+  await later(() => reviewEvent(ev, "nuevo").catch((e) => console.error("valorar carrera", e)));
 }
 
 function eventExtras(formData: FormData): Pick<RaceEvent, "place" | "start"> {
@@ -173,7 +173,7 @@ export async function importHistory(formData: FormData) {
   await kvSet("history_routes", cleanHistoryRoutes(raw));
   // Tu año se rehace con lo nuevo
   const year = wrappedSeason();
-  if (year) after(() => buildWrapped(year, 100_000).catch((e) => console.error("[tu año]", (e as Error).message)));
+  if (year) await later(() => buildWrapped(year, 100_000).catch((e) => console.error("[tu año]", (e as Error).message)));
   revalidatePath("/perfil/estadisticas");
 }
 

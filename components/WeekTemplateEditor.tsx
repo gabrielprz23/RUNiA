@@ -69,7 +69,7 @@ export default function WeekTemplateEditor({ initial, sports, onChange }: { init
         </div>
       ))}
       <div className="field" style={{ paddingTop: 10, borderTop: "1px solid var(--border)" }}>
-        <label htmlFor="wt-notas">Algo más que deba saber tu entrenador</label>
+        <label htmlFor="wt-notas">Observaciones</label>
         <textarea id="wt-notas" className="textarea" style={{ minHeight: 60, fontSize: F }} value={notas} onChange={(e) => { setMsg(null); setNotas(e.target.value); onChange?.({ days, notas: e.target.value }); }}
           placeholder="Notas" />
       </div>

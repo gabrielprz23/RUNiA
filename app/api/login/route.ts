@@ -1,24 +1,30 @@
 import { NextResponse } from "next/server";
-import { checkPassword, sessionToken, SESSION_COOKIE } from "@/lib/auth";
+import { checkAppPassword, legacyToken, makeSession, SESSION_COOKIE, sessionCookie } from "@/lib/auth";
+import { login, UserError } from "@/lib/accounts";
 import { clientIp, tryLogin } from "@/lib/attempts";
+import { isOldCopy } from "@/lib/multi/moved";
 
 export async function POST(request: Request) {
-  const form = await request.formData();
+  const form = await request.formData(), url = new URL(request.url), secure = url.protocol === "https:";
   const password = String(form.get("password") || "");
-  const url = new URL(request.url);
-  const back = (error: string) => NextResponse.redirect(new URL(`/login?error=${error}`, url), 303);
-  let attempt;
-  try { attempt = await tryLogin(clientIp(request)); } catch (e) { console.error("[login]", (e as Error).message); return back("espera"); }
-  if (!attempt.allowed) return back("intentos");
-  if (!checkPassword(password)) return back("1");
-  await attempt.ok().catch(() => null);
-  const res = NextResponse.redirect(new URL("/", url), 303);
-  res.cookies.set(SESSION_COOKIE, sessionToken(), {
-    httpOnly: true,
-    secure: url.protocol === "https:",
-    sameSite: "lax",
-    path: "/",
-    maxAge: 60 * 60 * 24 * 365,
-  });
-  return res;
+  // Sin nombre de dirección: sirve igual en cualquiera
+  const go = (path: string) => { const to = new URL(path, url); return new NextResponse(null, { status: 303, headers: { Location: to.pathname + to.search } }); };
+  if (isOldCopy()) {
+    const attempt = await tryLogin(clientIp(request)).catch(() => null);
+    if (!attempt) return go("/login?error=No se ha podido entrar. Prueba en un minuto.");
+    if (!attempt.allowed) return go("/login?error=Demasiados intentos. Espera 15 minutos.");
+    if (!checkAppPassword(password)) return go("/login?error=Contraseña incorrecta");
+    await attempt.ok().catch(() => null);
+    const res = go("/");
+    res.cookies.set(SESSION_COOKIE, legacyToken(), sessionCookie(secure));
+    return res;
+  }
+  try {
+    const a = await login(form.get("email"), password, clientIp(request));
+    const res = go("/");
+    res.cookies.set(SESSION_COOKIE, makeSession(a.id, a.sesion), sessionCookie(secure));
+    return res;
+  } catch (e) {
+    return go(`/login?error=${encodeURIComponent(e instanceof UserError ? e.message : "No se ha podido entrar. Prueba otra vez.")}`);
+  }
 }

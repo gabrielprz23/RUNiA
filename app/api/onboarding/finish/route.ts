@@ -7,6 +7,7 @@ import { geocode } from "@/lib/weather";
 import { capabilitiesText, computeCapabilities } from "@/lib/capabilities";
 import { markOnboarded } from "@/lib/onboarding";
 import { reclassifyOthersOnce } from "@/lib/reclassify";
+import { isOldCopy } from "@/lib/multi/moved";
 import type { OnboardingData } from "@/lib/onboarding-data";
 
 export const maxDuration = 60;
@@ -49,7 +50,7 @@ export async function POST(request: Request) {
     "",
     "EXPERIENCIA (lo que cuenta él)",
     t(d.years) && `- Lleva corriendo: ${t(d.years)}.`,
-    t(d.plan_before) && `- Antes de RUNiA: ${t(d.plan_before)}.`,
+    t(d.plan_before) && `- Antes de esta app: ${t(d.plan_before)}.`,
     marks.length ? `- Sus marcas: ${marks.join(" · ")}.` : "- No ha dado marcas.",
     t(d.other_races) && `- Otras carreras o deporte que ha hecho: ${t(d.other_races)}`,
     "",
@@ -65,7 +66,7 @@ export async function POST(request: Request) {
   ].filter((x) => x !== "" ? !!x : true);
   const about = lines.join("\n").replace(/\n{3,}/g, "\n\n").trim();
 
-  const { error } = await db().from("profile").upsert({ id: 1, name: t(d.name, 60), about, goals: goals || null, updated_at: new Date().toISOString() });
+  const { error } = await db().from("profile").upsert({ id: 1, name: t(d.name, 60), about, goals: goals || null, updated_at: new Date().toISOString() }, isOldCopy() ? undefined : { onConflict: "user_id" });
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   await markOnboarded();
   revalidatePath("/", "layout");

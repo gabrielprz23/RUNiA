@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { Mark } from "@/components/Brand";
 import type { Slide, SportClass } from "@/lib/wrapped/types";
 
 const INK = "#0B0B0C", YEL = "#D4F53C", BLU = "#2F45E8", WHT = "#F5F5F3", ORA = "#FF8A3D";
@@ -313,7 +314,7 @@ function YearTitle({ s }: P<"title">) {
       <Head><span style={{ fontSize: 17, fontWeight: 700 }}>Tu título de {s.year}</span><h2 style={{ fontSize: titleSize(s.title, 72), letterSpacing: "-0.05em", lineHeight: 0.9 }}>{s.title}</h2></Head>
       <Foot>
         <div style={{ background: INK, color: WHT, borderRadius: 24, padding: 20, display: "flex", flexDirection: "column", gap: 10 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}><span className="avatar" style={{ width: 30, height: 30, background: "#4A5DFF" }}>R</span><span style={{ fontSize: 15, fontWeight: 700 }}>Tu entrenador</span></div>
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}><span className="avatar" style={{ width: 30, height: 30, background: "#4A5DFF" }}><Mark size={25} /></span><span style={{ fontSize: 15, fontWeight: 700 }}>Tu entrenador</span></div>
           <p style={{ fontSize: s.coach.length > 230 ? 16 : 18 }}>{s.coach}</p>
         </div>
       </Foot>
