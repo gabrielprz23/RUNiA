@@ -7,6 +7,7 @@ import { buildContext } from "./context";
 import { getCustomSports, getEvents, saveEvents, setPause } from "../kvdata";
 import { isKnownSport } from "../sports";
 import { localDate } from "../dates";
+import { isCourtesy, sameReply } from "./chat-guard";
 import { reportAilment, type AilmentReport } from "./ailments";
 
 interface ChatResponse {
@@ -52,20 +53,41 @@ export async function saveUserMessage(userText: string, attachment: ChatAttachme
   return { id: Number(data.id), editNote: "" };
 }
 
-/** Paso 2, en segundo plano: el entrenador lee, aplica lo que toque y contesta. */
-export async function answerChat(userMsgId: number, editNote = "", attachment: ChatAttachment | null = null): Promise<{ reply: string; changes: number }> {
+const NO_CHANGES = { cambios_plan: [], propuesta: null, recordar: null, molestia: null, pausa: null, evento_nuevo: null };
+
+/** Paso 2, en segundo plano: el entrenador lee, aplica lo que toque y contesta. Con soloConsulta, el plan no se toca diga lo que diga. */
+export async function answerChat(userMsgId: number, editNote = "", attachment: ChatAttachment | null = null, soloConsulta = false): Promise<{ reply: string; changes: number }> {
   const att = attachment ? { name: attachment.name, mimeType: attachment.mimeType, thumb: attachment.thumb } : null;
-  const ctx = await buildContext({ messages: 30 });
+  const [ctx, { data: recent }] = await Promise.all([
+    buildContext({ messages: 30 }),
+    db().from("messages").select("id,role,content,meta").order("created_at", { ascending: false }).limit(12),
+  ]);
+  const rows = (recent || []) as { id: number; role: string; content: string; meta: { proposal?: Proposal } | null }[];
+  const at = rows.findIndex((m) => Number(m.id) === userMsgId);
+  const last = at >= 0 ? rows[at].content : "", before = rows[at + 1]?.role === "coach" ? rows[at + 1] : null;
+  const thanks = !attachment && !editNote && isCourtesy(last, before?.content ?? null, before?.meta?.proposal?.status === "pending");
+  const lastNote = last ? `\n\nSU ÚLTIMO MENSAJE (responde SOLO a esto; lo anterior ya está contestado): «${last.slice(0, 1500)}»` : "";
+  const kindNote = thanks ? "\n\nSolo te está dando las gracias o cerrando la conversación: contesta con UNA frase corta y natural. No repitas lo que ya le has dicho. Sin cambios en el plan."
+    : soloConsulta ? "\n\nES UNA CONSULTA: contesta a lo que pregunta, sin cambiar ni proponer cambios en el plan de entrenamiento (\"cambios_plan\": [], \"propuesta\": null)." : "";
 
   const attNote = attachment
     ? `\n\nADJUNTO: con su último mensaje te manda ${attachment.mimeType === "application/pdf" ? `un PDF ("${attachment.name}")` : "una foto"}. Míralo con atención y úsalo para responder (puede ser una captura de otra app, unos resultados, un plan, una analítica, una molestia…). Pon en "adjunto_resumen" en 1-2 frases qué es y los datos importantes, para recordarlo después.`
     : "";
-  const res = await generateJson<ChatResponse>({
+  const ask = (extra = "") => generateJson<ChatResponse>({
     system: COACH_SYSTEM,
-    messages: [{ role: "user", content: `CONTEXTO:\n${ctx.text}\n\n${CHAT_INSTRUCTIONS}${attNote}${editNote}` }],
+    messages: [{ role: "user", content: `CONTEXTO:\n${ctx.text}\n\n${CHAT_INSTRUCTIONS}${attNote}${editNote}${lastNote}${kindNote}${extra}` }],
     maxTokens: 5000,
     images: attachment ? [{ mimeType: attachment.mimeType, base64: attachment.base64 }] : undefined,
   });
+  let res = await ask();
+  // Si repite lo que acababa de decir, se le pide otra vez; y si insiste ante un «gracias», una despedida
+  if (!editNote && sameReply(res.respuesta ?? "", before?.content ?? null)) {
+    const again = await ask(`\n\nOJO: ibas a contestar casi lo mismo que en tu mensaje anterior («${before!.content.slice(0, 300)}»). Eso ya se lo has dicho y ya está aplicado: no lo repitas.`).catch(() => null);
+    if (again?.respuesta && !sameReply(again.respuesta, before!.content)) res = again;
+    else if (thanks) res = { ...res, respuesta: "¡A ti! Cualquier cosa, me escribes." };
+  }
+  if (thanks) res = { ...res, ...NO_CHANGES };
+  else if (soloConsulta) res = { ...res, cambios_plan: [], propuesta: null };
   if (att && res.adjunto_resumen) {
     await db().from("messages").update({ meta: { attachment: { ...att, resumen: String(res.adjunto_resumen).slice(0, 500) } } }).eq("id", userMsgId);
   }

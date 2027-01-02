@@ -28,7 +28,7 @@ export async function POST(request: Request) {
   } else if (a) return NextResponse.json({ error: "Ese archivo no es una foto ni un PDF" }, { status: 400 });
   try {
     const editId = Number(body?.editId) || undefined;
-    return NextResponse.json(await sendToCoach(text, editId ? null : attachment, editId), { status: 202 });
+    return NextResponse.json(await sendToCoach(text, editId ? null : attachment, editId, body?.consulta === true), { status: 202 });
   } catch (e) {
     return NextResponse.json({ error: (e as Error).message }, { status: 500 });
   }

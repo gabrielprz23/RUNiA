@@ -60,6 +60,9 @@ async function clearRestOn(date: string, exceptId?: string) {
   }
 }
 
+/** Para saber si un cambio cambia algo (la base de datos devuelve las claves en otro orden). */
+const canon = (v: unknown): string => JSON.stringify(v ?? null, (_k, x) => (x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1))) : x));
+
 function cleanTarget(sport: string | undefined, target: Record<string, unknown> | null | undefined) {
   if (sport === "descanso") return null;
   return target ?? undefined;
@@ -78,6 +81,8 @@ export async function applyPlanChanges(changes: PlanChange[]): Promise<number> {
 
       if (c.accion === "mover" && row && isDate(c.date)) {
         const to = c.date!;
+        // Ya está ahí (lo repite de antes): no es un cambio
+        if (to === row.date && row.status !== "skipped" && (!c.slot || !SLOTS.includes(c.slot) || c.slot === row.slot)) continue;
         await db().from("planned_workouts").update({
           date: to, slot: c.slot && SLOTS.includes(c.slot) ? c.slot : row.slot,
           status: "planned", activity_id: null, change_note: null, updated_at: now,
@@ -111,6 +116,7 @@ export async function applyPlanChanges(changes: PlanChange[]): Promise<number> {
         const to = isDate(c.date) ? c.date! : row.date;
         if (to !== row.date) patch.date = to;
         if (c.slot && SLOTS.includes(c.slot)) patch.slot = c.slot;
+        if (Object.entries(patch).every(([k, v]) => k === "updated_at" || canon(v) === canon((row as unknown as Record<string, unknown>)[k]))) continue;
         await db().from("planned_workouts").update(patch).eq("id", row.id);
         if (sport !== "descanso") await clearRestOn(to, row.id);
         const newTitle = (patch.title as string | undefined) ?? row.title;
@@ -131,6 +137,8 @@ export async function applyPlanChanges(changes: PlanChange[]): Promise<number> {
         n++;
       } else if (c.accion === "crear" && isDate(c.date) && c.title && valid(c.sport)) {
         if (c.sport === "descanso") continue; // un día sin sesiones ya es descanso
+        const { data: same } = await db().from("planned_workouts").select("id").eq("date", c.date).eq("sport", c.sport).eq("title", c.title).limit(1);
+        if (same?.length) continue; // ya estaba creada
         await clearRestOn(c.date!);
         const made = await ensureSteps({ sport: c.sport, title: c.title, details: c.details, target: cleanTipo(cleanShoePick(c.target, shoes, c.sport) ?? null, c.sport) });
         await db().from("planned_workouts").insert({

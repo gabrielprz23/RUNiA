@@ -21,22 +21,28 @@ function upTo(text: string, n: number) {
 
 export const Typing = () => <span className="typing" role="status" aria-label="Tu entrenador está escribiendo"><i /><i /><i /></span>;
 
-/** Acompaña al final del chat con suavidad. Si toca la pantalla para leer algo de arriba, lo deja en paz. */
-function useFollow(on: boolean) {
-  useEffect(() => {
-    if (!on) return;
-    let id = 0, y = window.scrollY;
-    const stop = () => cancelAnimationFrame(id);
+const bottom = () => document.documentElement.scrollHeight - window.innerHeight;
+/** Acompaña al final del chat con suavidad, hasta llegar del todo. Si toca la pantalla para leer algo de arriba, lo deja en paz. */
+const follower = {
+  holds: 0, raf: 0, y: 0, free: false,
+  hold() {
+    this.holds++; this.free = false;
+    if (this.raf) return;
+    this.y = window.scrollY;
     const step = () => {
-      const goal = document.documentElement.scrollHeight - window.innerHeight, d = goal - y;
-      if (Math.abs(d) > 0.5) { y += d * 0.16; window.scrollTo(0, y); }
-      id = requestAnimationFrame(step);
+      const d = bottom() - this.y;
+      if (this.free || (!this.holds && Math.abs(d) <= 0.5)) { this.raf = 0; return; }
+      if (Math.abs(d) > 0.5) { this.y += d * 0.16; window.scrollTo(0, this.y); }
+      this.raf = requestAnimationFrame(step);
     };
-    id = requestAnimationFrame(step);
-    window.addEventListener("touchmove", stop, { passive: true });
-    window.addEventListener("wheel", stop, { passive: true });
-    return () => { stop(); window.removeEventListener("touchmove", stop); window.removeEventListener("wheel", stop); };
-  }, [on]);
+    this.raf = requestAnimationFrame(step);
+  },
+  release() { this.holds--; },
+  /** Al tocar la pantalla o al salir del chat. */
+  stop() { this.free = true; cancelAnimationFrame(this.raf); this.raf = 0; },
+};
+function useFollow(on: boolean) {
+  useEffect(() => { if (!on) return; follower.hold(); return () => follower.release(); }, [on]);
 }
 
 /** Mensaje del entrenador. Lo de debajo (copiar, botones) sale cuando termina de escribirse. */
@@ -116,7 +122,17 @@ export default function ChatLive({ task, lastUser }: { task: { estado: "escribie
   }, [writing, router]);
 
   // Al entrar, al final del todo; mientras escribe, acompañando
-  useLayoutEffect(() => { const t = setTimeout(() => window.scrollTo(0, document.documentElement.scrollHeight), 0); return () => clearTimeout(t); }, []);
+  useLayoutEffect(() => {
+    let touched = false;
+    const stop = () => { touched = true; follower.stop(); };
+    const end = () => { if (!touched && !follower.raf) window.scrollTo(0, document.documentElement.scrollHeight); };
+    const t = setTimeout(end, 0), ro = new ResizeObserver(end); // las letras y las fotos pueden mover el final al cargar
+    ro.observe(document.body);
+    const off = setTimeout(() => ro.disconnect(), 1500);
+    window.addEventListener("touchmove", stop, { passive: true });
+    window.addEventListener("wheel", stop, { passive: true });
+    return () => { clearTimeout(t); clearTimeout(off); ro.disconnect(); follower.stop(); window.removeEventListener("touchmove", stop); window.removeEventListener("wheel", stop); };
+  }, []);
   useFollow(typing);
 
   const [busy, setBusy] = useState(false);

@@ -8,7 +8,7 @@ import { answerChat, saveUserMessage, type ChatAttachment } from "./chat";
  * La respuesta del entrenador se escribe en el servidor: se puede salir del chat o bloquear el móvil.
  * Si al terminar no está delante, le llega un aviso. Si falla, la sincronización lo vuelve a intentar.
  */
-export interface ChatTask { estado: "escribiendo" | "error"; at: string; id: number; nota: string; adjunto: boolean; intentos: number; error?: string }
+export interface ChatTask { estado: "escribiendo" | "error"; at: string; id: number; nota: string; adjunto: boolean; consulta?: boolean; intentos: number; error?: string }
 const KEY = "chat_tarea", FILE = "chat_adjunto", SEEN = "chat_visto", STALE = 3 * 60_000, MAX = 3;
 const now = () => new Date().toISOString();
 
@@ -23,19 +23,19 @@ export async function watchChat(): Promise<ChatTask | null> {
 }
 const gone = async () => Date.now() - Number((await kvGet<number>(SEEN)) ?? 0) > 12_000;
 
-export async function sendToCoach(text: string, attachment: ChatAttachment | null, editId?: number): Promise<{ id: number }> {
+export async function sendToCoach(text: string, attachment: ChatAttachment | null, editId?: number, consulta = false): Promise<{ id: number }> {
   if (writing(await chatTask())) throw new Error("Tu entrenador todavía está respondiendo al mensaje anterior.");
   const m = await saveUserMessage(text, attachment, editId);
   if (attachment) await kvSet(FILE, attachment);
   await kvSet(SEEN, Date.now());
-  await launch({ id: m.id, nota: m.editNote, adjunto: !!attachment, intentos: 1 });
+  await launch({ id: m.id, nota: m.editNote, adjunto: !!attachment, consulta, intentos: 1 });
   return { id: m.id };
 }
 export async function retryChat(): Promise<void> {
   const t = await chatTask();
   if (!t || writing(t)) return;
   await kvSet(SEEN, Date.now());
-  await launch({ id: t.id, nota: t.nota, adjunto: t.adjunto, intentos: 1 });
+  await launch({ id: t.id, nota: t.nota, adjunto: t.adjunto, consulta: t.consulta, intentos: 1 });
 }
 async function launch(t: Omit<ChatTask, "estado" | "at">) {
   const task: ChatTask = { ...t, estado: "escribiendo", at: now() };
@@ -44,7 +44,7 @@ async function launch(t: Omit<ChatTask, "estado" | "at">) {
 }
 async function run(t: ChatTask) {
   try {
-    const { reply } = await answerChat(t.id, t.nota, t.adjunto ? await kvGet<ChatAttachment>(FILE) : null);
+    const { reply } = await answerChat(t.id, t.nota, t.adjunto ? await kvGet<ChatAttachment>(FILE) : null, t.consulta);
     await clear();
     if (await gone()) await sendPush("Tu entrenador", reply.replace(/\*\*/g, ""), "/entrenador").catch(() => 0);
   } catch (e) {

@@ -138,7 +138,7 @@ export const EVENT_RULES = `CÓMO VALORAR UNA CARRERA NUEVA (no le prohíbes nad
 - ¿Cómo encaja con su objetivo principal (prioridad A)? Según la prioridad que le ha dado: A → se periodiza para ella; B → mini-descarga antes y hasta dónde apretar; C → como entreno o test, sustituye a la sesión de calidad de esa semana, sin vaciarse. Avisa si choca con algo (p. ej. cae a pocos días de la A, o dos carreras muy juntas). Si la prioridad no te parece la adecuada, sugiérelo.
 - Si cae en ESTA semana o la siguiente (las del PLAN), propón cómo ajustar esos días en "propuesta.cambios_plan": el día de la carrera como sesión de running con su nombre (sport "hybrid" si es HYROX, DEKA u otra híbrida), "target.distancia_km", "target.ritmo" y "pasos": [] (libre; con un paso y su ritmo solo si la corre como entreno), sin calentamiento ni enfriamiento dentro (si los pones, son sesiones aparte: "Calentamiento" y "Enfriamiento"); suave o descanso el día antes; y quita o suaviza la calidad que choque. Si no hace falta tocar nada, no propongas cambios. Si cae más adelante, no toques el plan: se tendrá en cuenta al preparar esas semanas.`;
 
-export const CHAT_INSTRUCTIONS = `Responde al último mensaje del atleta.
+export const CHAT_INSTRUCTIONS = `Responde al último mensaje del atleta, y solo a ese: lo que ya contestaste antes no se repite ni se vuelve a aplicar. Si solo da las gracias o cierra la conversación, una frase corta y sin cambios.
 
 Si te corrige sobre algo que le dijiste (un análisis, un dato, un consejo), lee lo que le dijiste (TUS ANÁLISIS RECIENTES), los datos y lo que pedía el plan ese día. Si tiene razón, reconócelo en una frase y corrige; si no, explícale con datos por qué. No respondas a otra cosa distinta de la que te plantea.
 

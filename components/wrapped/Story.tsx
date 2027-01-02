@@ -50,7 +50,8 @@ export default function StoryPlayer({ story, back }: { story: Story; back: strin
     return (
       <div key={k} className={`wr-panel ${cls} ${dir < 0 ? "back" : ""}`} style={{ background: b, color: c }} aria-hidden={k !== cur}>
         <div className="wr-fit"><div className="wr-stage" style={stage}>
-          {s.t === "replay" ? <Replay story={story} /> : s.t === "share" ? <Share story={story} /> : <SlideView s={s} />}
+          {/* En el iPhone, una animación que empieza con la pantalla aún oculta se queda en su primer fotograma (todo invisible) */}
+          {!scale ? null : s.t === "replay" ? <Replay story={story} /> : s.t === "share" ? <Share story={story} /> : <SlideView s={s} />}
         </div></div>
       </div>
     );

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import TabBar from "@/components/TabBar";
 import BackButton from "@/components/BackButton";
+import HelpLink from "@/components/HelpLink";
 import GoalChart, { WeekKm } from "@/components/GoalChart";
 import PhaseBar from "@/components/PhaseBar";
 import { trainingPhase } from "@/lib/coach/workouts";
@@ -74,16 +75,16 @@ export default async function Objetivo({ searchParams }: { searchParams: Promise
           <section className="stack" style={{ gap: 16, marginTop: 8 }}>
             <div className="stack" style={{ gap: 8 }}>
               <span className="label">{g.kind === "ritmo" ? "Ritmo estimado de los tramos" : "Tiempo estimado hoy"}</span>
-              <span className="num-hero" style={{ color: "var(--accent)" }}>{clockText(now.value)}{per && <span className="unit-lg">{per}</span>}</span>
+              <div className="between" style={{ alignItems: "flex-end" }}>
+                <span className="num-hero" style={{ color: "var(--accent)" }}>{clockText(now.value)}{per && <span className="unit-lg">{per}</span>}</span>
+                <HelpLink href={`/plan/estimacion?id=${encodeURIComponent(ev.id)}`} label="Cómo se calcula la estimación" />
+              </div>
               {gap != null && g.target && (
                 <span className="small" style={{ fontWeight: 600 }}>{gap > 0 ? `A ${clockText(gap)} del objetivo (${clockText(g.target)})` : `Objetivo de ${clockText(g.target)} al alcance`}</span>
               )}
             </div>
             {g.points.length > 2 && <GoalChart points={g.points} target={g.target} race={ev.date} unit={per.trim()} />}
-            <div className="stack" style={{ gap: 10 }}>
-              {!g.target && g.kind === "tiempo" && <Link href="/perfil" className="small" style={{ fontWeight: 700 }}>Añadir un tiempo objetivo&nbsp;→</Link>}
-              <Link href={`/plan/estimacion?id=${encodeURIComponent(ev.id)}`} className="small" style={{ fontWeight: 700 }}>Cómo se calcula&nbsp;→</Link>
-            </div>
+            {!g.target && g.kind === "tiempo" && <Link href="/perfil" className="small" style={{ fontWeight: 700 }}>Añadir un tiempo objetivo&nbsp;→</Link>}
           </section>
         ) : g.kind ? (
           <p className="body">La estimación aparecerá cuando haya varias carreras a pie registradas.</p>

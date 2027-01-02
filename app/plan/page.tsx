@@ -107,7 +107,7 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
               </div>
             )}
             <div className="row" style={{ flexWrap: "wrap", gap: 8 }}>
-              <AskCoachButton label={isHybrid ? "Plan de carrera por tramos" : "Plan de carrera km a km"} message={isHybrid ? `Prepárame el plan de carrera para ${nextEvent.name} (${nextEvent.distance}, ${nextEvent.date}): a qué ritmo correr cada tramo, cómo salir de cada estación, calentamiento previo y cómo gestionar si voy mejor o peor de lo previsto.` : `Prepárame el plan de carrera para ${nextEvent.name} (${nextEvent.distance}, ${nextEvent.date}): ritmo objetivo por kilómetros o tramos, cuándo tomar geles si hacen falta, calentamiento previo y cómo gestionar si voy mejor o peor de lo previsto.`} />
+              <AskCoachButton note="Tu entrenador te escribirá en el chat los ritmos y la estrategia para el día de la carrera. Tu plan de entrenamiento no cambia." label={isHybrid ? "Plan de carrera por tramos" : "Plan de carrera km a km"} message={isHybrid ? `Prepárame el plan de carrera para ${nextEvent.name} (${nextEvent.distance}, ${nextEvent.date}): a qué ritmo correr cada tramo, cómo salir de cada estación, calentamiento previo y cómo gestionar si voy mejor o peor de lo previsto.` : `Prepárame el plan de carrera para ${nextEvent.name} (${nextEvent.distance}, ${nextEvent.date}): ritmo objetivo por kilómetros o tramos, cuándo tomar geles si hacen falta, calentamiento previo y cómo gestionar si voy mejor o peor de lo previsto.`} />
               <Link href="/perfil" className="small" style={{ color: "var(--coach-acc)", fontWeight: 600, alignSelf: "center" }}>Gestionar eventos</Link>
             </div>
           </section>

@@ -256,7 +256,7 @@ export async function buildContext(opts: { focusWeek?: string; messages?: number
     msgs.map((m) => {
       const att = (m.meta as { attachment?: { resumen?: string } } | null)?.attachment;
       const content = opts.compact && m.content.length > 400 ? `${m.content.slice(0, 400)}…` : m.content;
-      return `${m.role === "user" ? "ATLETA" : "TÚ"} (${localDate(m.created_at)}): ${content}${att ? ` [adjuntó: ${att.resumen || "un archivo"}]` : ""}`;
+      return `${m.role === "user" ? "ATLETA" : "TÚ"} (${localDate(m.created_at)}): ${content}${att ? ` [adjuntó: ${att.resumen || "un archivo"}]` : ""}${(m.meta as { plan_changes?: number } | null)?.plan_changes ? " [cambios ya aplicados en el plan]" : ""}`;
     }).join("\n") || "(sin mensajes)",
   ]
     .filter((l) => l !== undefined)
