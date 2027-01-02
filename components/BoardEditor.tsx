@@ -9,12 +9,11 @@ const swap = <T,>(arr: T[], i: number, j: number) => { if (j < 0 || j >= arr.len
 const F = 16; // 16px: por debajo, el iPhone hace zoom al escribir
 
 /** Editar la pizarra: partes (EMOM, For Time…) → apartados a), b)… → ejercicios. */
-export default function BoardEditor({ id, initial, notas: notasIni, catalog: catalogIni, thumb, onCancel }: {
+export default function BoardEditor({ id, initial, notas: notasIni, catalog: catalogIni, thumb, review = false, onCancel }: {
   id: number; initial?: BoardPart[]; notas?: string | null; catalog: Exercise[];
   /** Modo revisión tras leer una foto nueva: se guarda con esta miniatura y siempre se analiza. */
-  thumb?: string; onCancel?: () => void;
+  thumb?: string; review?: boolean; onCancel?: () => void;
 }) {
-  const review = !!thumb;
   const uid = review ? `r${id}` : String(id); // ids distintos si el editor normal también está en la página
   const [parts, setParts] = useState<BoardPart[]>(initial?.length ? structuredClone(initial) : [emptyPart()]);
   const [catalog, setCatalog] = useState<Exercise[]>(catalogIni);
@@ -45,11 +44,6 @@ export default function BoardEditor({ id, initial, notas: notasIni, catalog: cat
       const res = await fetch("/api/board/edit", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, partes: parts, notas, reanalyze: review || reanalyze, thumb }) });
       const data = await res.json().catch(() => ({ error: `Error ${res.status}` }));
       if (!res.ok) throw new Error(data.error || "No se ha podido guardar");
-      if (data.analysisError) {
-        setErr(`Guardado, pero el análisis ha fallado: ${data.analysisError}`);
-        setTimeout(() => window.location.reload(), 3500);
-        return;
-      }
       window.location.reload();
     } catch (e) {
       setErr((e as Error).message);
@@ -62,12 +56,12 @@ export default function BoardEditor({ id, initial, notas: notasIni, catalog: cat
       {review && (
         <div className="stack" style={{ gap: 6 }}>
           <b className="small">Revisa lo que he leído</b>
-          <span className="small muted">Si has hecho otros ejercicios, otras repeticiones u otro peso, cámbialo aquí. No se guarda nada hasta que le des a «Guardar y analizar».</span>
-          <details>
+          <span className="small muted">Si has hecho otros ejercicios, otras repeticiones u otro peso, cámbialo aquí. Si sales sin guardar, se guardará tal como está.</span>
+          {thumb && <details>
             <summary className="xs muted" style={{ cursor: "pointer" }}>Ver foto</summary>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={thumb} alt="Foto de la pizarra" style={{ width: "100%", borderRadius: 12, marginTop: 8 }} />
-          </details>
+          </details>}
         </div>
       )}
       {parts.map((p, pi) => (
@@ -146,9 +140,8 @@ export default function BoardEditor({ id, initial, notas: notasIni, catalog: cat
         </label>
       )}
       <button type="button" className="btn" onClick={save} disabled={busy}>
-        {busy ? (review || reanalyze ? "Guardando y analizando…" : "Guardando…") : review ? "Guardar y analizar" : "Guardar"}
+        {busy ? "Guardando…" : review ? "Guardar y analizar" : "Guardar"}
       </button>
-      {busy && (review || reanalyze) && <span className="xs muted" style={{ textAlign: "center" }}>El análisis puede tardar 1-2 minutos. No cierres la app.</span>}
       {review && onCancel && !busy && (
         <button type="button" className="link-btn" style={{ alignSelf: "center", color: "var(--muted)" }} onClick={onCancel}>Descartar esta foto</button>
       )}

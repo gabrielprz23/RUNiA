@@ -4,6 +4,8 @@ import { notFound } from "next/navigation";
 import TabBar from "@/components/TabBar";
 import BackButton from "@/components/BackButton";
 import AnalyzeButton from "@/components/AnalyzeButton";
+import TaskProgress, { TaskError } from "@/components/TaskProgress";
+import { getTask } from "@/lib/coach/tasks";
 import ActivityMap from "@/components/ActivityMap";
 import ActivityCharts from "@/components/ActivityCharts";
 import { ensureStreams } from "@/lib/streams";
@@ -35,7 +37,7 @@ export default async function ActividadDetalle({ params }: { params: Promise<{ i
   const { data } = await db().from("activities").select("*").eq("id", Number(id)).maybeSingle();
   if (!data) notFound();
   let a = data as Activity;
-  const [streams, board, shoes, catalog, customSports] = await Promise.all([ensureStreams(a.id), getBoard(a.id), getShoes(), getCatalog(), getCustomSports()]);
+  const [task, streams, board, shoes, catalog, customSports] = await Promise.all([getTask(a.id), ensureStreams(a.id), getBoard(a.id), getShoes(), getCatalog(), getCustomSports()]);
   const steps = streams?.laps ? buildSteps(streams.laps, await planStepsFor(a).catch(() => null)) : null;
   const isGym = a.sport === "hybrid" || a.sport === "crossfit";
   const parts = canonicalizeParts(normalizeParts(board), catalog);
@@ -58,6 +60,7 @@ export default async function ActividadDetalle({ params }: { params: Promise<{ i
   if (a.calories) stats.push(["Calorías", String(Math.round(a.calories))]);
   if (a.training_effect) stats.push(["Efecto aeróbico", Number(a.training_effect).toFixed(1).replace(".", ",")]);
   const an = a.analysis;
+  const analyzing = task?.estado === "analizando", failed = task?.estado === "error" && task.tipo === "analisis" ? task : null;
 
   return (
     <>
@@ -98,6 +101,8 @@ export default async function ActividadDetalle({ params }: { params: Promise<{ i
           );
         })()}
 
+        {analyzing && <TaskProgress id={a.id} />}
+        {failed && <TaskError id={a.id} task={failed} />}
         {an ? (
           <section className="coach" style={{ gap: 14 }}>
             <div className="row" style={{ gap: 8 }}>
@@ -120,7 +125,7 @@ export default async function ActividadDetalle({ params }: { params: Promise<{ i
             {an.proximo && <Block label="Para los próximos entrenos" color="var(--coach-acc)" text={an.proximo} />}
             {an.aprendido && <span className="xs" style={{ color: "var(--coach-muted)" }}>Apuntado sobre ti: {an.aprendido}</span>}
           </section>
-        ) : isGym && !board ? (
+        ) : analyzing || failed ? null : isGym && !board ? (
           <section className="coach" style={{ gap: 10 }}>
             <div className="row" style={{ gap: 8 }}>
               <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 4, background: "var(--coach-acc)" }} />
@@ -212,17 +217,17 @@ export default async function ActividadDetalle({ params }: { params: Promise<{ i
                   <summary className="link-btn" style={{ listStyle: "none" }}>Editar</summary>
                   <BoardEditor id={a.id} initial={parts} notas={board.notas} catalog={catalog} />
                 </details>
-                <BoardUpload id={a.id} hasBoard catalog={catalog} />
+                {!analyzing && <BoardUpload id={a.id} hasBoard catalog={catalog} task={task} />}
               </>
             ) : (
               <>
                 <p className="body small">El análisis se prepara al guardar la pizarra.</p>
-                <BoardUpload id={a.id} hasBoard={false} catalog={catalog} />
+                <BoardUpload id={a.id} hasBoard={false} catalog={catalog} task={task} />
                 <details>
                   <summary className="link-btn" style={{ listStyle: "none" }}>Escribir a mano</summary>
                   <BoardEditor id={a.id} catalog={catalog} />
                 </details>
-                {!an && <AnalyzeButton id={a.id} label="Analizar sin pizarra" subtle />}
+                {!an && !task && <AnalyzeButton id={a.id} label="Analizar sin pizarra" subtle />}
               </>
             )}
           </section>
@@ -264,7 +269,7 @@ export default async function ActividadDetalle({ params }: { params: Promise<{ i
             <button className="btn small">Guardar</button>
           </form>
         </details>
-        {an && <AnalyzeButton id={a.id} label="Volver a analizar" />}
+        {an && !analyzing && !failed && <AnalyzeButton id={a.id} label="Volver a analizar" />}
       </main>
       <TabBar />
     </>

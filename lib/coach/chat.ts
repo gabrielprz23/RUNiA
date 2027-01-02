@@ -30,7 +30,7 @@ export interface Proposal { status: "pending" | "alt" | "asked"; alt: PlanChange
 async function prepareEdit(editId: number, newText: string): Promise<{ id: number; before: string; hadChanges: boolean }> {
   const { data: last } = await db().from("messages").select("id,role,content,created_at,meta").eq("role", "user").order("created_at", { ascending: false }).limit(1).single();
   if (!last || Number(last.id) !== editId) throw new Error("Solo se puede editar tu último mensaje");
-  const { data: after } = await db().from("messages").select("id,meta").gt("created_at", last.created_at);
+  const { data: after } = await db().from("messages").select("id,meta").gt("created_at", last.created_at).neq("id", editId);
   const hadChanges = (after || []).some((m) => {
     const meta = m.meta as { plan_changes?: number; proposal?: { status?: string } } | null;
     return Number(meta?.plan_changes || 0) > 0 || meta?.proposal?.status === "alt" || meta?.proposal?.status === "asked";
@@ -40,18 +40,21 @@ async function prepareEdit(editId: number, newText: string): Promise<{ id: numbe
   return { id: editId, before: String(last.content), hadChanges };
 }
 
-export async function chatWithCoach(userText: string, attachment: ChatAttachment | null = null, editId?: number): Promise<{ reply: string; changes: number }> {
-  const att = attachment ? { name: attachment.name, mimeType: attachment.mimeType, thumb: attachment.thumb } : null;
-  let editNote = "";
-  let userMsg: { id: number } | null = null;
+/** Paso 1, al momento: guarda su mensaje (o la corrección). Devuelve lo que necesita answerChat. */
+export async function saveUserMessage(userText: string, attachment: ChatAttachment | null = null, editId?: number): Promise<{ id: number; editNote: string }> {
   if (editId) {
     const ed = await prepareEdit(editId, userText);
-    userMsg = { id: ed.id };
-    editNote = `\n\nCORRECCIÓN: ha editado su último mensaje porque se equivocó. Antes decía: "${ed.before.slice(0, 600)}". Responde SOLO a lo que dice ahora, como si lo anterior no lo hubiera escrito.${ed.hadChanges ? " Tu respuesta anterior (ya borrada) cambió el plan siguiendo lo que decía antes: mira ESTA SEMANA y, si esos cambios ya no tienen sentido con lo que dice ahora, deshazlos o ajústalos en cambios_plan." : ""}`;
-  } else {
-    const { data } = await db().from("messages").insert({ role: "user", kind: "chat", content: userText, meta: att ? { attachment: att } : null }).select("id").single();
-    userMsg = data as { id: number } | null;
+    return { id: ed.id, editNote: `\n\nCORRECCIÓN: ha editado su último mensaje porque se equivocó. Antes decía: "${ed.before.slice(0, 600)}". Responde SOLO a lo que dice ahora, como si lo anterior no lo hubiera escrito.${ed.hadChanges ? " Tu respuesta anterior (ya borrada) cambió el plan siguiendo lo que decía antes: mira ESTA SEMANA y, si esos cambios ya no tienen sentido con lo que dice ahora, deshazlos o ajústalos en cambios_plan." : ""}` };
   }
+  const att = attachment ? { name: attachment.name, mimeType: attachment.mimeType, thumb: attachment.thumb } : null;
+  const { data, error } = await db().from("messages").insert({ role: "user", kind: "chat", content: userText, meta: att ? { attachment: att } : null }).select("id").single();
+  if (error || !data) throw new Error("No se ha podido guardar el mensaje. Prueba otra vez.");
+  return { id: Number(data.id), editNote: "" };
+}
+
+/** Paso 2, en segundo plano: el entrenador lee, aplica lo que toque y contesta. */
+export async function answerChat(userMsgId: number, editNote = "", attachment: ChatAttachment | null = null): Promise<{ reply: string; changes: number }> {
+  const att = attachment ? { name: attachment.name, mimeType: attachment.mimeType, thumb: attachment.thumb } : null;
   const ctx = await buildContext({ messages: 30 });
 
   const attNote = attachment
@@ -63,8 +66,8 @@ export async function chatWithCoach(userText: string, attachment: ChatAttachment
     maxTokens: 5000,
     images: attachment ? [{ mimeType: attachment.mimeType, base64: attachment.base64 }] : undefined,
   });
-  if (att && userMsg?.id && res.adjunto_resumen) {
-    await db().from("messages").update({ meta: { attachment: { ...att, resumen: String(res.adjunto_resumen).slice(0, 500) } } }).eq("id", userMsg.id);
+  if (att && res.adjunto_resumen) {
+    await db().from("messages").update({ meta: { attachment: { ...att, resumen: String(res.adjunto_resumen).slice(0, 500) } } }).eq("id", userMsgId);
   }
 
   // Lo razonable se aplica ya; si el entrenador propone otra cosa, se guarda para que él elija

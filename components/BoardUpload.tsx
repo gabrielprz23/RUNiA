@@ -1,7 +1,8 @@
 "use client";
 import { useRef, useState } from "react";
 import BoardEditor from "./BoardEditor";
-import type { BoardPart } from "@/lib/board";
+import { TaskError, Working, useTask } from "./TaskProgress";
+import type { Task } from "@/lib/coach/tasks";
 import type { Exercise } from "@/lib/exercises";
 
 async function loadImage(file: File): Promise<ImageBitmap | HTMLImageElement> {
@@ -31,21 +32,38 @@ async function resize(file: File, max: number, quality: number): Promise<string>
   return c.toDataURL("image/jpeg", quality);
 }
 
-export default function BoardUpload({ id, hasBoard, catalog }: { id: number; hasBoard: boolean; catalog: Exercise[] }) {
-  const [draft, setDraft] = useState<{ partes: BoardPart[]; notas: string | null; thumb: string } | null>(null);
+/** Con mala cobertura, o si se cambia de app justo al subirla, se reintenta al volver. */
+async function send(body: string): Promise<Response> {
+  for (let i = 0; ; i++) {
+    try { return await fetch("/api/board", { method: "POST", headers: { "Content-Type": "application/json" }, body }); }
+    catch (e) {
+      if (i >= 3) throw new Error("Sin conexión. Prueba otra vez.", { cause: e });
+      await new Promise<void>((ok) => { const go = () => { if (document.hidden) return; document.removeEventListener("visibilitychange", go); setTimeout(ok, 1500); }; document.addEventListener("visibilitychange", go); go(); });
+    }
+  }
+}
+
+export default function BoardUpload({ id, hasBoard, catalog, task }: { id: number; hasBoard: boolean; catalog: Exercise[]; task?: Task | null }) {
+  const [now, setNow] = useState<Task | null>(task?.tipo === "pizarra" ? task : null);
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const reading = now?.estado === "leyendo", review = now?.estado === "leida";
+  useTask(id, reading || review, (t) => {
+    // Ya revisando: solo se avisa de que sigue delante, no se toca lo que esté escribiendo
+    if (review) return;
+    if (!t || t.estado === "analizando") window.location.reload(); else if (t.estado !== "leyendo") setNow(t);
+  });
   const onFile = async (f: File | undefined) => {
     if (!f) return;
     setBusy(true);
     setErr(null);
     try {
       const [image, thumb] = await Promise.all([resize(f, 1600, 0.82), resize(f, 480, 0.6)]);
-      const res = await fetch("/api/board", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, image, preview: true }) });
+      const res = await send(JSON.stringify({ id, image, thumb }));
       const data = await res.json().catch(() => ({ error: `Error ${res.status}` }));
-      if (!res.ok) throw new Error(data.error || "No se ha podido leer la pizarra");
-      setDraft({ partes: data.partes || [], notas: data.notas ?? null, thumb });
+      if (!res.ok) throw new Error(data.error || "No se ha podido subir la foto");
+      setNow({ estado: "leyendo", tipo: "pizarra", at: "", intentos: 1 });
     } catch (e) {
       setErr((e as Error).message);
     } finally {
@@ -53,14 +71,15 @@ export default function BoardUpload({ id, hasBoard, catalog }: { id: number; has
       if (input.current) input.current.value = "";
     }
   };
-  if (draft) {
-    return <BoardEditor id={id} initial={draft.partes} notas={draft.notas} catalog={catalog} thumb={draft.thumb} onCancel={() => setDraft(null)} />;
-  }
+  const discard = async () => { await fetch(`/api/board?id=${id}`, { method: "DELETE" }).catch(() => null); setNow(null); };
+  if (review && now) return <BoardEditor id={id} initial={now.partes} notas={now.notas} catalog={catalog} thumb={now.thumb ?? undefined} review onCancel={discard} />;
+  if (reading) return <Working text="Leyendo la pizarra…" />;
+  if (now?.estado === "error") return <TaskError id={id} task={now} />;
   return (
     <div className="stack">
       <input ref={input} type="file" accept="image/*" className="sr-only" id={`board-${id}`} onChange={(e) => onFile(e.target.files?.[0])} />
       <label htmlFor={`board-${id}`} className={`btn ${hasBoard ? "secondary small" : ""}`} style={{ cursor: busy ? "default" : "pointer", opacity: busy ? 0.6 : 1, pointerEvents: busy ? "none" : "auto" }}>
-        {busy ? "Leyendo la pizarra…" : hasBoard ? "Cambiar foto" : "Añadir foto"}
+        {busy ? "Subiendo la foto…" : hasBoard ? "Cambiar foto" : "Añadir foto"}
       </label>
       {err && <span className="error">{err}</span>}
     </div>

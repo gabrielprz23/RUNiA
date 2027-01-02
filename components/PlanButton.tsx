@@ -11,9 +11,16 @@ export default function PlanButton({ week, label = "Preparar la semana", subtle 
     setBusy(true);
     setErr(null);
     try {
-      const res = await fetch("/api/coach/plan", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ week }) });
+      const res = await fetch("/api/coach/plan", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ week, fondo: true }) });
       const data = await res.json().catch(() => ({ error: res.status === 504 ? "Ha tardado demasiado. Prueba otra vez." : `Error ${res.status}` }));
       if (!res.ok) throw new Error(data.error || "No se ha podido preparar la semana");
+      // Sigue en el servidor: se pregunta hasta que termina (si sale de la app, al volver ya está)
+      for (;;) {
+        await new Promise((r) => setTimeout(r, 2500));
+        const st = await fetch("/api/coach/plan", { cache: "no-store" }).then((r) => r.json()).catch(() => null);
+        if (st?.estado === "error") throw new Error(st.error || "No se ha podido preparar la semana");
+        if (st && st.estado !== "haciendo") break;
+      }
       router.refresh();
     } catch (e) {
       setErr((e as Error).message);

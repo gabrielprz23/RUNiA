@@ -1,7 +1,8 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import AutoTextarea from "./AutoTextarea";
+import { Typing } from "./ChatLive";
 
 const EDIT_EVENT = "runia:editing";
 
@@ -51,7 +52,9 @@ export function EditableUserBubble({ id, content, time, edited, children }: { id
   const router = useRouter();
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(content);
-  const [sending, setSending] = useState(false);
+  const [posting, setSending] = useState(false);
+  const [refreshing, startRefresh] = useTransition();
+  const sending = posting || refreshing;
   const [err, setErr] = useState<string | null>(null);
 
   const save = async () => {
@@ -63,7 +66,7 @@ export function EditableUserBubble({ id, content, time, edited, children }: { id
       const r = await fetch("/api/coach/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message: msg, editId: id }) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || `Error ${r.status}`);
-      router.refresh();
+      startRefresh(() => router.refresh());
     } catch (e) {
       setErr((e as Error).message);
       window.dispatchEvent(new CustomEvent(EDIT_EVENT, { detail: null }));
@@ -107,7 +110,7 @@ export function EditableUserBubble({ id, content, time, edited, children }: { id
           </button>
         </div>
       )}
-      {sending && <div className="bubble coach-b muted">Escribiendo…</div>}
+      {sending && <div className="bubble coach-b"><Typing /></div>}
       {err && <span className="xs error" style={{ alignSelf: "flex-end" }}>{err}</span>}
     </>
   );

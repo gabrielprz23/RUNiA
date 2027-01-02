@@ -310,6 +310,13 @@ input[type="date"].input::-webkit-date-and-time-value { text-align: left; }
 @keyframes pulse { 50% { opacity: .35; } }
 
 /* Iconos pequeños dentro de los mensajes del chat (copiar, editar) */
+.typing { display: inline-flex; gap: 5px; align-items: center; height: 22px; padding: 0 2px; }
+.typing i { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); animation: typing 1.2s infinite ease-in-out; }
+.typing i:nth-child(2) { animation-delay: 0.16s; }
+.typing i:nth-child(3) { animation-delay: 0.32s; }
+@keyframes typing { 0%, 60%, 100% { opacity: 0.35; transform: translateY(0); } 30% { opacity: 1; transform: translateY(-3px); } }
+.chat-in { animation: chat-in 0.35s ease-out both; }
+@keyframes chat-in { from { opacity: 0; } to { opacity: 1; } }
 .bubble-foot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 4px; font-size: 12px; opacity: .7; }
 .bubble-act { background: transparent; border: 0; color: inherit; padding: 4px; margin: -4px; margin-right: auto; display: inline-grid; place-items: center; cursor: pointer; min-width: 28px; min-height: 28px; }
 .bubble-tools { display: flex; align-self: flex-start; margin: -10px 0 -4px 6px; color: var(--muted); opacity: .55; }

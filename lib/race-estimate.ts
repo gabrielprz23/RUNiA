@@ -49,11 +49,12 @@ export async function estimateHybrid(ev: Pick<RaceEvent, "name" | "distance">, t
 /** En texto, para el entrenador. */
 export const hybridText = (h: HybridEstimate) => `Ritmo orientativo de sus tramos: ${clockText(h.fast)}-${clockText(h.slow)}/km (calculado por la app con sus datos; es el que ve él).${h.box ? ` En el box corre los tramos a ${clockText(h.box.pace)}/km de mediana (${h.box.sessions} sesiones en 90 días).` : ""} No des un tiempo final de la prueba: no conoces sus estaciones.`;
 
-async function predictFor(meters: number, today: string): Promise<RacePrediction | null> {
+/** Todo lo que hace falta para calcular la estimación en cualquier día entre dos fechas. */
+async function predictInputs(from: string, today: string) {
   const [{ data }, hist, athlete, events, vo2] = await Promise.all([
     db().from("activities")
       .select("local_date,name,distance_m,duration_s,avg_hr,splits,f5:raw->list->fastestSplit_5000,f10:raw->list->fastestSplit_10000,f21:raw->list->fastestSplit_21098,vo2:raw->list->vO2MaxValue")
-      .eq("sport", "running").gte("local_date", addDays(today, -400)).lte("local_date", today).order("local_date"),
+      .eq("sport", "running").gte("local_date", addDays(from, -400)).lte("local_date", today).order("local_date"),
     kvGet<ImportedHistory>("history_import").catch(() => null),
     getAthlete(),
     getEvents(),
@@ -74,8 +75,31 @@ async function predictFor(meters: number, today: string): Promise<RacePrediction
   const cutoff = rows[0]?.local_date ?? "9999-12-31";
   const old: PredRun[] = (hist?.activities ?? []).filter((a) => a.s === "running" && a.d < cutoff && a.m > 0 && a.t > 0)
     .map((a) => ({ date: a.d, distance_m: a.m, duration_s: a.t, avg_hr: a.hr ?? null, name: a.n, race: isRace(a.d, a.n, a.m) }));
-  const lastVo2 = rows.map((r) => r.vo2).filter(ok).at(-1) ?? null;
-  return predictRace({ meters, today, runs: [...old, ...own], maxHr: athlete.max_hr ?? null, vo2max: vo2?.v ?? lastVo2 });
+  return { runs: [...old, ...own], maxHr: athlete.max_hr ?? null, watchVo2: vo2?.v ?? null, vo2: rows.flatMap((r) => (ok(r.vo2) ? [{ date: r.local_date, v: r.vo2 }] : [])) };
+}
+
+async function predictFor(meters: number, today: string): Promise<RacePrediction | null> {
+  const x = await predictInputs(today, today);
+  return predictRace({ meters, today, runs: x.runs, maxHr: x.maxHr, vo2max: x.watchVo2 ?? x.vo2.at(-1)?.v ?? null });
+}
+
+export interface EstimatePoint { date: string; /** Segundos: tiempo final o, en híbrida, ritmo por km de los tramos. */ value: number }
+/** Cómo ha ido cambiando la estimación: la misma cuenta, hecha con lo que se sabía cada uno de esos días. */
+export async function estimateHistory(ev: Pick<RaceEvent, "name" | "distance">, dates: string[]): Promise<EstimatePoint[]> {
+  const meters = raceMeters(ev.distance, ev.name), format = meters ? null : hybridFormat(ev.distance, ev.name);
+  if (!dates.length || (!meters && !format)) return [];
+  const last = dates[dates.length - 1];
+  const x = await predictInputs(dates[0], last);
+  return dates.flatMap((date) => {
+    // Con menos de 4 carreras recientes el dato no es fiable
+    if (x.runs.filter((r) => r.date <= date && r.date > addDays(date, -120)).length < 4) return [];
+    const seen = x.vo2.filter((v) => v.date <= date).at(-1)?.v ?? x.vo2[0]?.v ?? x.watchVo2; // siempre con las mismas fuentes: si no, habría saltos que no son mejora
+    const p = predictRace({ meters: meters ?? 10000, today: date, runs: x.runs, maxHr: x.maxHr, vo2max: date === last ? x.watchVo2 ?? seen : seen });
+    if (!p) return [];
+    if (!format) return [{ date, value: p.seconds }];
+    const h = hybridPace(format, p.vdot);
+    return [{ date, value: (h.fast + h.slow) / 2 }];
+  });
 }
 
 /** En texto, para el entrenador. */

@@ -13,7 +13,7 @@ const MAX_PDF = 3 * 1024 * 1024; // el límite de subida es ~4,5 MB y el base64 
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
 /** Caja fija abajo para hablar con el entrenador: texto, mensaje de voz, foto o PDF. */
-export default function Composer({ placeholder, goToChat = false }: { placeholder: string; goToChat?: boolean }) {
+export default function Composer({ placeholder, goToChat = false, waiting = false }: { placeholder: string; goToChat?: boolean; /** El entrenador está contestando: se puede escribir, pero no enviar todavía. */ waiting?: boolean }) {
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
   const [text, setText] = useState("");
@@ -46,6 +46,7 @@ export default function Composer({ placeholder, goToChat = false }: { placeholde
   const sendMessage = useCallback(async (raw: string, attachment: Attachment | null) => {
     const message = raw.trim() || (attachment ? (attachment.mimeType === "application/pdf" ? "Te adjunto este archivo." : "Te adjunto esta foto.") : "");
     if (!message) return;
+    let sent: number | null = null;
     setBusy(true);
     setErr(null);
     setText(""); // ya se ve en la conversación; si falla, vuelve a la caja
@@ -55,6 +56,7 @@ export default function Composer({ placeholder, goToChat = false }: { placeholde
       const data = await res.json().catch(() => ({ error: res.status === 504 ? "Ha tardado demasiado. Prueba otra vez." : res.status === 413 ? "El archivo es demasiado grande." : `Error ${res.status}` }));
       if (!res.ok) throw new Error(data.error || "No se ha podido enviar");
       setFile(null);
+      sent = Number(data.id); // la respuesta se está escribiendo en el servidor: el chat va preguntando (ChatLive)
       if (goToChat) router.push("/entrenador");
       else router.refresh();
     } catch (e2) {
@@ -62,7 +64,7 @@ export default function Composer({ placeholder, goToChat = false }: { placeholde
       setErr(e2 instanceof TypeError ? "Sin conexión. Prueba otra vez." : (e2 as Error).message);
     } finally {
       setBusy(false);
-      window.dispatchEvent(new CustomEvent("runia:sent"));
+      window.dispatchEvent(new CustomEvent("runia:sent", { detail: sent }));
     }
   }, [goToChat, router]);
 
@@ -71,7 +73,7 @@ export default function Composer({ placeholder, goToChat = false }: { placeholde
 
   const send = (e?: React.FormEvent) => {
     e?.preventDefault();
-    if (busy || preparing || (!text.trim() && !file)) return;
+    if (busy || waiting || preparing || (!text.trim() && !file)) return;
     sendMessage(text, file);
   };
 
@@ -139,15 +141,15 @@ export default function Composer({ placeholder, goToChat = false }: { placeholde
         </svg>
       </button>
       <label htmlFor="composer-input" className="sr-only">{placeholder}</label>
-      <AutoTextarea id="composer-input" value={text} onChange={(e) => setText(e.target.value)} placeholder={busy ? "Enviando…" : file ? "Añade un mensaje (opcional)…" : placeholder} disabled={busy} autoComplete="off"
+      <AutoTextarea id="composer-input" value={text} onChange={(e) => setText(e.target.value)} placeholder={file ? "Añade un mensaje (opcional)…" : placeholder} autoComplete="off"
         onKeyDown={(e) => {
           // En el ordenador, Intro envía; en el móvil, salto de línea (se envía con el botón)
           if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && window.matchMedia("(pointer: fine)").matches) { e.preventDefault(); send(); }
         }} />
       {!text.trim() && !file && !busy ? (
-        <button key="mic" type="button" className="send" aria-label="Grabar un mensaje de voz" disabled={preparing} onClick={() => { setErr(null); voice.start(); }}><IconMic /></button>
+        <button key="mic" type="button" className="send" aria-label="Grabar un mensaje de voz" disabled={preparing || waiting} onClick={() => { setErr(null); voice.start(); }}><IconMic /></button>
       ) : (
-        <button key="send" className="send" type="submit" disabled={busy || preparing} aria-label="Enviar"><IconSend /></button>
+        <button key="send" className="send" type="submit" disabled={busy || waiting || preparing} aria-label="Enviar"><IconSend /></button>
       )}
       </>)}
     </form>

@@ -10,8 +10,9 @@ export const dynamic = "force-dynamic";
 
 const pct = (x: number) => `${Math.round(x * 100)} %`;
 
-export default async function Estimacion() {
-  const next = pickNextEvent(await getEvents(), localDate());
+export default async function Estimacion({ searchParams }: { searchParams: Promise<{ id?: string }> }) {
+  const [{ id }, events] = await Promise.all([searchParams, getEvents()]);
+  const next = events.find((e) => e.id === id) ?? pickNextEvent(events, localDate());
   const p = next ? await estimateRace(next).catch(() => null) : null;
   const h = next && !p ? await estimateHybrid(next).catch(() => null) : null;
   if (next && h) return <HybridPage name={next.name} h={h} />;

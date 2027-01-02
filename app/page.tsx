@@ -27,6 +27,7 @@ import { cleanBlocks } from "@/lib/strength";
 import { kmText, minText, workoutSize } from "@/lib/workout-size";
 import { needsBoard } from "@/lib/coach/board-wait";
 import { watchInfo } from "@/lib/watch";
+import PhaseBar, { phaseName } from "@/components/PhaseBar";
 import { heatForPlans, getWellness } from "@/lib/insights";
 import { computeReadiness } from "@/lib/readiness";
 import { getBoards, getCheckin, getEvents, pickNextEvent } from "@/lib/kvdata";
@@ -194,12 +195,12 @@ function GoalBlock({ goal, isA, today, phase, before }: { goal: Goal | null; isA
   const n = days <= 14 ? days : Math.ceil(days / 7);
   const unit = days === 0 ? "" : days <= 14 ? (days === 1 ? "día" : "días") : "semanas";
   return (
-    <section className="card" style={{ gap: 12, marginTop: 4 }}>
+    <Link href={`/objetivo?id=${encodeURIComponent(goal.id)}`} className="card" style={{ gap: 12, marginTop: 4, color: "var(--ink)" }}>
       <div className="between" style={{ alignItems: "flex-start", gap: 12 }}>
         <div className="stack" style={{ gap: 3, minWidth: 0 }}>
           <span className="label" style={{ color: "var(--accent-ink)" }}>{isA ? "Tu objetivo" : "Próxima carrera"}</span>
           <b className="h3">{goal.name}</b>
-          <span className="small muted">{shortDate(goal.date)}{goal.distance ? ` · ${goal.distance}` : ""}{phase ? ` · ${({ base: "Fase base", desarrollo: "Fase de desarrollo", especifico: "Fase específica" } as Record<string, string>)[phase] ?? "Puesta a punto"}` : ""}</span>
+          <span className="small muted">{shortDate(goal.date)}{goal.distance ? ` · ${goal.distance}` : ""}{phase ? ` · ${phaseName(phase)}` : ""}</span>
         </div>
         <div className="stack" style={{ alignItems: "flex-end", gap: 0, flex: "none" }}>
           <span className="num-lg" style={{ color: "var(--accent-ink)" }}>{days === 0 ? "¡Hoy!" : n}</span>
@@ -210,36 +211,8 @@ function GoalBlock({ goal, isA, today, phase, before }: { goal: Goal | null; isA
       {before && (
         <span className="xs muted">Antes: <b style={{ color: "var(--ink)" }}>{before.name}</b> · {shortDate(before.date)} · {untilText(daysBetween(today, before.date))}</span>
       )}
-    </section>
-  );
-}
-
-const PHASES = [
-  { key: "base", label: "Base", w: 7 },
-  { key: "desarrollo", label: "Desarrollo", w: 8 },
-  { key: "especifico", label: "Específico", w: 6 },
-  { key: "afinamiento", label: "", w: 2 },
-] as const;
-
-/** Barra de fases hasta la carrera A. */
-function PhaseBar({ current }: { current: string }) {
-  const idx = PHASES.findIndex((p) => p.key === current);
-  const cols = PHASES.map((p) => `${p.w}fr`).join(" ");
-  return (
-    <div className="stack" style={{ gap: 6 }} aria-label={`Fase: ${PHASES[idx]?.label || "puesta a punto"}`}>
-      <div style={{ display: "grid", gridTemplateColumns: cols, gap: 4 }}>
-        {PHASES.map((p, i) => (
-          <span key={p.key} style={{ height: 6, borderRadius: 3, background: i <= idx ? "var(--accent)" : "var(--track)", opacity: i < idx ? 0.45 : 1 }} />
-        ))}
-      </div>
-      <div style={{ display: "grid", gridTemplateColumns: cols, gap: 4 }}>
-        {PHASES.map((p, i) => (
-          <span key={p.key} className="xs" style={{ fontWeight: i === idx ? 800 : 500, color: i === idx ? "var(--accent-ink)" : "var(--muted)" }}>
-            {i === 3 && idx === 3 ? "Puesta a punto" : p.label}
-          </span>
-        ))}
-      </div>
-    </div>
+      <span className="small" style={{ fontWeight: 700, color: "var(--accent-ink)" }}>Ver progreso&nbsp;→</span>
+    </Link>
   );
 }
 

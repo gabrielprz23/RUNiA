@@ -1,8 +1,8 @@
 import TabBar from "@/components/TabBar";
 import { Mark } from "@/components/Brand";
 import Composer from "@/components/Composer";
-import PendingBubble from "@/components/PendingBubble";
-import ScrollToBottom from "@/components/ScrollToBottom";
+import ChatLive, { ChatFeed, CoachMessage } from "@/components/ChatLive";
+import { chatTask } from "@/lib/coach/chat-task";
 import { db } from "@/lib/db";
 import { localDate, localTime, shortDate } from "@/lib/dates";
 import type { Message } from "@/lib/types";
@@ -13,15 +13,8 @@ import { CopyButton, EditableUserBubble, HideAfterEdit } from "@/components/Chat
 
 export const dynamic = "force-dynamic";
 
-/** Negritas (**así**) en los mensajes del entrenador. */
-function rich(text: string) {
-  return text.split(/(\*\*[^*\n]+\*\*)/g).map((part, i) =>
-    /^\*\*[^*\n]+\*\*$/.test(part) ? <strong key={i}>{part.slice(2, -2)}</strong> : part,
-  );
-}
-
 export default async function Entrenador() {
-  const { data } = await db().from("messages").select("*").order("created_at", { ascending: false }).limit(80);
+  const [{ data }, task] = await Promise.all([db().from("messages").select("*").order("created_at", { ascending: false }).limit(80), chatTask()]);
   const msgs = ((data || []) as Message[]).reverse();
   let lastDay = "";
   const lastUserId = [...msgs].reverse().find((m) => m.role === "user")?.id ?? null;
@@ -40,6 +33,7 @@ export default async function Entrenador() {
         {msgs.length === 0 && (
           <div className="bubble coach-b">¡Hola! Soy tu entrenador. Cuéntame cómo estás, o pídeme que prepare tu semana. Si me cuentas algo que deba recordar (un cambio de horario, un objetivo nuevo…), me lo apunto.</div>
         )}
+        <ChatFeed last={Number(msgs.at(-1)?.id ?? 0)}>
         {msgs.map((m) => {
           const day = localDate(m.created_at);
           const showDay = day !== lastDay;
@@ -57,33 +51,32 @@ export default async function Entrenador() {
               {showDay && <span className="stamp">{shortDate(day)}</span>}
               {m.role === "user" && m.id === lastUserId ? (
                 <EditableUserBubble id={m.id} content={m.content} time={localTime(m.created_at)} edited={edited}>{attNode}</EditableUserBubble>
-              ) : (
-                <>
-                <div className={`bubble ${m.role === "user" ? "user-b" : "coach-b"}`}>
+              ) : m.role === "user" ? (
+                <div className="bubble user-b">
                   {attNode}
-                  {m.role === "coach" ? rich(m.content) : m.content}
-                  <div className="bubble-foot">
-                    <span>{edited ? "editado · " : ""}{localTime(m.created_at)}</span>
-                  </div>
+                  {m.content}
+                  <div className="bubble-foot"><span>{edited ? "editado · " : ""}{localTime(m.created_at)}</span></div>
                 </div>
-                {m.role === "coach" && <div className="bubble-tools"><CopyButton text={m.content} /></div>}
-                </>
-              )}
-              {proposal && <ProposalButtons id={m.id} status={proposal.status} hasAsked={proposal.asked.length > 0} />}
-              {!proposal && changes > 0 && (
-                <div className="inset" style={{ background: "var(--accent-soft)", alignSelf: "flex-start", maxWidth: "85%", borderRadius: 18 }}>
-                  <span className="label" style={{ color: "var(--accent-ink)" }}>Plan actualizado</span>
-                  <Link href="/plan" className="small" style={{ fontWeight: 600 }}>Ver los cambios en el plan →</Link>
-                </div>
+              ) : (
+                <CoachMessage id={Number(m.id)} text={m.content} top={attNode} foot={<span>{localTime(m.created_at)}</span>}>
+                  <div className="bubble-tools"><CopyButton text={m.content} /></div>
+                  {proposal && <ProposalButtons id={m.id} status={proposal.status} hasAsked={proposal.asked.length > 0} />}
+                  {!proposal && changes > 0 && (
+                    <div className="inset" style={{ background: "var(--accent-soft)", alignSelf: "flex-start", maxWidth: "85%", borderRadius: 18 }}>
+                      <span className="label" style={{ color: "var(--accent-ink)" }}>Plan actualizado</span>
+                      <Link href="/plan" className="small" style={{ fontWeight: 600 }}>Ver los cambios en el plan →</Link>
+                    </div>
+                  )}
+                </CoachMessage>
               )}
             </div>
             </HideAfterEdit>
           );
         })}
-        <PendingBubble />
-        <ScrollToBottom last={msgs.length ? msgs[msgs.length - 1].id : 0} />
+        </ChatFeed>
+        <ChatLive task={task ? { estado: task.estado, error: task.error } : null} lastUser={Number(lastUserId ?? 0)} />
       </main>
-      <Composer placeholder="Escribe a tu entrenador…" />
+      <Composer placeholder="Escribe a tu entrenador…" waiting={task?.estado === "escribiendo"} />
       <TabBar />
     </>
   );
