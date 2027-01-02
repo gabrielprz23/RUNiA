@@ -72,7 +72,7 @@ begin
   ${TABLES.map((t) => `
   alter table public.${t} set schema runia;
   alter table runia.${t} add column user_id uuid;
-  execute format('update runia.${t} set user_id = %L', dueno);
+  execute format('update runia.${t} set user_id = %L where user_id is null', dueno);
   alter table runia.${t} alter column user_id set not null, alter column user_id set default public.runia_uid(),
     add constraint ${t}_dueno foreign key (user_id) references public.cuentas(id) on delete cascade;`).join("")}
 
